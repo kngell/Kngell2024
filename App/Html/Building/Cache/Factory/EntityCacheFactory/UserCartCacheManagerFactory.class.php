@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-class UserCartCacheManagerFactory extends AbstractHtmlSectionCacheFactory
+class UserCartCacheManagerFactory extends AbstractEntityCacheFactory
 {
     private const int PAGE_TTL = 3600;
     private const int ENTITY_TTL = 3600;

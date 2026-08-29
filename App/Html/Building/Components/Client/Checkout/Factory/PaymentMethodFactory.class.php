@@ -4,6 +4,13 @@ declare(strict_types=1);
 
 class PaymentMethodFactory
 {
+    private static string $environment = 'development';
+
+    public static function setEnvironment(string $environment): void
+    {
+        self::$environment = $environment;
+    }
+
     /**
      * @return array<PaymentMethodDto>
      */
@@ -19,13 +26,41 @@ class PaymentMethodFactory
 
     public static function createCardMethod(): PaymentMethodDto
     {
+        $fields = CheckoutPaymentConfig::getCardFields(self::$environment);
+
         return PaymentMethodDto::createCard(
             id: 'card',
             label: 'Credit / Debit Card',
-            value: 'card',
+            value: PaymentMethod::CARD->value,
             icons: ['icon-visa', 'icon-mastercard', 'icon-google-pay'],
             isDefault: true,
-            fields: self::createCardFields(),
+            fields: $fields,
+            description: 'Pay securely with your credit or debit card',
+        );
+    }
+
+    public static function createDevelopmentCardMethod(): PaymentMethodDto
+    {
+        return PaymentMethodDto::createCard(
+            id: 'card',
+            label: 'Credit / Debit Card (Dev)',
+            value: PaymentMethod::CARD->value,
+            icons: ['icon-visa', 'icon-mastercard', 'icon-google-pay'],
+            isDefault: true,
+            fields: CheckoutPaymentConfig::createDevelopmentCardFields(),
+            description: 'Development mode - full card fields visible',
+        );
+    }
+
+    public static function createSecureCardMethod(): PaymentMethodDto
+    {
+        return PaymentMethodDto::createCard(
+            id: 'card',
+            label: 'Credit / Debit Card',
+            value: PaymentMethod::CARD->value,
+            icons: ['icon-visa', 'icon-mastercard', 'icon-google-pay'],
+            isDefault: true,
+            fields: CheckoutPaymentConfig::createSecureCardFields(),
             description: 'Pay securely with your credit or debit card',
         );
     }
@@ -35,7 +70,7 @@ class PaymentMethodFactory
         return PaymentMethodDto::createSimple(
             id: 'paypal',
             label: 'PayPal',
-            value: 'paypal',
+            value: PaymentMethod::PAYPAL->value,
             content: 'After clicking <strong>Complete Purchase</strong>, you\'ll be redirected to PayPal to complete your payment.',
             icons: ['icon-paypal'],
             isDefault: false,
@@ -48,7 +83,7 @@ class PaymentMethodFactory
         return PaymentMethodDto::createSimple(
             id: 'applepay',
             label: 'Apple Pay',
-            value: 'applepay',
+            value: PaymentMethod::APPLE_PAY->value,
             content: 'Complete your purchase securely using Apple Pay.',
             icons: ['icon-apple-pay'],
             isDefault: false,
@@ -61,58 +96,11 @@ class PaymentMethodFactory
         return PaymentMethodDto::createSimple(
             id: 'googlepay',
             label: 'Google Pay',
-            value: 'googlepay',
+            value: PaymentMethod::GOOGLE_PAY->value,
             content: 'Complete your purchase securely using Google Pay.',
             icons: ['icon-google-pay'],
             isDefault: false,
             description: 'Pay quickly and securely with Google Pay',
         );
-    }
-
-    /**
-     * @return array<FormFieldConfig>
-     */
-    private static function createCardFields(): array
-    {
-        return [
-            FormFieldConfig::create(
-                name: 'card_number',
-                type: 'text',
-                label: 'Card Number',
-                id: 'card_number',
-                placeholder: '1234 5678 9012 3456',
-                attributes: ['autocomplete' => 'cc-number'],
-            ),
-            FormFieldConfig::create(
-                name: 'card_name',
-                type: 'text',
-                label: 'Cardholder Name',
-                id: 'card_name',
-                attributes: ['autocomplete' => 'cc-name'],
-            ),
-            FormFieldConfig::create(
-                name: 'expiry',
-                type: 'text',
-                label: 'Expiry',
-                id: 'expiry',
-                placeholder: 'MM / YY',
-                attributes: ['autocomplete' => 'cc-exp'],
-            ),
-            FormFieldConfig::create(
-                name: 'cvv',
-                type: 'password',
-                label: 'CVV',
-                id: 'cvv',
-                maxlength: 4,
-                attributes: ['autocomplete' => 'cc-csc'],
-            ),
-            FormFieldConfig::create(
-                name: 'save_card',
-                type: 'checkbox',
-                label: 'Save this card securely',
-                id: 'save_card',
-                defaultValue: '1',
-            ),
-        ];
     }
 }

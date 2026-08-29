@@ -1,0 +1,243 @@
+@use "sass:map";
+@use "sass:color";
+@use "css/frontend/ecommerce/abstracts" as *;
+@use "css/globals/variables" as *;
+@use "css/globals/mixins/tabs" as *;
+
+//================================================
+// CART SUMMARY MIXIN
+//================================================
+
+@mixin cart-summary($context: "cart") {
+  background-color: $white;
+  border-radius: 0.8rem;
+  padding: map.get($spacing, xl);
+  border: 1px solid $color-gray-light6;
+
+  // Pull in useful styles from old cart-summary
+  box-shadow: $shadow-custom;
+
+  .title {
+    font-family: $heading-font-family;
+    font-size: var(--heading-4, 1.8rem);
+    font-weight: var(--heading-font-weight-2, 600);
+    color: $gray-800;
+    margin-bottom: map.get($spacing, xl);
+  }
+
+  &--content {
+    display: flex;
+    flex-direction: column;
+    gap: map.get($spacing, xl);
+  }
+
+  .subtotal {
+    display: flex;
+    flex-direction: column;
+    gap: map.get($spacing, xl);
+
+    &__coupon {
+      display: flex;
+      flex-direction: column;
+      gap: map.get($spacing, sm);
+
+      // Inherit styling from old coupon
+      padding: 2rem;
+      background: rgba(0, 0, 0, 0.025);
+      border-radius: 1.2rem;
+
+      @include tabs(
+        $variant: underline,
+        $ids: (
+          discount-code,
+          promo-code
+        )
+      );
+
+      &--code {
+        p {
+          font-size: map.get($font, size-sm);
+          font-weight: map.get($font, weight-medium);
+          color: $gray-600;
+          margin-bottom: map.get($spacing, xs);
+        }
+      }
+
+      &--apply {
+        background-color: transparent;
+        border: 1px solid $gray-400;
+        color: $gray-800;
+        padding: map.get(map.get($button-sizes, sm), padding-y)
+          map.get(map.get($button-sizes, sm), padding-x);
+        border-radius: 0.6rem;
+        cursor: pointer;
+        font-weight: map.get($font, weight-medium);
+        transition:
+          background-color 0.2s,
+          color 0.2s;
+
+        &:hover {
+          background-color: $gray-100;
+          color: $black;
+        }
+      }
+    }
+
+    &__price {
+      border-top: 1px solid $color-gray-light6;
+      padding-top: map.get($spacing, md);
+      display: flex;
+      flex-direction: column;
+      gap: map.get($spacing, sm);
+
+      &--items,
+      .taxes-text {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: var(--heading-6, 1.6rem);
+      }
+
+      &--items-title,
+      .taxes-text__title {
+        color: $gray-500;
+        font-weight: map.get($font, weight-normal);
+      }
+
+      &--items-value,
+      .taxes-text__value {
+        color: $gray-800;
+        font-weight: map.get($font, weight-medium);
+      }
+
+      &--taxes-group {
+        display: flex;
+        flex-direction: column;
+        gap: map.get($spacing, sm);
+      }
+    }
+  }
+
+  .total-price {
+    border-top: 1px solid $color-gray-light6;
+    padding-top: map.get($spacing, md);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+
+    .title {
+      font-family: $heading-font-family;
+      font-size: var(--heading-3, 2rem);
+      font-weight: var(--heading-font-weight-1, 700);
+      color: $gray-800;
+      margin: 0;
+    }
+
+    .value {
+      font-size: var(--heading-3, 2rem);
+      font-weight: var(--heading-font-weight-1, 700);
+      color: $black;
+    }
+  }
+
+  // --- Trust Indicators (from old summary) ---
+  .summary-trust {
+    display: flex;
+    flex-direction: column;
+    gap: 1.2rem;
+    margin-top: 2.8rem;
+    padding-top: 2rem;
+    border-top: 0.1rem solid rgba(0, 0, 0, 0.08);
+
+    &__item {
+      display: flex;
+      align-items: center;
+      gap: 1.2rem;
+      padding: 1.2rem 1.4rem;
+      background: rgba(0, 0, 0, 0.025);
+      border: 0.1rem solid rgba(0, 0, 0, 0.05);
+      border-radius: 1rem;
+      transition:
+        background 0.2s ease,
+        border-color 0.2s ease,
+        transform 0.2s ease;
+
+      &:hover {
+        background: rgba($primary-color, 0.035);
+        border-color: rgba($primary-color, 0.15);
+        transform: translateY(-0.1rem);
+      }
+
+      .icon.trust {
+        flex-shrink: 0;
+        width: 2rem;
+        height: 2rem;
+        color: $primary-color;
+        opacity: 0.9;
+      }
+
+      span {
+        font-size: 1.4rem;
+        font-weight: 500;
+        line-height: 1.4;
+        color: rgba(0, 0, 0, 0.72);
+      }
+    }
+  }
+
+  // --- Context-specific CTA behavior ---
+  @if $context == "checkout" {
+    .btn--checkout-submit,
+    button[type="submit"] {
+      width: 100%;
+      opacity: 0.5;
+      pointer-events: none;
+      cursor: not-allowed;
+      filter: grayscale(40%);
+      transition:
+        opacity 0.2s ease,
+        filter 0.2s ease;
+    }
+
+    input[data-final-step="true"]:checked ~ .checkout__workflow {
+      .btn--checkout-submit,
+      button[type="submit"] {
+        opacity: 1;
+        pointer-events: auto;
+        cursor: pointer;
+        filter: none;
+      }
+      .checkout__step[data-final-step="true"] .step-navigation .btn--checkout-submit,
+      .checkout__step .step-navigation .btn--checkout-submit {
+        display: none;
+      }
+    }
+  } @else if $context == "cart" {
+    .btn-dark {
+      width: 100%;
+      padding: map.get(map.get($button-sizes, lg), padding-y)
+        map.get(map.get($button-sizes, lg), padding-x);
+      background-color: map.get(map.get($button-variants, dark), background);
+      color: map.get(map.get($button-variants, dark), color);
+      font-size: map.get(map.get(map.get($button-variants, dark), typography), font-size);
+      font-weight: map.get(map.get(map.get($button-variants, dark), typography), font-weight);
+      border-radius: map.get(map.get($button-variants, dark), radius);
+      box-shadow: map.get(map.get($button-variants, dark), shadow);
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+
+      &:hover {
+        background-color: map.get(map.get($button-variants, dark), hover-background);
+      }
+    }
+  }
+
+  // --- Responsive ---
+  @include respond-below(md) {
+    .order-summary {
+      position: static;
+    }
+  }
+}

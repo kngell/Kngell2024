@@ -30,7 +30,7 @@ class CleanupFooterMenuSectionCacheListener extends AbstractSectionCacheCleanupL
     }
 
     #[Override]
-    protected function getCacheManager(): HtmlSectionCacheManager
+    protected function getCacheManager(): EntityCaching
     {
         return $this->cacheFactory->create();
     }

@@ -1,0 +1,157 @@
+@use "sass:map";
+@use "sass:color";
+@use "css/frontend/ecommerce/abstracts" as *;
+@use "css/globals" as *;
+
+.cart-item {
+  display: flex;
+  flex-direction: column;
+  gap: map.get($spacing, md);
+  background-color: $white;
+  padding: map.get($spacing, md);
+  border-radius: 0.8rem;
+  border: 1px solid $color-gray-light6;
+
+  @media (min-width: map.get($breakpoints, "sm")) {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .img-container {
+    width: 100%;
+    max-width: 100px;
+    height: 100px;
+    background-color: $product-bg-color;
+    border-radius: 0.6rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    flex-shrink: 0;
+
+    @media (max-width: map.get($breakpoints, "sm")) {
+      max-width: 100%;
+      height: 160px;
+    }
+
+    .image {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+    }
+  }
+
+  .content {
+    display: flex;
+    flex-direction: column;
+    gap: map.get($spacing, sm);
+    width: 100%;
+
+    @media (min-width: map.get($breakpoints, "md")) {
+      flex-direction: row;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    &__info {
+      flex: 1;
+
+      &--name {
+        font-family: $heading-font-family;
+        font-size: var(--heading-5, 1.6rem);
+        font-weight: var(--heading-font-weight-2, 600);
+        color: $gray-800;
+        margin-bottom: map.get($spacing, xs);
+        line-height: 1.3;
+      }
+
+      &--category {
+        font-size: map.get($font, size-sm);
+        color: $gray-400;
+      }
+    }
+
+    &__count {
+      display: flex;
+      align-items: center;
+      gap: map.get($spacing, md);
+      flex-wrap: wrap;
+
+      @media (min-width: map.get($breakpoints, "md")) {
+        flex-wrap: nowrap;
+      }
+
+      .handle-item {
+        display: inline-block;
+      }
+
+      &--price {
+        font-size: var(--heading-5, 1.6rem);
+        font-weight: var(--heading-font-weight-1, 700);
+        color: $gray-800;
+        min-width: 80px;
+        text-align: right;
+
+        @media (max-width: map.get($breakpoints, "md")) {
+          text-align: left;
+          width: 100%;
+          order: -1;
+        }
+      }
+    }
+  }
+}
+
+.quantity-box {
+  input[type="number"] {
+    width: 4.8rem;
+    height: map.get($sizes, btn-md);
+    text-align: center;
+    border: 1px solid map.get($input-config, border-color);
+    border-radius: map.get($input-config, border-radius);
+    font-size: map.get($input-config, font-size);
+    color: $gray-800;
+
+    &::-webkit-outer-spin-button,
+    &::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+  }
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  border: none;
+  transition: all 0.2s ease-in-out;
+
+  &--icon-only {
+    width: map.get($sizes, btn-md);
+    height: map.get($sizes, btn-md);
+    border-radius: 0.6rem;
+    background-color: $gray-100;
+    color: $gray-600;
+
+    &:hover {
+      background-color: $gray-300;
+      color: $black;
+    }
+
+    .btn__icon {
+      width: map.get($sizes, icon-sm);
+      height: map.get($sizes, icon-sm);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+
+      .icon {
+        width: 100%;
+        height: 100%;
+        fill: currentColor;
+      }
+    }
+  }
+}

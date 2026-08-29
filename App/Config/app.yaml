@@ -71,6 +71,7 @@ session:
 #============================================
 # Validation messages - Centralized for both client and server
 #============================================
+
 validation:
   # Global validation settings
   settings:
@@ -92,11 +93,15 @@ validation:
     integer: "%s must be a whole number."
     decimal: "%s must be a decimal number."
     boolean: "%s must be true or false."
-    required_checked: "You must check %s to proceed"
-    required_confirmation:
-      "You must type %s to confirm this action"
+    string: "%s must be a string."
+    accepted: "You must accept %s."
+    in: "%s must be one of: %s."
+    size: "%s must be exactly %s characters."
+    email: "%s must be a valid email address."
+    required_checked: "You must check %s to proceed."
+    required_confirmation: "You must type %s to confirm this action."
 
-      # Decimal validator specific messages
+    # Decimal validator specific messages
     decimal_invalid: "%s must be a valid decimal number."
     decimal_max_integer: "%s has %d digits before decimal, maximum is %d. Maximum value: %s"
     decimal_max_decimal: "%s has %d decimal places, maximum is %d"
@@ -123,9 +128,9 @@ validation:
     array: "%s must be an array."
     max_items: "%s cannot have more than %s items."
     min_items: "%s must have at least %s items."
+    items: "%s contains invalid items."
 
     # Type validators
-    email: "%s must be a valid email address."
     url: "%s must be a valid URL."
     date: "%s must be a valid date."
     datetime: "%s must be a valid date and time."
@@ -135,8 +140,6 @@ validation:
     file: "%s must be a file."
     image: "%s must be an image."
     max_size: "%s must not be larger than %s kilobytes."
-
-    # File validators
     file_size: '"%s" (%s) exceeds maximum file size (%s)'
     upload_limit: '"%s" (%s) exceeds server file size limit (%s)'
     post_limit: "Total upload size (%s) exceeds server limit (%s). Please upload fewer files."
@@ -185,6 +188,7 @@ validation:
       file_size: "Gallery images must be smaller than %s each."
     main_video:
       file_size: "Main video must be smaller than %s."
+
   # CSS classes for error display
   classes:
     hint:
@@ -245,13 +249,51 @@ validation:
     en:
       required: "%s is required."
       min: "%s must be at least %s characters."
+      max: "%s must be at most %s characters."
+      string: "%s must be a string."
+      boolean: "%s must be true or false."
+      accepted: "You must accept %s."
+      in: "%s must be one of: %s."
+      size: "%s must be exactly %s characters."
+      email: "%s must be a valid email address."
+      numeric: "%s must be a number."
+      integer: "%s must be a whole number."
+      pattern: "%s has an invalid format."
+      required_if: "%s is required when %s is present."
+      file_size: "%s exceeds maximum file size (%s)"
+      mimes: "File '%s' has invalid extension '%s'. Allowed: %s."
     fr:
       required: "%s est requis."
       min: "%s doit contenir au moins %s caractères."
+      max: "%s doit contenir au maximum %s caractères."
+      string: "%s doit être une chaîne de caractères."
+      boolean: "%s doit être vrai ou faux."
+      accepted: "Vous devez accepter %s."
+      in: "%s doit être l'un des: %s."
+      size: "%s doit contenir exactement %s caractères."
+      email: "%s doit être une adresse email valide."
+      numeric: "%s doit être un nombre."
+      integer: "%s doit être un nombre entier."
+      pattern: "%s a un format invalide."
+      required_if: "%s est requis lorsque %s est présent."
+      file_size: "%s dépasse la taille maximale de fichier (%s)"
+      mimes: "Le fichier '%s' a une extension invalide '%s'. Autorisé: %s."
     es:
       required: "%s es requerido."
       min: "%s debe tener al menos %s caracteres."
-
+      max: "%s debe tener como máximo %s caracteres."
+      string: "%s debe ser una cadena de caracteres."
+      boolean: "%s debe ser verdadero o falso."
+      accepted: "Debes aceptar %s."
+      in: "%s debe ser uno de: %s."
+      size: "%s debe tener exactamente %s caracteres."
+      email: "%s debe ser una dirección de correo electrónico válida."
+      numeric: "%s debe ser un número."
+      integer: "%s debe ser un número entero."
+      pattern: "%s tiene un formato inválido."
+      required_if: "%s es requerido cuando %s está presente."
+      file_size: "%s excede el tamaño máximo de archivo (%s)"
+      mimes: "El archivo '%s' tiene una extensión inválida '%s'. Permitido: %s."
 # CACHE CONFIGURATIONS
 #================================
 #================================
@@ -381,6 +423,7 @@ logger_handler:
 # are presented with the most relevant information and options for their region. This can help to
 default_region: EU
 default_locale: en_US
+default_currency: EUR
 builtin_locale_data:
   en_US:
     decimal_separator: "."

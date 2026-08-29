@@ -1,0 +1,109 @@
+# checkoutRules.yaml
+# Business rules for checkout fields
+
+# ============================================
+# Step 1 - Checkout Type
+# ============================================
+checkout_type:
+  display: "Checkout Type"
+  required: true
+  in: ["guest", "login"]
+
+# ============================================
+# Step 2 - Address Selection
+# ============================================
+shipping_address:
+  display: "Shipping Address"
+  required: true
+  string: true
+  pattern: "^(hash|enc|obf):[A-Za-z0-9]{6,32}$"
+
+billing_same_as_shipping:
+  display: "Same as Shipping"
+  boolean: true
+
+billing_address:
+  display: "Billing Address"
+  required_if: "billing_same_as_shipping:false"
+  string: true
+  pattern: "^(hash|enc|obf):[A-Za-z0-9]{6,32}$"
+
+# ============================================
+# Step 3 - Shipping Method
+# ============================================
+shipping_method:
+  display: "Shipping Method"
+  required: true
+  in: ["standard", "express", "overnight", "international"]
+
+is_gift:
+  display: "This is a Gift"
+  boolean: true
+
+giftMessage:
+  display: "Gift Message"
+  string: true
+  max: 500
+  required_if: "is_gift:true"
+
+# ============================================
+# Step 4 - Payment Method
+# ============================================
+# checkoutRules.yaml - CORRECTED
+
+# ============================================
+# Step 4 - Payment Method
+# ============================================
+payment_method:
+  display: "Payment Method"
+  required: true
+  in: ["card", "paypal", "applepay", "googlepay"]
+
+payment_details:
+  item:
+    rules:
+      card_number:
+        display: "Card Number"
+        required: true
+        numeric: true
+        min_length: 14
+        max_length: 19
+        luhn_check: "strict"
+
+      cardholder_name:
+        display: "Cardholder Name"
+        required: true
+        string: true
+        min: 2
+        max: 100
+        pattern: "^[a-zA-Z\\s\\-\\']+$"
+
+      expiry:
+        display: "Expiry"
+        required: true
+        string: true
+        pattern: "^(0[1-9]|1[0-2])\\s?\\/\\s?([0-9]{2})$"
+        expiry_future_check: 0
+
+      cvv:
+        display: "CVV"
+        required: true
+        numeric: true
+        cvv_check: 3
+
+      save_card:
+        display: "Save Card"
+        boolean: true
+        required: false
+
+# ============================================
+# Step 5 - Review & Terms
+# ============================================
+termsAccepted:
+  display: "Terms & Conditions"
+  required: true
+  accepted: true
+
+marketingConsent:
+  display: "Marketing Consent"
+  boolean: true

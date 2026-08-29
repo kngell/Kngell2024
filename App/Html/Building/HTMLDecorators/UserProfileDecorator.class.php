@@ -14,7 +14,7 @@ class UserProfileDecorator extends AbstractHtmlDecorator
         $userProfile = new UserProfileHtmlElement($this->builder);
         return array_merge(
             ['userProfile' => $userProfile->display()],
-            $this->controller->page()
+            $this->controller->page(),
         );
     }
 }

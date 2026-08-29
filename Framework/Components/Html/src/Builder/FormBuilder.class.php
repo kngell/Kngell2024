@@ -5,14 +5,14 @@ declare(strict_types=1);
 class FormBuilder extends HtmlBuilder
 {
     // ── Form-Specific Properties ────────────────────────────────────
-    protected string $action = '';
-    protected string $target = '';
+    protected string $action;
+    protected string $target;
     protected string $method = 'POST';
-    protected string $autocomplete = '';
-    protected string $enctype = '';
-    protected string $rel = '';
-    protected string $acceptCharset = '';
-    protected string $autocapitalize = '';
+    protected string $autocomplete;
+    protected string $enctype;
+    protected string $rel;
+    protected string $acceptCharset;
+    protected string $autocapitalize;
     protected bool $novalidate = false;
 
     public function __construct(

@@ -9,7 +9,7 @@ class PostCategoryModel extends Model
         parent::__construct($em);
     }
 
-    public function test() : array
+    public function test(): array
     {
         $postcategory = $this->all();
         return $postcategory->getResults('class')->all();

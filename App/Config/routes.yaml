@@ -96,7 +96,7 @@ admin:
 api:
   _group:
     prefix: /api
-    middleware: [api]
+    # middleware: [api]
   /form-validation/{method}:
     controller: Form-validation-api
     httpMethod: get
@@ -194,6 +194,7 @@ admin_api:
   controller: checkout
   method: index
   httpMethod: get
+  middleware: new_order
 /csrf-token:
   controller: token-resource
   method: provide-token
@@ -214,7 +215,7 @@ admin_api:
   controller: home
   method: index
   httpMethod: get
-  middleware: user
+  # middleware: user
 /products:
   controller: products
   method: index
@@ -297,7 +298,7 @@ admin_api:
   httpMethod: post
 /{controller}/handleForm:
   method: handleForm
-  middleware: trim
+  # middleware: trim
 /{controller}/edit/{id:\d+}:
   method: edit
   middleware: requireLogin

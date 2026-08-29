@@ -1,44 +1,52 @@
 import BaseFormManager from "js/components/Managers/BaseFormManager";
-import PriceRangeBrackets from "js/components/PriceRange/priceRangeBrackets";
+import DropzonePlugin from "js/Plugins/DropzonePlugin";
+import CustomSelectPlugin from "js/Plugins/CustomSelectPlugin";
 
-class CategoryMain extends BaseFormManager {
+export default class CategoryMain extends BaseFormManager {
   constructor(options = {}) {
     super({
-      enableDropzone: true,
-      enableCustomSelect: true,
-      enableRadioOptions: false,
-      enableToggleSwitch: false,
-      resetOnSuccess: options.resetOnSuccess || true,
+      resetOnSuccess: options.resetOnSuccess !== undefined ? options.resetOnSuccess : true,
       resetCustomSelectsOnSuccess: true,
-      notificationPosition: options.notificationPosition || "top-right",
-      maxNotifications: options.maxNotifications || 3,
-      notificationDuration: options.notificationDuration || 5000,
-      notificationContainerId: options.notificationContainerId || "category-notifications",
-
-      channelStrategy: "flash",
-      flashSelector: options.flashSelector || ".category__body",
-      flashConfig: {
-        durations: {
-          success: 3000,
-          error: 0, // Product errors persist
-          warning: 5000,
-          info: 4000
-        },
-        containerClass: "flash-container"
-      },
-
       notificationConfig: {
         error: { permanent: true, duration: 8000 },
         success: { permanent: false, duration: 3000 }
       },
+      processors: {
+        enabled: true,
+        notification: {
+          enabled: true,
+          config: { permanentErrors: true }
+        },
+        redirect: {
+          enabled: true,
+          config: {
+            redirectOnInsert: true,
+            redirectOnUpdate: false,
+            redirectOnDelete: true,
+            operationDelays: {
+              insert: 1500,
+              update: 0,
+              delete: 1500
+            }
+          }
+        }
+      },
       ...options
     });
 
-    this.priceRangeBrackets = null;
-  }
+    // Register plugins with their configs
+    this.registerPlugin(DropzonePlugin, {
+      dropzoneConfig: options.dropzoneConfig || {},
+      resetOnSuccess: options.resetOnSuccess !== undefined ? options.resetOnSuccess : true
+    });
 
-  getDefaultNotificationContainerId() {
-    return "category-notifications";
+    this.registerPlugin(CustomSelectPlugin, {
+      initDelay: options.customSelectInitDelay || 50,
+      resetOnSuccess: true,
+      getCustomSelectConfigs: () => this.getCustomSelectConfigs()
+    });
+
+    this.priceRangeBrackets = null;
   }
 
   getFormSelector() {
@@ -50,14 +58,11 @@ class CategoryMain extends BaseFormManager {
   }
 
   getCustomSelectConfigs() {
-    // For static HTML options, don't provide apiEndpoint
-    // CustomSelect will use the existing options from the DOM
     return [
       {
         selector: ".input-field.custom-select",
         placeholder: "Select parent category...",
         fieldName: "parent_id",
-        // No apiEndpoint - will use static HTML options
         onSelect: (value, text, item) => {
           this.logger.debug("Parent category selected:", { value, text });
           if (this.formHandler) {
@@ -68,27 +73,58 @@ class CategoryMain extends BaseFormManager {
     ];
   }
 
+  getDeletionModalConfig() {
+    return {
+      // Any deletion modal overrides
+    };
+  }
+
   onSuccess(result, context) {
     this.logger.success("Category form submitted successfully", result);
 
-    if (this.options.resetOnSuccess && result.operation === "insert") {
-      this.formHandler?.form?.reset();
-      this.resetAllCustomSelects();
-      this.dropzoneInstances.forEach((dz) => dz.reset?.());
-    }
+    // Call parent onSuccess (handles form reset if enabled)
+    super.onSuccess(result, context);
   }
 
   async _init() {
     await super._init();
-    this.initPriceRangeBrackets();
+    await this.initPriceRangeBrackets();
   }
 
-  initPriceRangeBrackets() {
+  async initPriceRangeBrackets() {
     try {
+      const { default: PriceRangeBrackets } = await import(
+        /* webpackChunkName: "price-range" */
+        "js/components/PriceRange/priceRangeBrackets"
+      );
       this.priceRangeBrackets = new PriceRangeBrackets();
       this.logger.debug("PriceRangeBrackets initialized successfully");
     } catch (error) {
       this.logger.warn("Failed to initialize PriceRangeBrackets:", error);
+    }
+  }
+
+  // Public API for backward compatibility
+  getDropzones() {
+    const plugin = this.getPlugin("DropzonePlugin");
+    return plugin ? plugin.instances : [];
+  }
+
+  getCustomSelects() {
+    const plugin = this.getPlugin("CustomSelectPlugin");
+    return plugin ? plugin.instances : [];
+  }
+
+  getCustomSelect(selector) {
+    const plugin = this.getPlugin("CustomSelectPlugin");
+    if (!plugin) return null;
+    return plugin.instances.find((cs) => cs.selector === selector);
+  }
+
+  resetAllCustomSelects() {
+    const plugin = this.getPlugin("CustomSelectPlugin");
+    if (plugin) {
+      plugin.resetAll();
     }
   }
 
@@ -102,24 +138,21 @@ class CategoryMain extends BaseFormManager {
 }
 
 // Initialize only for Category form
-if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", () => {
-    const categoryForm = document.querySelector(
-      'form[data-validation-rules*="categoryRules"], form#category-frm'
-    );
-    if (categoryForm) {
-      window.CategoryMain = new CategoryMain();
-      window.CategoryMain._init();
-    }
-  });
-} else {
+function initCategoryMain() {
   const categoryForm = document.querySelector(
     'form[data-validation-rules*="categoryRules"], form#category-frm'
   );
-  if (categoryForm) {
-    window.CategoryMain = new CategoryMain();
-    window.CategoryMain._init();
+
+  if (categoryForm && !window._categoryMainInitialized) {
+    window._categoryMainInitialized = true;
+    const instance = new CategoryMain();
+    instance._init();
+    window.CategoryMain = instance;
   }
 }
 
-export default CategoryMain;
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", initCategoryMain);
+} else {
+  initCategoryMain();
+}

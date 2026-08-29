@@ -1,22 +1,24 @@
-import CheckoutManager from "js/components/Managers/CheckoutManager";
+console.log("🔥🔥🔥 CHECKOUT-MAIN.JS IS EXECUTING 🔥🔥🔥");
+import CheckoutMain from "./CheckoutMain";
 
-const initCheckoutManager = () => {
-  if (!window.checkoutManagerInstance) {
-    window.checkoutManagerInstance = new CheckoutManager({
-      flashSelector: ".checkout__body",
-      containerSelector: ".checkout__body",
-      channelStrategy: "flash",
-      notificationContainerId: "checkout-notifications",
-      lazyLoadModals: true
+const initCheckout = () => {
+  console.log("🚀 initCheckout called");
+  if (!window._checkoutMainInitialized) {
+    window._checkoutMainInitialized = true;
+    const instance = new CheckoutMain({
+      autoSave: true,
+      saveDelay: 500,
+      resetOnSuccess: false
     });
-    window.checkoutManagerInstance.init();
+    instance._init();
+
+    window.CheckoutMain = instance;
+    console.log("✅ CheckoutMain initialized");
   }
 };
 
 if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", initCheckoutManager);
+  document.addEventListener("DOMContentLoaded", initCheckout);
 } else {
-  initCheckoutManager();
+  initCheckout();
 }
-
-export default CheckoutManager;

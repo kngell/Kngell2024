@@ -1,0 +1,201 @@
+# ordersRules.yaml
+# Data integrity rules for order creation/updates
+
+# ============================================
+# Core Identity
+# ============================================
+user_id:
+  display: "User ID"
+  required: true
+  numeric: true
+  min: 1
+
+order_number:
+  display: "Order Number"
+  required: true
+  string: true
+  min: 5
+  max: 50
+  pattern: "^ORD-[0-9]{8}-[A-Z0-9]{6}$" # ORD-YYYYMMDD-XXXXXX
+
+status:
+  display: "Order Status"
+  required: true
+  in: ["draft", "pending", "paid", "failed", "refunded", "disputed", "cancelled"]
+
+# ============================================
+# Financial Validation
+# ============================================
+subtotal:
+  display: "Subtotal"
+  required: true
+  numeric: true
+  min_value: 0
+  max_value: 9999999999.99
+
+tax_amount:
+  display: "Tax Amount"
+  required: true
+  numeric: true
+  min_value: 0
+  max_value: 9999999999.99
+
+shipping_amount:
+  display: "Shipping Amount"
+  required: true
+  numeric: true
+  min_value: 0
+  max_value: 9999999999.99
+
+discount_amount:
+  display: "Discount Amount"
+  required: true
+  numeric: true
+  min_value: 0
+  max_value: 9999999999.99
+
+total_amount:
+  display: "Total Amount"
+  required: true
+  numeric: true
+  min_value: 0
+  max_value: 9999999999.99
+
+currency:
+  display: "Currency"
+  required: true
+  string: true
+  in: ["EUR", "USD", "GBP", "CHF"]
+
+# ============================================
+# Customer Info (Denormalized Snapshot)
+# ============================================
+customer_email:
+  display: "Customer Email"
+  required: true
+  email: true
+  max: 255
+
+customer_phone:
+  display: "Customer Phone"
+  # required: false
+  string: true
+  max: 50
+
+customer_first_name:
+  display: "First Name"
+  required: false
+  string: true
+  max: 100
+
+customer_last_name:
+  display: "Last Name"
+  required: false
+  string: true
+  max: 100
+
+# ============================================
+# Address References
+# Set at checkout finalization, not at draft creation
+# ============================================
+shipping_address_id:
+  display: "Shipping Address"
+  required: false
+  numeric: true
+  min: 1
+
+billing_address_id:
+  display: "Billing Address"
+  required: false
+  numeric: true
+  min: 1
+
+# ============================================
+# Shipping Info
+# ============================================
+shipping_method_code:
+  display: "Shipping Method"
+  required: false
+  string: true
+  in: ["standard", "express", "overnight", "international"]
+
+shipping_carrier:
+  display: "Shipping Carrier"
+  required: false
+  string: true
+  max: 100
+
+tracking_number:
+  display: "Tracking Number"
+  required: false
+  string: true
+  max: 100
+
+# ============================================
+# Payment Info
+# ============================================
+payment_method:
+  display: "Payment Method"
+  required: true
+  in: ["card", "paypal", "applepay", "googlepay"]
+
+payment_intent_id:
+  display: "Payment Intent ID"
+  required: false
+  string: true
+  pattern: "^pi_[A-Za-z0-9]+$"
+
+payment_method_id:
+  display: "Payment Method ID"
+  required: false
+  string: true
+  pattern: "^pm_[A-Za-z0-9]+$"
+
+payment_status:
+  display: "Payment Status"
+  required: false
+  in:
+    [
+      "pending",
+      "requires_payment_method",
+      "requires_confirmation",
+      "requires_action",
+      "processing",
+      "succeeded",
+      "failed",
+      "canceled"
+    ]
+
+# ============================================
+# Gift Options
+# ============================================
+is_gift:
+  display: "Is Gift"
+  required: false
+  boolean: true
+
+gift_message:
+  display: "Gift Message"
+  required_if: "is_gift:true"
+  string: true
+  max: 500
+
+# ============================================
+# Audit/Metadata
+# ============================================
+ip_address:
+  display: "IP Address"
+  required: false
+  string: true
+
+user_agent:
+  display: "User Agent"
+  required: false
+  string: true
+  max: 500
+
+checkout_session_id:
+  display: "Checkout Session ID"
+  required: false
+  string: true
+  max: 255

@@ -15,7 +15,7 @@ class UserCartItemDecorator extends AbstractHtmlDecorator
         $this->userCart = new UserCartHTMLElement(
             $this->builder,
             $this->userCartItems(),
-            MoneyManager::getInstance()
+            MoneyManager::getInstance(),
         );
     }
 
@@ -28,7 +28,7 @@ class UserCartItemDecorator extends AbstractHtmlDecorator
                 ['checkoutHtmlelement' => $this->userCart->getCheckoutHtmlElement(),
                     'nbItems' => $this->nbItems,
                     'paymentSubmitBtn' => $this->userCart->getPaymentSubmitBtn(),
-                ]
+                ],
             );
         }
         if (str_contains($uri, 'cart/index')) {
@@ -36,13 +36,13 @@ class UserCartItemDecorator extends AbstractHtmlDecorator
                 $this->controller->page(),
                 ['userCart' => $this->userCart->display(),
                     'nbItems' => $this->nbItems,
-                ]
+                ],
             );
         }
         return array_merge(
             $this->controller->page(),
             ['nbItems' => $this->nbItems,
-            ]
+            ],
         );
     }
 
@@ -55,19 +55,20 @@ class UserCartItemDecorator extends AbstractHtmlDecorator
     }
 
     /**
-     * @return Cart[]
      * @throws SessionInvalidArgumentException
+     *
+     * @return Cart[]
      */
     private function userCartItems(): array
     {
         $cartModel = $this->getModel(CartModel::class);
-        if (! $cartModel instanceof CartModel) {
+        if (!$cartModel instanceof CartModel) {
             return [];
         }
         if ($this->session->exists(CURRENT_USER_SESSION_NAME)) {
             $userId = $this->session->get(CURRENT_USER_SESSION_NAME);
             $userItems = $cartModel->getUserItem($userId);
-            if (! empty($userItems)) {
+            if (!empty($userItems)) {
                 $this->nbItems = (int) count($userItems);
                 $this->totalQty = (int) $userItems[0]->getitemQuantity();
             } else {
@@ -92,9 +93,10 @@ class UserCartItemDecorator extends AbstractHtmlDecorator
 
     /**
      * @param array $cartItems
+     *
      * @return Cart[]
      */
-    private function arrayCartEntity(array $cartItems) : array
+    private function arrayCartEntity(array $cartItems): array
     {
         $cartEntityCollection = [];
         foreach ($cartItems as $id => $cart) {

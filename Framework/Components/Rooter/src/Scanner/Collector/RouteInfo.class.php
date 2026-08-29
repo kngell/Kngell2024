@@ -25,6 +25,9 @@ readonly class RouteInfo
 
     private array $routeParams;
 
+    /** @var string[] Local (route-level) middleware names. */
+    private array $middleware;
+
     private ReflectionMethod|null $method;
 
     public function __construct(
@@ -40,6 +43,7 @@ readonly class RouteInfo
         array $routeParams,
         ?ReflectionNamedType $returnType = null,
         ?string $routeInfoId = null,
+        array $middleware = [],
     ) {
         $this->routeInfoId = $routeInfoId ?? Uuid::uuid4()->toString();
         $this->controller = $controller;
@@ -50,6 +54,7 @@ readonly class RouteInfo
         $this->path = $path;
         $this->name = $name;
         $this->routeParams = $routeParams;
+        $this->middleware = $middleware;
         $this->arguments = $arguments;
         $this->method = $method;
         $this->returnType = $returnType;
@@ -129,6 +134,16 @@ readonly class RouteInfo
     public function getRouteParams(): array
     {
         return $this->routeParams;
+    }
+
+    /**
+     * Get local (route-level) middleware names.
+     *
+     * @return string[]
+     */
+    public function getMiddleware(): array
+    {
+        return $this->middleware;
     }
 
     /**

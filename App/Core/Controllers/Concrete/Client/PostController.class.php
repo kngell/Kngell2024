@@ -11,14 +11,14 @@ class PostController extends Controller
         $this->currentModel($this->post);
     }
 
-    public function index(int|null $currentPage = null) : Response
+    public function index(int|null $currentPage = null): Response
     {
         $this->pageTitle('Blog');
         $blogPost = new BlogPostDecorator($this, self::RECORDS_PER_PAGE, $currentPage);
         return $this->response('index', $blogPost->page());
     }
 
-    public function new(string|null $form = null) : Response
+    public function new(string|null $form = null): Response
     {
         if ($this->session->exists('form')) {
             $form = $this->session->get('form');
@@ -28,15 +28,15 @@ class PostController extends Controller
         return $this->response('new', ['form' => $form]);
     }
 
-    public function create() : Response
+    public function create(): Response
     {
         $data = $this->request->getPost()->getAll();
         $errors = $this->validator->validate($data, 'postRules');
         $this->imgUpload->proceed(false);
         $errors = array_merge($errors, $this->imgUpload->getErrors());
-        if (! empty($errors)) {
+        if (!empty($errors)) {
             $form = $this->frm->make('post/create', [], $errors);
-            if (! $this->session->exists('form')) {
+            if (!$this->session->exists('form')) {
                 $this->session->set('form', $form);
             }
             return $this->redirect('/post/new');
@@ -50,14 +50,14 @@ class PostController extends Controller
         return $this->response('new', ['form' => $this->frm->make('post/create')]);
     }
 
-    public function show(string $id) : string
+    public function show(string $id): string
     {
         $this->pageTitle('Show');
         $post = $this->post->getPost($id);
         return $this->render('show', ['post' => $post, 'message' => $this->flash->get()]);
     }
 
-    public function edit(string $id, string|null $form = null) : string
+    public function edit(string $id, string|null $form = null): string
     {
         $this->pageTitle('Edit Post');
         if ($form === null) {
@@ -67,13 +67,13 @@ class PostController extends Controller
         return $this->render('edit', ['id' => $id, 'editFrom' => $form]);
     }
 
-    public function update(string $id) : Response|string
+    public function update(string $id): Response|string
     {
         $data = $this->request->getPost()->getAll();
         $errors = $this->validator->validate($data, 'postRules');
         $this->imgUpload->proceed(false);
         $errors = array_merge($errors, $this->imgUpload->getErrors());
-        if (! empty($errors)) {
+        if (!empty($errors)) {
             $form = $this->frm->make("post/update/{$id}", $data, $errors);
             return $this->edit($id, $form);
         }
@@ -86,7 +86,7 @@ class PostController extends Controller
         return $this->index();
     }
 
-    public function delete(string|null $id = null) : string
+    public function delete(string|null $id = null): string
     {
         if ($id === null && $this->request->getServer()->get('request_method') === 'POST') {
             $data = $this->request->getPost()->getAll();
@@ -96,7 +96,7 @@ class PostController extends Controller
         return $this->render('delete', ['id' => $id, 'deleteForm' => $form]);
     }
 
-    public function destroy(string $id) : Response
+    public function destroy(string $id): Response
     {
         $delete = $this->post->delete($id)->getResults();
         if ($delete->getQueryResult()) {

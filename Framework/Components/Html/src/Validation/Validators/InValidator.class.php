@@ -16,6 +16,7 @@ class InValidator extends AbstractValidator
     {
         if (!$this->isEmpty($this->inputValue) && !in_array($this->inputValue, $this->ruleValue, true)) {
             $allowedValues = implode(', ', $this->ruleValue);
+
             return $this->errorMessage(
                 sprintf('%s must be one of: %s', $this->display, $allowedValues),
                 $this->errorParams['classes'],

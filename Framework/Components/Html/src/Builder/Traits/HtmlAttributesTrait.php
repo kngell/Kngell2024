@@ -32,6 +32,7 @@ trait HtmlAttributesTrait
     protected string $dataBsToggle;
     protected array $custom = [];
     protected string $loading; //"lazy", "eager","auto"
+    protected bool $defer;
 
     public function accesskey(string $accesskey): static
     {
@@ -225,6 +226,12 @@ trait HtmlAttributesTrait
     public function attr(string|int|bool ...$customAttr): static
     {
         return $this->attribute(...$customAttr);
+    }
+
+    public function defer(bool $defer = true): static
+    {
+        $this->defer = $defer;
+        return $this;
     }
 
     public function attribute(string|int|bool ...$customAttr): static

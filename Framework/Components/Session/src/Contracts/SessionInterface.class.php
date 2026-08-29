@@ -40,6 +40,8 @@ interface SessionInterface
      */
     public function get(string $key, mixed $default = null): mixed;
 
+    public function getSessionId(): string;
+
     /**
      * Removes the value for the specified key from the session.
      *

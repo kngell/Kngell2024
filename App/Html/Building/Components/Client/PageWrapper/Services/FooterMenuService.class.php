@@ -7,7 +7,7 @@ class FooterMenuService
     private const CACHE_KEY = 'footer_menu_structure';
     private const CACHE_TTL = 86400; // 24 hours
 
-    private HtmlSectionCacheManager $cache;
+    private EntityCaching $cache;
 
     public function __construct(
         private FooterMenuColumnModel $columnModel,

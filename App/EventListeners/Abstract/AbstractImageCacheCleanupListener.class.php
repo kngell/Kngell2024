@@ -240,7 +240,7 @@ abstract class AbstractSectionCacheCleanupListener implements EventListenerInter
 
     abstract protected function getNewImageUrl(array $payload): null|string|array;
 
-    abstract protected function getCacheManager(): HtmlSectionCacheManager;
+    abstract protected function getCacheManager(): EntityCaching;
 
     abstract protected function getServiceClass(): string;
 

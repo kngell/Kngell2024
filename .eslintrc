@@ -33,7 +33,19 @@
     "jsdoc/require-returns-description": "off",
     "jsdoc/require-param": "warn",
     "jsdoc/require-returns": "off",
-    "jsdoc/check-types": "warn"
+    "jsdoc/check-types": "warn",
+    "import/no-restricted-paths": [
+      "error",
+      {
+        "zones": [
+          {
+            "target": "./src/assets/js/frontend/**/Managers/**",
+            "from": "./src/assets/js/frontend/**/Modals/Concrete/**",
+            "message": "Modal concretes must be lazy-loaded via ModalRegistry, not imported statically from Managers."
+          }
+        ]
+      }
+    ]
   },
   "ignorePatterns": [
     "node_modules/",

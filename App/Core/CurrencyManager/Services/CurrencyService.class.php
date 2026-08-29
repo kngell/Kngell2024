@@ -6,6 +6,7 @@ final class CurrencyService implements CurrencyLookupInterface
 {
     public function __construct(
         private CurrencyModel $currencyModel,
+        private string $defaultCurrency,
     ) {
     }
 
@@ -43,8 +44,8 @@ final class CurrencyService implements CurrencyLookupInterface
     public function getDefaultCurrencyId(): int
     {
         try {
-            // You could modify this to get from user preferences or app config
-            $default = $this->currencyModel->findByCode('EUR');
+            // Default currency is configured in app.yaml (default_currency)
+            $default = $this->currencyModel->findByCode($this->defaultCurrency);
             return $default ? $default->getId() : 1; // Fallback to ID 1
         } catch (QueryResultException $e) {
             error_log('CurrencyService: Failed to get default currency - ' . $e->getMessage());
@@ -71,7 +72,7 @@ final class CurrencyService implements CurrencyLookupInterface
     public function getCurrencyCodeById(int $currencyId): string
     {
         $currency = $this->getCurrencyById($currencyId);
-        return $currency ? $currency->getCurrencyCode() : 'EUR';
+        return $currency ? $currency->getCurrencyCode() : $this->defaultCurrency;
     }
 
     private function formatCurrencyLabel(Currency $currency): string

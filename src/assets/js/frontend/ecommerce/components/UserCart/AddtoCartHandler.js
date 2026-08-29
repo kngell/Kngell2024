@@ -1,5 +1,6 @@
 import AjaxHandler from "js/core/utils/AjaxHandler";
 import BrowserLogger from "js/core/utils/BrowserLogger";
+import CsrfHandler from "js/core/handlers/CsrfHandler";
 
 export default class AddToCartHandler {
   static instance = null;
@@ -19,6 +20,7 @@ export default class AddToCartHandler {
     };
 
     this.ajaxHandler = new AjaxHandler();
+    this.csrfHandler = new CsrfHandler();
     this.isSubmitting = false;
 
     this.bindEvents();
@@ -52,21 +54,33 @@ export default class AddToCartHandler {
     this.isSubmitting = true;
 
     try {
+      // ✅ Get fresh CSRF token from the form
+      const tokenInput = form.querySelector('input[name="csrfToken"]');
+      const csrfToken = tokenInput ? tokenInput.value : null;
+
+      // ✅ Get fresh form name from the form
+      const formNameInput = form.querySelector('input[name="frm_name"]');
+      const formName = formNameInput ? formNameInput.value : null;
+
       const response = await this.ajaxHandler.postForm(form.action, form, {
         headers: {
           "X-Requested-With": "XMLHttpRequest",
           Accept: "application/json"
+        },
+        data: {
+          csrfToken: csrfToken,
+          frm_name: formName
         }
       });
 
-      // ✅ Handle token mismatch - refresh and retry
+      // Handle token mismatch - refresh and retry
       if (
-        (response.status === 419 || response.code === "token_mismatch") &&
+        this.csrfHandler.isTokenMismatchError(response) &&
         retryCount < AddToCartHandler.MAX_RETRIES
       ) {
         this.logger.warn("Token mismatch, refreshing and retrying...");
 
-        const refreshed = await this.refreshFormToken(form);
+        const refreshed = await this.csrfHandler.refreshFormToken(form);
 
         if (refreshed) {
           this.isSubmitting = false;
@@ -82,7 +96,7 @@ export default class AddToCartHandler {
         return;
       }
 
-      // ✅ Handle success
+      // Handle success
       if (response.success) {
         this.logger.info("Item added to cart successfully");
         document.dispatchEvent(
@@ -98,53 +112,6 @@ export default class AddToCartHandler {
     } finally {
       this.setButtonLoading(submitBtn, false);
       this.isSubmitting = false;
-    }
-  }
-
-  /**
-   * Refresh CSRF token for a specific form
-   */
-  async refreshFormToken(form) {
-    try {
-      const tokenResponse = await this.ajaxHandler.get("/csrf-token");
-
-      // ✅ The server returns the token as 'token' in the response
-      if (tokenResponse && tokenResponse.token) {
-        const csrfToken = tokenResponse.token;
-
-        // ✅ Update the specific form's CSRF token input
-        const tokenInputs = form.querySelectorAll('input[name="csrfToken"]');
-        if (tokenInputs.length > 0) {
-          tokenInputs.forEach((input) => {
-            input.value = csrfToken;
-          });
-        } else {
-          // ✅ If no csrfToken input exists, create one
-          const newInput = document.createElement("input");
-          newInput.type = "hidden";
-          newInput.name = "csrfToken";
-          newInput.value = csrfToken;
-          form.prepend(newInput);
-        }
-
-        // ✅ Update any other token-related inputs
-        form.querySelectorAll('input[type="hidden"]').forEach((input) => {
-          if (
-            input.name &&
-            (input.name.toLowerCase().includes("token") || input.name === "csrfToken")
-          ) {
-            input.value = csrfToken;
-          }
-        });
-
-        window.csrfToken = csrfToken;
-        return true;
-      }
-
-      return false;
-    } catch (error) {
-      this.logger.error("Error refreshing token:", error);
-      return false;
     }
   }
 

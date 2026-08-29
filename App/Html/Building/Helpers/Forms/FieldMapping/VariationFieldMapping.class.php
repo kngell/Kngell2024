@@ -11,7 +11,7 @@ final class VariationFieldMapping implements DatabaseArrayFieldMappingInterface
 
     public function buildGroups(bool $isEdit, array|Entity $formValues): array
     {
-        $hasTokenMismatch = $formValues[FormValuesKeys::TOKEN_MISMATCH->value] ?? null;
+        $hasTokenMismatch = $formValues[GlobalKeys::TOKEN_MISMATCH->value] ?? null;
 
         if (!$isEdit && !$hasTokenMismatch) {
             return $this->variationConfig->buildVariationGroup(0, []);

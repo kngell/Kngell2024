@@ -92,6 +92,8 @@ abstract class AbstractApp extends Container
             'validationConfig' => $this->appConfig->getConfig()['validation'],
             'routes' => $this->appConfig->getRoutes(),
             'defaultRegion' => $this->appConfig->getConfig()['default_region'],
+            'defaultLocale' => $this->appConfig->getConfig()['default_locale'],
+            'defaultCurrency' => $this->appConfig->getConfig()['default_currency'],
             'previousUrlIgnore' => $this->appConfig->getConfig()['security']['excluded_paths']['previous_url_ignore'],
             'safeRedirectExclude' => $this->appConfig->getConfig()['security']['excluded_paths']['safe_redirect_exclude'],
         ]);
@@ -117,6 +119,9 @@ abstract class AbstractApp extends Container
             'app.version' => $this->appConfig->getConfig()['app']['app_version'] ?? '1.0.0',
             'app.debug' => $this->appConfig->getConfig()['app']['debug'] ?? false,
             'app.environment' => $this->appConfig->getConfig()['app']['environment'] ?? 'production',
+            'defaultRegion' => $this->appConfig->getConfig()['default_region'],
+            'defaultLocale' => $this->appConfig->getConfig()['default_locale'],
+            'defaultCurrency' => $this->appConfig->getConfig()['default_currency'],
         ]);
 
         // Mark session/cookie as N/A for CLI
@@ -172,7 +177,7 @@ abstract class AbstractApp extends Container
         set_error_handler($errorHandling['error']);
         set_exception_handler($errorHandling['exception']);
 
-        new ErrorHandling();
+        new ErrorHandling($this);
 
         $this->bootMap[__FUNCTION__] = true;
     }

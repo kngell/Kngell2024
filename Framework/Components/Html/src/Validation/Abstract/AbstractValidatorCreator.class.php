@@ -9,11 +9,11 @@ abstract class AbstractValidatorCreator
     protected array $messages;
     protected array $customRules = [];
 
-    abstract public function create(string $ruleName, string $display, mixed $inputValue, mixed $ruleValue, string $fieldName): ?AbstractValidator;
+    abstract public function create(string $ruleName, string $display, mixed $inputValue, mixed $ruleValue, string $fieldName, ?string $customMessage = null): ?AbstractValidator;
 
-    public function run(string $ruleName, string $display, mixed $inputValue, mixed $ruleValue, string $fieldName): array|string|bool
+    public function run(string $ruleName, string $display, mixed $inputValue, mixed $ruleValue, string $fieldName, ?string $customMessage = null): array|string|bool
     {
-        $validator = $this->create($ruleName, $display, $inputValue, $ruleValue, $fieldName);
+        $validator = $this->create($ruleName, $display, $inputValue, $ruleValue, $fieldName, $customMessage);
 
         if ($validator === null) {
             throw ValidationException::validatorNotInitialized(); // Rule not applicable
@@ -21,17 +21,11 @@ abstract class AbstractValidatorCreator
         return $validator->validate();
     }
 
-    /**
-     * Add a custom validation rule.
-     */
     public function addCustomRule(string $ruleName, callable $validator): void
     {
         $this->customRules[$ruleName] = $validator;
     }
 
-    /**
-     * Check if a custom rule exists.
-     */
     public function hasCustomRule(string $ruleName): bool
     {
         return isset($this->customRules[$ruleName]);
@@ -42,9 +36,6 @@ abstract class AbstractValidatorCreator
         return in_array($ruleName, self::SIMPLE_RULES);
     }
 
-    /**
-     * Execute a custom rule.
-     */
     public function executeCustomRule(string $ruleName, string $display, mixed $inputValue, mixed $ruleValue): string|bool
     {
         if (!$this->hasCustomRule($ruleName)) {

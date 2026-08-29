@@ -1,7 +1,7 @@
 <?php declare(strict_types=1);
 $this->start('head'); ?>
 <!-------Costum-------->
-<?= $this->css($assets['css'] ?? '') ?>
+<?= $this->entryCss($assets['assets'] ?? ''); ?>
 <?php $this->end(); ?>
 <?php $this->start('body'); ?>
 <main class="main" id="main">
@@ -10,11 +10,12 @@ $this->start('head'); ?>
     <section class="section shopping-cart-section">
         <div class="container shopping-cart">
             <h2 class="shopping-cart__title">Shopping Cart</h2>
+            <?= $assets['flashMessage'] ?? ''; ?>
             <div class="shopping-cart__content">
-                <?= $cartList ?? '' ?>
-                <?= $cartSummary ?? '' ?>
+                <?= $cartList ?? ''; ?>
+                <?= $cartSummary ?? ''; ?>
             </div>
-            <?= $emptyCart ?? '' ?>
+            <?= $emptyCart ?? ''; ?>
         </div>
     </section>
 
@@ -22,8 +23,8 @@ $this->start('head'); ?>
 
 </main>
 <?php $this->end(); ?>
-<?php $this->start('footer') ?>
+<?php $this->start('footer'); ?>
 <!----------custom--------->
-<?= $this->js($assets['js'] ?? '') ?>
+<?= $this->entryJs($assets['assets'] ?? ''); ?>
 
 <?php $this->end();

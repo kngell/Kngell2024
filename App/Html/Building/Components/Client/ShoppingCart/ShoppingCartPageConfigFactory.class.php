@@ -4,6 +4,13 @@ declare(strict_types=1);
 
 class ShoppingCartPageConfigFactory extends AbstractRegularPageConfigFactory
 {
+    public function __construct(
+        IconBuilder $iconBuilder,
+        private readonly FlashRenderer $flashRenderer,
+    ) {
+        parent::__construct($iconBuilder);
+    }
+
     #[Override]
     public function getEnumClass(): string
     {
@@ -14,7 +21,15 @@ class ShoppingCartPageConfigFactory extends AbstractRegularPageConfigFactory
     public function getAssets(): array
     {
         return [
-            'css' => 'css/frontend/ecommerce/pages/shopping-cart',
+            'assets' => [
+                'js/librairies/librairy',
+                'js/frontend/main/main',
+                'css/librairies/librairy',
+                'css/frontend/main/main',
+                'css/frontend/ecommerce/pages/shopping-cart',
+            ],
+            'sectionClass' => 'shopping-cart',
+            'flashMessage' => $this->flashRenderer->render(),
         ];
     }
 

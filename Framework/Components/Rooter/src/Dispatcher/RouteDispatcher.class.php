@@ -116,7 +116,7 @@ final readonly class RouteDispatcher
 
     private function getOrderedMiddlewares(RouteInfo $route): array
     {
-        $routeMiddlewares = $this->extractRouteMiddlewares($route->getRouteParams());
+        $routeMiddlewares = $this->extractRouteMiddlewares($route);
         $allMiddlewares = array_merge(self::GLOBAL_MIDDLEWARES, $routeMiddlewares);
 
         $allMiddlewares = array_values(array_unique($allMiddlewares));
@@ -141,7 +141,19 @@ final readonly class RouteDispatcher
         return $allMiddlewares;
     }
 
-    private function extractRouteMiddlewares(array $params): array
+    private function extractRouteMiddlewares(RouteInfo $route): array
+    {
+        $routeMiddlewares = $route->getMiddleware();
+
+        // Fallback for legacy flows where middleware is carried in routeParams.
+        if (empty($routeMiddlewares)) {
+            $routeMiddlewares = $this->extractRouteMiddlewaresFromParams($route->getRouteParams());
+        }
+
+        return $routeMiddlewares;
+    }
+
+    private function extractRouteMiddlewaresFromParams(array $params): array
     {
         if (isset($params['middleware'])) {
             if (is_array($params['middleware'])) {
@@ -176,7 +188,7 @@ final readonly class RouteDispatcher
             ->setApp($app)
             ->setRequest($request)
             ->setResponse($app->getResponse())
-            ->initializeHtmlCache($app->make(HtmlPageCacheFactory::class));
+            ->initializeHtmlCache($app->make(HtmlCacheFactory::class));
 
         $time = (microtime(true) - $start) * 1000;
         error_log(sprintf(

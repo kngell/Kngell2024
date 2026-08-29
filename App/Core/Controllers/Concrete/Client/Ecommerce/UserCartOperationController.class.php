@@ -15,7 +15,7 @@ class UserCartOperationController extends Controller
 
     public function updateDown(): Response
     {
-        $productId = (int) $this->request->get('product_id', null);
+        $productId = $this->request->get('product_id', null);
         $quantity = (int) $this->request->get('quantity', 0);
         $isAjax = $this->request->isAjax();
 
@@ -103,7 +103,7 @@ class UserCartOperationController extends Controller
 
     public function updateUp(): Response
     {
-        $productId = (int) $this->request->get('product_id', null);
+        $productId = $this->request->get('product_id', null);
         $quantity = (int) $this->request->get('quantity', 0);
         $isAjax = $this->request->isAjax();
 
@@ -191,7 +191,7 @@ class UserCartOperationController extends Controller
 
     public function removeItem(): Response
     {
-        $productId = (int) $this->request->get('product_id', null);
+        $productId = $this->request->get('product_id', null);
         $isAjax = $this->request->isAjax();
 
         if (!$productId) {

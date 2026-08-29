@@ -34,6 +34,7 @@ class ProductVariationShow extends Entity implements TimestampableInterface
     /** @var VariationAttribute[] */
     private array $variationAttribute = [];
 
+    private ?int $productId = null;
     private StockStatus $stockStatus;
     private int $stockQuantity;
     private ProductVariationStatus $variationStatus;
@@ -227,6 +228,26 @@ class ProductVariationShow extends Entity implements TimestampableInterface
     public function setVariationSku(string $variationSku): ProductVariationShow
     {
         $this->variationSku = $variationSku;
+
+        return $this;
+    }
+
+    /**
+     * @return null|int
+     */
+    public function getProductId(): ?int
+    {
+        return $this->productId;
+    }
+
+    /**
+     * @param null|int $productId
+     *
+     * @return ProductVariationShow
+     */
+    public function setProductId(?int $productId): ProductVariationShow
+    {
+        $this->productId = $productId;
 
         return $this;
     }

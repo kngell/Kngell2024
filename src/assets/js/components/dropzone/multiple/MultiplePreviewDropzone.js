@@ -160,7 +160,10 @@ export default class MultiplePreviewDropzone extends BaseDropzone {
       this.destroy();
       this.element.replaceWith(uploadingEl);
 
-      const { default: DropzoneFactory } = await import("../DropzoneFactory");
+      const { default: DropzoneFactory } = await import(
+        /* webpackChunkName: "js/lazyload/dropzone/DropzoneFactory" */
+        "../DropzoneFactory"
+      );
       DropzoneFactory.init(uploadingEl);
     }
   }

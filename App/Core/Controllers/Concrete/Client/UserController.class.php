@@ -9,7 +9,7 @@ class UserController extends Controller
         $this->currentModel($this->user);
     }
 
-    public function edit(int $id) : string
+    public function edit(int $id): string
     {
         $this->pageTitle('Edit User');
         return $this->render('edit');

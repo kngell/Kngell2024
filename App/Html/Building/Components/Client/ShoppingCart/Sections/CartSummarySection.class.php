@@ -8,8 +8,11 @@ class CartSummarySection extends AbstractBaseHtmlSection
         HtmlBuilder $htmlBuilder,
         IconBuilder $iconBuilder,
         private readonly ButtonBuilder $buttonBuilder,
-        private readonly MoneyManager $moneyManager,
-        private readonly TaxManager $taxManager,
+        private readonly CartCalculationService $calculationService,
+        private readonly CartSummaryCache $cache,
+        private readonly MoneyFormatter $moneyFormatter,
+        private readonly CheckoutStateManager $stateManager,
+        private SessionInterface $session,
     ) {
         parent::__construct($htmlBuilder, $iconBuilder);
     }
@@ -21,11 +24,14 @@ class CartSummarySection extends AbstractBaseHtmlSection
             return [];
         }
         $cartSummary = new CartSummaryComponent(
-            $this->htmlBuilder,
-            $this->buttonBuilder,
-            $this->iconBuilder,
-            $this->moneyManager,
-            $this->taxManager,
+            htmlBuilder: $this->htmlBuilder,
+            buttonBuilder: $this->buttonBuilder,
+            iconBuilder: $this->iconBuilder,
+            calculationService:    $this->calculationService,
+            moneyFormatter: $this->moneyFormatter,
+            stateManager: $this->stateManager,
+            cacheManager: $this->cache,
+            session: $this->session,
         );
 
         return $cartSummary->build($cartItems);

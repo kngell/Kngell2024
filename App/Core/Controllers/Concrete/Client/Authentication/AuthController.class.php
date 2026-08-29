@@ -8,7 +8,7 @@ abstract class AuthController extends Controller
         protected UserModel $user,
         protected UserSessionModel $userSession,
         protected HashInterface $hash,
-        protected LoginAttemptsModel $loginAttempts
+        protected LoginAttemptsModel $loginAttempts,
     ) {
         $this->currentModel($user);
     }
@@ -21,7 +21,7 @@ abstract class AuthController extends Controller
         return $this->userSession;
     }
 
-    protected function isUserAuthenticated(array $userData) : bool
+    protected function isUserAuthenticated(array $userData): bool
     {
         $user = $this->user->loginAttempts($userData['email']);
         if ($user) {
@@ -29,17 +29,17 @@ abstract class AuthController extends Controller
                 $this->flash->add('You have reach the maximum login attempts. Please try later', FlashType::WARNING);
                 return false;
             }
-            if (! $this->hash->passwordCheck($userData['password'], $user->getPassword())) {
+            if (!$this->hash->passwordCheck($userData['password'], $user->getPassword())) {
                 $this->flash->add('Incorrect email or password! Please try again or create a new account.', FlashType::WARNING);
                 $this->addUserLoginAttempt($user);
                 return false;
             }
-            if (! $user->isActive()) {
+            if (!$user->isActive()) {
                 $this->flash->add('Login failed! Please activate your account and try again', FlashType::WARNING);
                 $this->addUserLoginAttempt($user);
                 return false;
             }
-            if (! $this->loginUser($user, $userData)) {
+            if (!$this->loginUser($user, $userData)) {
                 $this->flash->add('Login failed! Please try again', FlashType::WARNING);
                 $this->addUserLoginAttempt($user);
                 return false;
@@ -54,10 +54,10 @@ abstract class AuthController extends Controller
         }
     }
 
-    protected function loginUser(User $user, array $userData = []) : bool
+    protected function loginUser(User $user, array $userData = []): bool
     {
         try {
-            if (! $this->session->exists(CURRENT_USER_SESSION_NAME)) {
+            if (!$this->session->exists(CURRENT_USER_SESSION_NAME)) {
                 $this->loginUserInTheSession($user);
             }
             $this->deleteOldTokenHash();
@@ -70,27 +70,27 @@ abstract class AuthController extends Controller
         }
     }
 
-    protected function addUserLoginAttempt(User $user) : void
+    protected function addUserLoginAttempt(User $user): void
     {
         $userAttemptModel = $this->loginAttempts->save(
             [
                 'user_id' => $user->getUserId(),
                 'timestamp' => time(),
                 'ipAddress' => $this->request->getServer()->get('remote_addr'),
-            ]
+            ],
         );
     }
 
-    protected function removeUserLoginAttempt(User $user) : void
+    protected function removeUserLoginAttempt(User $user): void
     {
         $userAttemptModel = $this->loginAttempts->delete(
             [
                 'user_id' => $user->getUserId(),
-            ]
+            ],
         );
     }
 
-    protected function setNewTokenHash(User $user) : void
+    protected function setNewTokenHash(User $user): void
     {
         list($result, $token) = $this->userSession->rememberLogin($user, $this->cookie);
         if ($result->getQueryResult() && $result->getLastInsertId()) {
@@ -98,7 +98,7 @@ abstract class AuthController extends Controller
         }
     }
 
-    protected function deleteOldTokenHash() : QueryResult|null
+    protected function deleteOldTokenHash(): QueryResult|null
     {
         if ($this->cookie->exists(REMEMBER_ME_COOKIE_NAME)) {
             $old_cookie = $this->cookie->get(REMEMBER_ME_COOKIE_NAME);
@@ -108,7 +108,7 @@ abstract class AuthController extends Controller
         return null;
     }
 
-    private function loginUserInTheSession(User $user) : void
+    private function loginUserInTheSession(User $user): void
     {
         $this->session->regenerate();
         $this->session->set(CURRENT_USER_SESSION_NAME, $user->getUserId());

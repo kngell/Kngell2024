@@ -55,7 +55,10 @@ export default class SingleEmptyDropzone extends BaseDropzone {
     this.element.replaceWith(uploadingEl);
 
     // Pass to next state
-    import("./SingleUploadingDropzone").then((module) => {
+    import(
+      /* webpackChunkName: "js/lazyload/dropzone/SingleUploadingDropzone" */
+      "./SingleUploadingDropzone"
+    ).then((module) => {
       new module.default(uploadingEl, this.files, { inputName: this.inputName });
       // Reset flag after transition
       setTimeout(() => {

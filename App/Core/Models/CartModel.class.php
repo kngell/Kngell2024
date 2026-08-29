@@ -11,9 +11,10 @@ class CartModel extends Model
 
     /**
      * @param int $userId
+     *
      * @return Cart[]
      */
-    public function getCart(int $userId) : array
+    public function getCart(int $userId): array
     {
         $cart = $this->all([
             'user_id' => $userId,
@@ -24,7 +25,7 @@ class CartModel extends Model
         return $cart->getResults('class')->all();
     }
 
-    public function getProduct(int|string $id) : Product|NullObjectInterface
+    public function getProduct(int|string $id): Product|NullObjectInterface
     {
         $this->entityManager->createQueryBuilder()
             ->select()
@@ -51,10 +52,12 @@ class CartModel extends Model
 
     /**
      * @param int $userId
-     * @return Cart[]
-     * @throws ValueError
-     * @throws TypeError
+     *
      * @throws PDOException
+     * @throws TypeError
+     * @throws ValueError
+     *
+     * @return Cart[]
      */
     public function getUserItem(int $userId): array
     {
@@ -79,12 +82,12 @@ class CartModel extends Model
         return $cart->getResults('class')->all();
     }
 
-    public function removeItemFromCart(string $id) : bool|NullObjectInterface
+    public function removeItemFromCart(string $id): bool|NullObjectInterface
     {
         $delete = $this->delete(['item_id' => $id]);
         if ($delete->rowCount()) {
             return true;
         }
-        return new NullObject;
+        return new NullObject();
     }
 }

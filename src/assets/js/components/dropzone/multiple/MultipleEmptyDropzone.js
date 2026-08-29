@@ -48,7 +48,10 @@ export default class MultipleEmptyDropzone extends BaseDropzone {
     this.destroy();
     this.element.replaceWith(uploadingEl);
 
-    import("../DropzoneFactory").then(({ default: DropzoneFactory }) => {
+    import(
+      /* webpackChunkName: "js/lazyload/dropzone/DropzoneFactory" */
+      "../DropzoneFactory"
+    ).then(({ default: DropzoneFactory }) => {
       DropzoneFactory.init(uploadingEl);
       setTimeout(() => {
         this._processingFiles = false;

@@ -18,6 +18,7 @@ class PostCategory extends Entity
 
     /**
      * @param int $postCatId
+     *
      * @return PostCategory
      */
     public function setPostCatId(int $postCatId): self
@@ -36,6 +37,7 @@ class PostCategory extends Entity
 
     /**
      * @param int $postId
+     *
      * @return PostCategory
      */
     public function setPostId(int $postId): self
@@ -54,6 +56,7 @@ class PostCategory extends Entity
 
     /**
      * @param int $catId
+     *
      * @return PostCategory
      */
     public function setCatId(int $catId): self

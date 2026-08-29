@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-final class CategoryCacheManagerFactory extends AbstractHtmlSectionCacheFactory
+final class CategoryCacheManagerFactory extends AbstractEntityCacheFactory
 {
     private const string CACHE_FOLDER = 'category';
     private const string ENTITY_CLASS = Category::class;

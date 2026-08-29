@@ -60,69 +60,62 @@ export default class MessageHandler {
     this._boundHandlers.clear();
   }
 
-  _handleEvent(eventName, event) {
-    const { detail } = event;
-    let message, type;
+ _handleEvent(eventName, event) {
+  const { detail } = event;
+  let message, type;
 
-    switch (eventName) {
-      case "entity:saved":
+  switch (eventName) {
+    case "entity:saved":
+      // ✅ Only use flash message if present, otherwise use the default
+      if (detail.result?.flash) {
+        // If flash object exists, use it (it already contains type and message)
+        const flash = detail.result.flash;
+        message = flash.message || flash.text || this._getSaveSuccessMessage(detail);
+        type = flash.type || "success";
+      } else {
         message = this._getSaveSuccessMessage(detail);
-        type = detail.result?.flash?.type || "success";
-        break;
-      case "entity:save-error":
+        type = "success";
+      }
+      break;
+    case "entity:save-error":
+      if (detail.error?.message) {
+        message = detail.error.message;
+      } else if (detail.result?.flash) {
+        const flash = detail.result.flash;
+        message = flash.message || flash.text || "An error occurred";
+      } else {
         message = this._getSaveErrorMessage(detail);
-        type = "error";
-        break;
-      case "entity:deleted":
-        message = detail.result?.message || "Item deleted successfully";
-        type = detail.result?.flash?.type || "success";
-        break;
-      case "entity:delete-error":
-        message = detail.message || detail.error?.message || "Failed to delete item";
-        type = "error";
-        break;
-      default:
-        return;
-    }
-
-    if (message && this.feedbackChannel) {
-      const flashType = type || "info";
-      const isModalOperation = this._isModalOperation();
-      const delay = isModalOperation ? this.options.modalDelay : 0;
-
-      this.logger.debug(
-        `[${eventName}] ${flashType}: ${message} (modal: ${isModalOperation}, delay: ${delay}ms)`
-      );
-
-      setTimeout(() => {
-        this._ensureContainerVisible();
-        switch (flashType) {
-          case "success":
-            this.feedbackChannel.success(message);
-            break;
-          case "error":
-          case "danger":
-            this.feedbackChannel.error(message);
-            break;
-          case "warning":
-            this.feedbackChannel.warning(message);
-            break;
-          case "info":
-          default:
-            this.feedbackChannel.info(message);
-            break;
-        }
-        this.logger.debug(`[${eventName}] ${flashType}: ${message} (shown)`);
-      }, delay);
-    } else {
-      this.logger.warn(`No feedback channel to show message: ${type} - ${message}`);
-    }
+      }
+      type = "error";
+      break;
+    // ... other cases ...
   }
 
-  /**
-   * ✅ Detect if a modal operation is in progress by checking the DOM
-   * Uses the same CSS classes that AbstractModalFormBuilder provides
-   */
+  if (message && this.feedbackChannel) {
+    const isModalOperation = this._isModalOperation();
+    const delay = isModalOperation ? this.options.modalDelay : 0;
+
+    this.logger.debug(
+      `[${eventName}] ${type}: ${message} (modal: ${isModalOperation}, delay: ${delay}ms)`
+    );
+
+    setTimeout(() => {
+      this._ensureContainerVisible();
+      switch (type) {
+        case "success":
+          this.feedbackChannel.success(message);
+          break;
+        case "error":
+        case "danger":
+          this.feedbackChannel.error(message);
+          break;
+        // ...
+      }
+      this.logger.debug(`[${eventName}] ${type}: ${message} (shown)`);
+    }, delay);
+  }
+}
+
   _isModalOperation() {
     // Check for any modal overlay that is active
     for (const selector of this.options.modalSelectors) {

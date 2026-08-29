@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 class CheckoutOptionsSection extends AbstractBaseHtmlSection
 {
-    private const string INPUT_NAME = 'checkoutType';
-    private const string DEFAULT_OPTION = 'guest';
+    private const string INPUT_NAME = 'checkout_type';
 
     public function __construct(
         HtmlBuilder $htmlBuilder,

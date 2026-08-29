@@ -14,12 +14,23 @@ class PatternValidator extends AbstractValidator
 
     public function validate(): array|string|bool
     {
-        // Skip validation if input is empty and not required
         if ($this->inputValue === null || $this->inputValue === '') {
             return false;
         }
 
-        if (!preg_match('/' . $this->ruleValue . '/u', (string) $this->inputValue)) {
+        // Use a delimiter unlikely to appear in hand-authored patterns,
+        // or preg_quote if the pattern is ever built dynamically
+        $result = @preg_match('#' . $this->ruleValue . '#u', (string) $this->inputValue);
+
+        if ($result === false) {
+            // This is a config/programmer error, not a user input error —
+            // don't show it as a field validation message
+            throw new RuntimeException(
+                sprintf('Invalid regex pattern for field "%s": %s', $this->display, $this->ruleValue),
+            );
+        }
+
+        if ($result === 0) {
             return $this->errorMessage(
                 sprintf($this->errorParams['message'], $this->display),
                 $this->errorParams['classes'],

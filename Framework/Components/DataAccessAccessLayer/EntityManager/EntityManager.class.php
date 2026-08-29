@@ -7,7 +7,7 @@ use Psr\Log\LoggerInterface;
 class EntityManager implements EntityManagerInterface
 {
     private Entity|array|CollectionInterface $entity;
-    private ReflectionObject $reflector;
+    private ReflectionClass $reflector;
     private array $repositories = [];
     private ?AbstractQueryBuilder $queryBuilder;
     private string $entityFieldId;
@@ -100,11 +100,11 @@ class EntityManager implements EntityManagerInterface
         $this->entity = $entity;
 
         if ($entity instanceof Entity) {
-            $this->reflector = new ReflectionObject($entity);
+            $this->reflector = CustomReflection::getInstance($entity)->getClass();
         } else {
             $items = $entity->all();
             if (!empty($items) && $items[0] instanceof Entity) {
-                $this->reflector = new ReflectionObject($items[0]);
+                $this->reflector = CustomReflection::getInstance($items[0])->getClass();
             }
         }
 
@@ -614,7 +614,7 @@ class EntityManager implements EntityManagerInterface
     private function isCollectionKeyInitialized(): bool
     {
         foreach ($this->entity as $entity) {
-            $tempReflector = new ReflectionObject($entity);
+            $tempReflector = CustomReflection::getInstance($entity)->getClass();
             $fieldId = $entity->getEntityKeyField();
 
             if ($fieldId) {
@@ -668,7 +668,7 @@ class EntityManager implements EntityManagerInterface
 
         /** @var Entity $entity */
         foreach ($this->entity as $index => $entity) {
-            $reflector = new ReflectionObject($entity);
+            $reflector = CustomReflection::getInstance($entity)->getClass();
             $properties = [];
 
             $allProperties = $reflector->getProperties(
@@ -705,7 +705,7 @@ class EntityManager implements EntityManagerInterface
             // Handle nested entities - store foreign key
             $keyField = $value->getEntityKeyField();
             if ($keyField) {
-                $nestedReflector = new ReflectionObject($value);
+                $nestedReflector = CustomReflection::getInstance($value)->getClass();
                 $propertyName = StringUtils::underscoreToStudlyCaps($keyField);
 
                 try {

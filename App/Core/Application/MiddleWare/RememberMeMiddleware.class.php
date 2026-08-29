@@ -9,7 +9,7 @@ class RememberMeMiddleware extends AbstractMiddleware implements MiddlewareInter
 
     public function process(Request $request, RequestHandlerInterface $next): Response|string
     {
-        if (! $this->session->exists(CURRENT_USER_SESSION_NAME)) {
+        if (!$this->session->exists(CURRENT_USER_SESSION_NAME)) {
             $user = AuthService::currentUser();
             if ($user !== null) {
                 $this->flash->add('Wellcome back ' . $user->getFirstName() . ' Please Log in');
@@ -17,7 +17,7 @@ class RememberMeMiddleware extends AbstractMiddleware implements MiddlewareInter
                     'email' => $user->getEmail(),
                     'remember_me' => 'on',
                 ];
-                if (! $this->session->exists('form')) {
+                if (!$this->session->exists('form')) {
                     $form = $this->frm->make('auth-user', $userData);
                 } else {
                     $form = $this->session->get('form');

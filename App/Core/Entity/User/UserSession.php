@@ -6,6 +6,7 @@ class UserSession extends Entity
 {
     #[EntityFieldId]
     private int $usID;
+
     private string $tokenHash;
     private int $userId;
     private string $expiresAt;
@@ -21,6 +22,7 @@ class UserSession extends Entity
 
     /**
      * @param int $usID
+     *
      * @return UserSession
      */
     public function setUsID(int $usID): self
@@ -39,6 +41,7 @@ class UserSession extends Entity
 
     /**
      * @param string $tokenHash
+     *
      * @return UserSession
      */
     public function setTokenHash(string $tokenHash): self
@@ -57,6 +60,7 @@ class UserSession extends Entity
 
     /**
      * @param int $userId
+     *
      * @return UserSession
      */
     public function setUserId(int $userId): self
@@ -75,6 +79,7 @@ class UserSession extends Entity
 
     /**
      * @param string $expiresAt
+     *
      * @return UserSession
      */
     public function setExpiresAt(string $expiresAt): self
@@ -93,6 +98,7 @@ class UserSession extends Entity
 
     /**
      * @param string $userAgent
+     *
      * @return UserSession
      */
     public function setUserAgent(string $userAgent): self

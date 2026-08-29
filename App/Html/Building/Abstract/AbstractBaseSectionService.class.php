@@ -12,7 +12,7 @@ abstract class AbstractBaseSectionService implements CacheableSectionServiceInte
     protected array $widths = [];
 
     public function __construct(
-        protected readonly HtmlSectionCacheManager $cache,
+        protected readonly EntityCaching $cache,
         protected ?LoggerInterface $logger = null,
     ) {
     }

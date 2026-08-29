@@ -19,17 +19,6 @@ class View implements ViewInterface
     {
     }
 
-    // public function render(string $templatePath, array $context = []): string
-    // {
-    //     try {
-    //         $templatePath = $this->viewEnv->getFile($templatePath);
-    //         $html = $this->renderViewContent($templatePath, $context);
-    //         return $this->formatOutput($html);
-    //     } catch (ViewException $ex) {
-    //         throw new ViewException("View Error: {$ex->getMessage()}");
-    //     }
-    // }
-
     public function render(string $templatePath, array $context = []): string
     {
         $start = microtime(true);
@@ -235,6 +224,12 @@ class View implements ViewInterface
         return trim($result);
     }
 
+    /**
+     * LEGACY: resolves CSS from a raw $formAsset shape (string path, or nested array
+     * containing a 'css' key or wildcard '*.css' entries), delegating each resolved path
+     * to ViewEnvironment::getCss() individually. Kept unchanged for templates not yet
+     * migrated to entry-based resolution. Prefer entryCss() for anything new — see below.
+     */
     private function css(array|string|null $formAsset): string
     {
         if (empty($formAsset)) {
@@ -277,9 +272,47 @@ class View implements ViewInterface
         ));
     }
 
-    private function js(string|null $path = null, string $flag = 'defer'): string
+    /**
+     * LEGACY: resolves JS for a single raw manifest key/path via ViewEnvironment::getJs().
+     * Kept unchanged for templates not yet migrated. Prefer entryJs() for anything new.
+     */
+    private function js(string|null $path = null, bool $flag = true): string
     {
         return $this->viewEnv->getJs($path, $flag);
+    }
+
+    /**
+     * Resolve and render CSS for one or more webpack entry names (manifest keys under
+     * __entrypoints, e.g. 'js/frontend/main/main'), deduplicated across entries. Use this
+     * — not css() — for any page/layout built on the entry-based asset pipeline: it always
+     * reflects the current splitChunks/cacheGroups config, with nothing hardcoded per
+     * template. Requires ViewEnvironment::getEntryCss() to forward to Assets::getEntryCss().
+     *
+     * @param array|string $entryNames e.g. ['js/frontend/main/main', 'js/frontend/ecommerce/pages/checkout']
+     */
+    private function entryCss(array|string $entryNames): string
+    {
+        if (empty($entryNames)) {
+            return '';
+        }
+        return $this->viewEnv->getEntryCss($entryNames);
+    }
+
+    /**
+     * JS counterpart to entryCss(). Resolves and renders JS for one or more webpack entry
+     * names, in correct dependency order (runtime -> shared/vendor/custom cache-group
+     * chunks -> the entry file itself), deduplicated across entries. Requires
+     * ViewEnvironment::getEntryJs() to forward to Assets::getEntryJs().
+     *
+     * @param array|string $entryNames
+     */
+    private function entryJs(array|string $entryNames, bool $flag = true): string
+    {
+        if (empty($entryNames)) {
+            return '';
+        }
+
+        return $this->viewEnv->getEntryJs($entryNames, $flag);
     }
 
     private function asset(string $path): string

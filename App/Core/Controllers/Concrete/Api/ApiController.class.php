@@ -8,7 +8,7 @@ class ApiController extends Controller
     {
     }
 
-    public function index() : String
+    public function index(): String
     {
         //curl_setopt($ch, CURLOPT_URL, "https://randomuser.me/api");
         //curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
@@ -34,7 +34,7 @@ class ApiController extends Controller
         ]);
     }
 
-    public function call() : string
+    public function call(): string
     {
         $data = $this->request->getPost()->getAll();
 

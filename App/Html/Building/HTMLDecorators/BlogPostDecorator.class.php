@@ -28,31 +28,31 @@ class BlogPostDecorator extends AbstractHtmlDecorator
                 'posts' => $posts->display(),
                 'links' => $this->paginator->getLinks(),
             ],
-            $this->controller->page()
+            $this->controller->page(),
         );
     }
 
-    private function paginator() : Paginator
+    private function paginator(): Paginator
     {
         try {
             return new Paginator(
                 $this->postModel->getTotal(),
                 $this->recordsPerPage,
                 $this->currentPage,
-                $this->controller->getBuilder()
+                $this->controller->getBuilder(),
             );
         } catch (Throwable $th) {
             throw $th;
         }
     }
 
-    private function postModel() : PostModel
+    private function postModel(): PostModel
     {
         $postModel = $this->controller->getCurrentModel();
-        if (! $postModel instanceof PostModel) {
+        if (!$postModel instanceof PostModel) {
             throw new InvalidArgumentException(sprintf(
                 'Model %s is not a valid post model',
-                get_class($postModel)
+                get_class($postModel),
             ));
         }
         return $postModel;

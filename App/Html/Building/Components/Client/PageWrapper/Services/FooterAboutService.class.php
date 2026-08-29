@@ -7,7 +7,7 @@ class FooterAboutService
     private const CACHE_KEY = 'footer_about';
     private const CACHE_TTL = 86400; // 24 hours
 
-    private HtmlSectionCacheManager $cache;
+    private EntityCaching $cache;
 
     public function __construct(
         private FooterAboutModel $model,

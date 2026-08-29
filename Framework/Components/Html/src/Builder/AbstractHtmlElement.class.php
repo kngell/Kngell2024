@@ -167,9 +167,10 @@ abstract class AbstractHtmlElement extends AbstractHtmlComponent
         if ($this->tag !== 'form') {
             return '';
         }
+        $length = (int) GlobalKeys::CSRF_TOKEN_LENGTH->value;
         return (new HiddenType())
             ->name('csrfToken')
-            ->value($this->token->getCsrfHash(8, $this->name ?? ''))
+            ->value($this->token->getCsrfHash($length, $this->name ?? ''))
             ->generate();
     }
 }

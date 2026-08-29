@@ -170,9 +170,6 @@ class ShippingMethodResponse extends AbstractBaseEntityResponse
         return $this->isDefault() && $this->isAvailable();
     }
 
-    /**
-     * Check if this method is available for the current cart.
-     */
     public function isAvailable(): bool
     {
         return $this->isInRange() && $this->isWeightValid();
@@ -211,6 +208,26 @@ class ShippingMethodResponse extends AbstractBaseEntityResponse
         ];
     }
 
+    public function getCalculatedRateMoney(): Money
+    {
+        if ($this->primaryRate === null) {
+            return $this->moneyManager->zero($this->currency);
+        }
+
+        $rateType = $this->primaryRate->getRateType();
+        $rateValue = $this->getRateMoney($this->primaryRate);
+
+        if ($rateValue === null) {
+            return $this->moneyManager->zero($this->currency);
+        }
+
+        return match($rateType) {
+            ShippingRateType::FREE => $this->moneyManager->zero($this->currency),
+            ShippingRateType::PERCENTAGE => $this->cartTotal->multipliedBy($rateValue->getAmount()->toFloat() / 100),
+            default => $rateValue,
+        };
+    }
+
     // ─── Private Helper Methods ──────────────────────────────
 
     private function isFree(): bool
@@ -239,26 +256,6 @@ class ShippingMethodResponse extends AbstractBaseEntityResponse
             (string) $rateValue,
             $rate->getCurrency() ?? $this->currency,
         );
-    }
-
-    private function getCalculatedRateMoney(): Money
-    {
-        if ($this->primaryRate === null) {
-            return $this->moneyManager->zero($this->currency);
-        }
-
-        $rateType = $this->primaryRate->getRateType();
-        $rateValue = $this->getRateMoney($this->primaryRate);
-
-        if ($rateValue === null) {
-            return $this->moneyManager->zero($this->currency);
-        }
-
-        return match($rateType) {
-            ShippingRateType::FREE => $this->moneyManager->zero($this->currency),
-            ShippingRateType::PERCENTAGE => $this->cartTotal->multipliedBy($rateValue->getAmount()->toFloat() / 100),
-            default => $rateValue,
-        };
     }
 
     private function isInRange(): bool

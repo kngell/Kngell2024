@@ -13,20 +13,15 @@ class LoginController extends AuthController
         private ValidatorInterface $validator,
         private HtmlBuilder $html,
         HashInterface $hash,
-        LoginAttemptsModel $loginAttempts
+        LoginAttemptsModel $loginAttempts,
     ) {
         parent::__construct($users, $userSession, $hash, $loginAttempts);
     }
 
-    protected function before(): bool
-    {
-        return true;
-    }
-
-    public function index() : string
+    public function index(): string
     {
         $this->pageTitle('Login');
-        if ($this->session->exists('form') && ! empty($this->session->get('form'))) {
+        if ($this->session->exists('form') && !empty($this->session->get('form'))) {
             $form = $this->session->get('form');
             $this->session->delete('form');
         } else {
@@ -37,7 +32,7 @@ class LoginController extends AuthController
         ]);
     }
 
-    public function authenticateUser() : Response
+    public function authenticateUser(): Response
     {
         $userData = $this->request->getPost()->getAll();
 
@@ -52,11 +47,16 @@ class LoginController extends AuthController
         // Use validated data for authentication
         $validatedData = $validationResult->getValidatedData();
 
-        if (! $this->isUserAuthenticated($validatedData)) {
+        if (!$this->isUserAuthenticated($validatedData)) {
             return new RedirectResponse('/login');
         }
 
         $eventResult = $this->eventManager->notify(LoginEvent::class, $this);
         return new RedirectResponse($this->getRedirectUrl() ?? '/');
+    }
+
+    protected function before(): bool
+    {
+        return true;
     }
 }

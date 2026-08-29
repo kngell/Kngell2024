@@ -48,7 +48,7 @@ class CleanupContentBlockImageCacheListener extends AbstractSectionCacheCleanupL
         return $payload['form_data']['page_target'] ?? 'index';
     }
 
-    protected function getCacheManager(): HtmlSectionCacheManager
+    protected function getCacheManager(): EntityCaching
     {
         if ($this->blockType === null) {
             throw new InvalidArgumentException('BlockType is required');

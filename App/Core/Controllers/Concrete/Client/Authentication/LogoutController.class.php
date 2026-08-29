@@ -5,7 +5,7 @@ class LogoutController extends AuthController
 {
     private int $userId;
 
-    public function index() : Response
+    public function index(): Response
     {
         if ($this->session->exists(CURRENT_USER_SESSION_NAME)) {
             $previousPage = $this->getRedirectUrl();

@@ -80,6 +80,21 @@ final class UserContext
         return $this->currentUser()?->getEmail();
     }
 
+    public function getPhone(): ?string
+    {
+        return $this->currentUser()?->getPhone();
+    }
+
+    public function getFirstName(): ?string
+    {
+        return $this->currentUser()?->getFirstName();
+    }
+
+    public function getLastName(): ?string
+    {
+        return $this->currentUser()?->getLastName();
+    }
+
     public function getDisplayName(): ?string
     {
         $user = $this->currentUser();
@@ -89,6 +104,26 @@ final class UserContext
     public function getPreferences(): array
     {
         return $this->currentUser()?->getPreferences() ?? [];
+    }
+
+    public function getUsername(): ?string
+    {
+        return $this->currentUser()?->getUsername();
+    }
+
+    public function isAdmin(): bool
+    {
+        return $this->hasRole('admin') || $this->hasRole('administrator');
+    }
+
+    public function isCustomer(): bool
+    {
+        return $this->hasRole('customer') || $this->hasRole('user');
+    }
+
+    public function getCurrentUserId(): int
+    {
+        return $this->getUserId() ?? 0;
     }
 
     public function getPreference(string $key, mixed $default = null): mixed

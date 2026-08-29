@@ -26,9 +26,30 @@ final readonly class CartData
 
     public function getTotalPriceWithTax(): Money
     {
-        // If prices already include tax, return as is
-        // This assumes all items have consistent tax handling
+        // totalPrice is always tax-inclusive; see CartItem::getTotalPrice()
         return $this->totalPrice;
+    }
+
+    public function getTotalPriceWithoutTax(): Money
+    {
+        $prices = [];
+        foreach ($this->items as $item) {
+            if ($item instanceof CartItem) {
+                $prices[] = $item->getTotalPriceWithoutTax();
+            }
+        }
+
+        return $this->moneyManager->sumMoney($prices);
+    }
+
+    public function getTotalPriceWithoutTaxAmount(): float
+    {
+        return (float) $this->moneyManager->getAmount($this->getTotalPriceWithoutTax());
+    }
+
+    public function getTotalPriceWithoutTaxFormatted(): string
+    {
+        return $this->moneyManager->format($this->getTotalPriceWithoutTax());
     }
 
     public function getTotalPriceWithTaxFormatted(): string
@@ -46,6 +67,9 @@ final readonly class CartData
             'totalCount' => $this->totalCount,
             'totalPrice' => $this->getTotalPriceAmount(),
             'totalPriceFormatted' => $this->getTotalPriceFormatted(),
+            'totalPriceWithoutTax' => $this->getTotalPriceWithoutTaxAmount(),
+            'totalPriceWithoutTaxFormatted' => $this->getTotalPriceWithoutTaxFormatted(),
+            'totalPriceWithTax' => $this->getTotalPriceAmount(),
             'currency' => $this->moneyManager->getCurrencyCode(),
         ];
     }

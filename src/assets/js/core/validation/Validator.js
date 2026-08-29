@@ -13,15 +13,16 @@ export default class Validator {
 
     // Use the cache manager
     this.cacheManager = new ValidatorCacheManager({
-      enableStats: true, // Enable stats for debugging
-      maxSize: 500, // Prevent memory leaks
-      ttl: 5 * 60 * 1000 // 5 minute TTL
+      enableStats: true,
+      maxSize: 500,
+      ttl: 5 * 60 * 1000
     });
 
     logger.debug("✅ Validator initialized", {
       ruleCount: Object.keys(this.rules).length
     });
   }
+
   validateField(fieldName) {
     const fieldRules = this.getFieldRules(fieldName);
     const value = this.formData[fieldName];
@@ -33,7 +34,7 @@ export default class Validator {
     let isValid = true;
 
     for (const [ruleName, ruleValue] of Object.entries(fieldRules)) {
-      if (ruleName === "display") continue;
+      if (ruleName === "display" || ruleName === "custom_message") continue;
 
       // Generate cache key using the cache manager
       const cacheKey = this.cacheManager.generateKey(fieldName, ruleName, ruleValue);
@@ -42,9 +43,8 @@ export default class Validator {
       let validator = this.cacheManager.get(cacheKey);
 
       if (!validator) {
-        validator = this.createValidator(ruleName, fieldName, value, ruleValue);
+        validator = this.createValidator(ruleName, fieldName, value, ruleValue, fieldRules);
         if (validator) {
-          // Store in cache
           this.cacheManager.set(cacheKey, validator);
           logger.debug(`🔄 Created and cached validator for: ${fieldName}:${ruleName}`);
         }
@@ -99,7 +99,6 @@ export default class Validator {
     return null;
   }
 
-  // Helper methods for rule extraction
   getDeeplyNestedRules(fieldName) {
     const match = this.parseDeeplyNestedFieldName(fieldName);
     if (!match) return null;
@@ -172,9 +171,17 @@ export default class Validator {
     return null;
   }
 
-  createValidator(ruleName, fieldName, value, ruleValue) {
+  // ✅ Updated to accept fieldRules parameter for custom_message support
+  createValidator(ruleName, fieldName, value, ruleValue, fieldRules = null) {
     const display = this.getFieldDisplayName(fieldName);
-    const messageTemplate = this.getMessageTemplate(ruleName);
+
+    // ✅ Check for custom_message in field rules
+    let messageTemplate = this.getMessageTemplate(ruleName);
+    if (fieldRules && fieldRules.custom_message) {
+      messageTemplate = fieldRules.custom_message;
+      logger.debug(`📝 Using custom message for ${fieldName}:${ruleName} -> "${messageTemplate}"`);
+    }
+
     const classes = this.getErrorClasses();
 
     const errorParams = {
@@ -258,9 +265,7 @@ export default class Validator {
       upload_limit: "%s exceeds upload limit.",
       post_limit: "%s exceeds post limit.",
       mimes: "%s file type is not allowed.",
-      required: "%s is required.",
-      integer: "%s must be a whole number.", // 👈 ADD THIS
-      numeric: "%s must be a number.",
+      integer: "%s must be a whole number.",
       default: "%s is invalid."
     };
 
@@ -283,9 +288,6 @@ export default class Validator {
   }
 
   parseNestedFieldName(fieldName) {
-    // Handle bracket notation: variations[0][name]
-    // const bracketRegex = /^(\w+)\[(\d+)\]\[(\w+)\]/;
-    // let match = fieldName.match(bracketRegex);
     const bracketRegex = /^(\w+)\[(\d+)\]\[(\w+)\]$/;
     let match = fieldName.match(bracketRegex);
 
@@ -297,7 +299,6 @@ export default class Validator {
       };
     }
 
-    // Handle dot notation: variations[0].name
     const dotRegex = /^(\w+)\[(\d+)\]\.(\w+)/;
     match = fieldName.match(dotRegex);
 
@@ -329,6 +330,7 @@ export default class Validator {
       this.errors = {};
     }
   }
+
   clearCache(fieldName = null) {
     if (fieldName) {
       this.cacheManager.clearField(fieldName);
@@ -336,6 +338,7 @@ export default class Validator {
       this.cacheManager.clear();
     }
   }
+
   getCacheStats() {
     return this.cacheManager.getStats();
   }

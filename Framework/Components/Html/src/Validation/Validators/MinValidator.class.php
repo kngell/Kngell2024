@@ -1,29 +1,21 @@
 <?php
 
 declare(strict_types=1);
-class MinValidator extends AbstractValidator
+class MinValidator extends AbstractLengthValidator
 {
-    public function __construct(
-        private readonly array $errorParams,
-        private string $display,
-        private mixed $inputValue,
-        private mixed $ruleValue,
-    ) {
-    }
-
     public function validate(): array|string|bool
     {
-        // Skip validation if input is empty and not required
-        if ($this->inputValue === null || $this->inputValue === '') {
+        if ($this->isEmpty($this->inputValue)) {
             return false;
         }
 
-        if (!(strlen($this->inputValue) >= $this->ruleValue)) {
+        if ($this->length() < (int) $this->ruleValue) {
             return $this->errorMessage(
                 sprintf($this->errorParams['message'], $this->display),
                 $this->errorParams['classes'],
             );
         }
+
         return false;
     }
 }

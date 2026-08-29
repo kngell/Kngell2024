@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-final class FooterMenuCacheManagerFactory extends AbstractHtmlSectionCacheFactory
+final class FooterMenuCacheManagerFactory extends AbstractEntityCacheFactory
 {
     private const string CACHE_FOLDER = 'footer';
     private const string ENTITY_CLASS = FooterMenuShow::class;

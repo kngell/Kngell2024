@@ -6,15 +6,19 @@ class Post extends Entity
 {
     #[EntityFieldId]
     private int $postId;
+
     private string $title;
     private ?string $content;
     private ?string $author;
     private ?int $commentCount;
     private ?string $media;
+
     #[DateField]
     private ?string $createdAt;
+
     #[DateField]
     private ?string $updatedAt;
+
     private ?int $userId;
     private ?bool $status;
     private ?bool $deleted;
@@ -39,6 +43,7 @@ class Post extends Entity
 
     /**
      * @param int $postId
+     *
      * @return Post
      */
     public function setPostId(int $postId): self
@@ -57,6 +62,7 @@ class Post extends Entity
 
     /**
      * @param string $title
+     *
      * @return Post
      */
     public function setTitle(string $title): self
@@ -75,6 +81,7 @@ class Post extends Entity
 
     /**
      * @param string|null $content
+     *
      * @return Post
      */
     public function setContent(?string $content): self
@@ -93,6 +100,7 @@ class Post extends Entity
 
     /**
      * @param string|null $author
+     *
      * @return Post
      */
     public function setAuthor(?string $author): self
@@ -111,6 +119,7 @@ class Post extends Entity
 
     /**
      * @param int|null $commentCount
+     *
      * @return Post
      */
     public function setCommentCount(?int $commentCount): self
@@ -129,6 +138,7 @@ class Post extends Entity
 
     /**
      * @param string|null $media
+     *
      * @return Post
      */
     public function setMedia(?string $media): self
@@ -147,6 +157,7 @@ class Post extends Entity
 
     /**
      * @param string|null $createdAt
+     *
      * @return Post
      */
     public function setCreatedAt(?string $createdAt): self
@@ -165,6 +176,7 @@ class Post extends Entity
 
     /**
      * @param string|null $updatedAt
+     *
      * @return Post
      */
     public function setUpdatedAt(?string $updatedAt): self
@@ -183,6 +195,7 @@ class Post extends Entity
 
     /**
      * @param int|null $userId
+     *
      * @return Post
      */
     public function setUserId(?int $userId): self
@@ -201,6 +214,7 @@ class Post extends Entity
 
     /**
      * @param bool|null $status
+     *
      * @return Post
      */
     public function setStatus(?bool $status): self
@@ -219,6 +233,7 @@ class Post extends Entity
 
     /**
      * @param bool|null $deleted
+     *
      * @return Post
      */
     public function setDeleted(?bool $deleted): self
@@ -227,7 +242,7 @@ class Post extends Entity
         return $this;
     }
 
-    public function getLable(string $name) : string
+    public function getLable(string $name): string
     {
         $label = match ($name) {
             'author' => 'Post Author',
@@ -235,7 +250,7 @@ class Post extends Entity
             'title' => 'Post Title',
             default => false
         };
-        if (! $label) {
+        if (!$label) {
             return $name;
         }
         return $label;

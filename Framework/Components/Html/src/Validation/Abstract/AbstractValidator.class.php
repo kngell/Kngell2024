@@ -48,9 +48,6 @@ abstract class AbstractValidator
         return false;
     }
 
-    /**
-     * Check if a value is not empty (inverse of isEmpty).
-     */
     protected function isNotEmpty(mixed $value): bool
     {
         return !$this->isEmpty($value);

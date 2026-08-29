@@ -55,12 +55,13 @@ class SelectableOptionComponent implements StandAloneComponentInterface
                     ->class(...$this->config->getLegendClasses())
                     ->content($this->config->legendTitle),
             );
-
+        $groups = [];
         foreach ($options as $option) {
-            $group->add($this->buildOption($option));
+            $groups = array_merge($groups, [$this->buildOption($option)]);
         }
-
-        $container->add($group);
+        $group->add(...$groups);
+        $errorComponent = $this->buildError();
+        $container->add($group, $errorComponent);
 
         // Benefits section
         $container->add($this->buildBenefitsContainer());
@@ -203,6 +204,19 @@ class SelectableOptionComponent implements StandAloneComponentInterface
         }
 
         return [$inputRadio, $label->add($infoComponent, $content)];
+    }
+
+    private function buildError(): AbstractHtmlComponent
+    {
+        $html = $this->htmlBuilder;
+        return $html->div()->class('selectable-options__error')->role('alert')->aria('live', 'polite')->add(
+            $html->span()->class('selectable-options__error-icon')->add(
+                $this->iconBuilder->createIcon('icon-warning', 'Warning', ['warn']),
+            ),
+            $html->span()->class('selectable-options__error-text')->content(
+                'Please select a checkout option before continuing.',
+            ),
+        );
     }
 
     private function buildIcons(SelectableOptionDto $option): ?AbstractHtmlComponent

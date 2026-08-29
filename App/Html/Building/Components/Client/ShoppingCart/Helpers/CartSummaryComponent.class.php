@@ -6,19 +6,18 @@ use Brick\Money\Money;
 
 final class CartSummaryComponent implements StandAloneComponentInterface
 {
-    private const FREE_SHIPPING_THRESHOLD = 100.00;
-    private const SHIPPING_COST = '29.00';
-
     public function __construct(
         private readonly HtmlBuilder $htmlBuilder,
         private readonly ButtonBuilder $buttonBuilder,
         private readonly IconBuilder $iconBuilder,
-        private readonly MoneyManager $moneyManager,
-        private readonly TaxManager $taxManager,
+        private readonly CartCalculationService $calculationService,
+        private readonly MoneyFormatter $moneyFormatter,
+        private readonly CheckoutStateManager $stateManager,
+        private readonly CartSummaryCache $cacheManager,
+        private readonly SessionInterface $session,
         private bool $showAction = true,
         private bool $isCheckoutProcess = false,
     ) {
-        $this->showAction = $showAction;
     }
 
     /**
@@ -32,18 +31,71 @@ final class CartSummaryComponent implements StandAloneComponentInterface
             return null;
         }
 
-        $subtotal = $this->getSubtotal($cartItems);
-        $tax = $this->getTax($cartItems);
-        $shipping = $this->getShipping($cartItems);
-        $discount = $this->getDiscount($cartItems);
-        $total = $subtotal->plus($tax)->plus($shipping)->minus($discount);
+        // Get state from session
+        $state = $this->stateManager->getState();
+
+        // Get cached summary or calculate fresh
+        $summary = $this->getCachedSummary($cartItems, $state);
 
         return $this->htmlBuilder->div()
             ->class('shopping-cart__summary')
             ->add(
                 $this->buildTitle(),
-                $this->buildSummaryContent($subtotal, $tax, $shipping, $discount, $total),
+                $this->buildSummaryContent($summary),
             );
+    }
+
+    // ─── Public API ──────────────────────────────────────────────
+
+    public function setShowAction(bool $showAction): self
+    {
+        $this->showAction = $showAction;
+        return $this;
+    }
+
+    public function setIsCheckoutProcess(bool $isCheckoutProcess): self
+    {
+        $this->isCheckoutProcess = $isCheckoutProcess;
+        return $this;
+    }
+
+    public function render(mixed $params = null): ?string
+    {
+        $component = $this->build($params);
+        return $component instanceof AbstractHtmlComponent ? $component->generate() : null;
+    }
+
+    // ─── Private Methods ─────────────────────────────────────────
+
+    private function getCachedSummary(array $cartItems, CheckoutState $state): CartSummaryDTO
+    {
+        $userId = $state->getUserId() ?? $this->session->get('user_id');
+        $sessionId = $this->session->getSessionId();
+
+        // Try cache for user or guest
+        if ($userId) {
+            $cached = $this->cacheManager->getForUser((int) $userId);
+            if ($cached instanceof CartSummaryDTO) {
+                return $cached;
+            }
+        } else {
+            $cached = $this->cacheManager->getForGuest($sessionId);
+            if ($cached instanceof CartSummaryDTO) {
+                return $cached;
+            }
+        }
+
+        // Calculate fresh
+        $summary = $this->calculationService->calculateTotals($cartItems, $state);
+
+        // Cache the result
+        if ($userId) {
+            $this->cacheManager->setForUser((int) $userId, $summary);
+        } else {
+            $this->cacheManager->setForGuest($sessionId, $summary);
+        }
+
+        return $summary;
     }
 
     private function extractCartItems(mixed $cartData): array
@@ -63,8 +115,6 @@ final class CartSummaryComponent implements StandAloneComponentInterface
         return [];
     }
 
-    // ─── Build Methods ───────────────────────────────────────────
-
     private function buildTitle(): AbstractHtmlComponent
     {
         return $this->htmlBuilder
@@ -73,60 +123,47 @@ final class CartSummaryComponent implements StandAloneComponentInterface
             ->content('Order Summary');
     }
 
-    private function buildSummaryContent(
-        Money $subtotal,
-        Money $tax,
-        Money $shipping,
-        Money $discount,
-        Money $total,
-    ): AbstractHtmlComponent {
-        $html = $this->htmlBuilder;
-
-        return $html->div()->class('shopping-cart__summary--content')->add(
-            $this->buildSubtotalSection($subtotal, $tax, $shipping, $discount),
-            $this->buildTotalSection($total),
-            $this->buildActions(),
-            $this->trust(),
-        );
+    private function buildSummaryContent(CartSummaryDTO $summary): AbstractHtmlComponent
+    {
+        return $this->htmlBuilder->div()
+            ->class('shopping-cart__summary--content')
+            ->add(
+                $this->buildSubtotalSection($summary),
+                $this->buildTotalSection($summary),
+                $this->buildActions(),
+                $this->buildTrust(),
+            );
     }
 
-    private function buildSubtotalSection(
-        Money $subtotal,
-        Money $tax,
-        Money $shipping,
-        Money $discount,
-    ): AbstractHtmlComponent {
-        $html = $this->htmlBuilder;
-
-        return $html->div()->class('subtotal')->add(
-            $this->buildCouponSection(),
-            $this->buildPriceDetails($subtotal, $tax, $shipping, $discount),
-        );
+    private function buildSubtotalSection(CartSummaryDTO $summary): AbstractHtmlComponent
+    {
+        return $this->htmlBuilder->div()
+            ->class('subtotal')
+            ->add(
+                $this->buildCouponSection(),
+                $this->buildPriceDetails($summary),
+            );
     }
 
-    private function buildPriceDetails(
-        Money $subtotal,
-        Money $tax,
-        Money $shipping,
-        Money $discount,
-    ): AbstractHtmlComponent {
+    private function buildPriceDetails(CartSummaryDTO $summary): AbstractHtmlComponent
+    {
         $html = $this->htmlBuilder;
 
         $subtotalItems = $html->div()->class('subtotal__price--items')->add(
             $html->tag('h6')->class('subtotal__price--items-title')->content('Subtotal'),
-            $html->tag('span')->class('subtotal__price--items-value')->content($this->formatMoney($subtotal)),
+            $html->tag('span')->class('subtotal__price--items-value')->content(
+                $summary->getFormattedSubtotal($this->moneyFormatter),
+            ),
         );
 
         $taxes = $html->div()->class('subtotal__price--taxes')->add(
-            $this->buildTaxRow('Estimated Tax', $tax),
-            $this->buildTaxRow('Estimated shipping & Handling', $shipping),
+            $this->buildTaxRow('Estimated Tax', $summary->tax),
+            $this->buildTaxRow('Shipping', $summary->shipping, $summary->isShippingFree()),
         );
 
-        // Add discount row if discount > 0
-        $discountAmount = (float) (string) $discount->getAmount();
-        if ($discountAmount > 0) {
+        if ($summary->hasDiscount()) {
             $taxes->add(
-                $this->buildTaxRow('Discount', $discount, true),
+                $this->buildTaxRow('Discount', $summary->discount, false, true),
             );
         }
 
@@ -136,33 +173,40 @@ final class CartSummaryComponent implements StandAloneComponentInterface
         );
     }
 
-    private function buildTaxRow(string $label, Money $amount, bool $isDiscount = false): AbstractHtmlComponent
-    {
+    private function buildTaxRow(
+        string $label,
+        Money $amount,
+        bool $isFree = false,
+        bool $isDiscount = false,
+    ): AbstractHtmlComponent {
         $html = $this->htmlBuilder;
         $valueClass = $isDiscount ? 'taxes-text__value discount' : 'taxes-text__value';
+        $displayValue = $isFree ? 'Free' : $this->moneyFormatter->format($amount);
 
         return $html->div()->class('taxes-text')->add(
             $html->tag('p')->class('taxes-text__title')->content($label),
-            $html->tag('p')->class($valueClass)->content($this->formatMoney($amount)),
+            $html->tag('p')->class($valueClass)->content($displayValue),
         );
     }
 
-    private function buildTotalSection(Money $total): AbstractHtmlComponent
+    private function buildTotalSection(CartSummaryDTO $summary): AbstractHtmlComponent
     {
-        $html = $this->htmlBuilder;
-
-        return $html->div()->class('total-price')->add(
-            $html->tag('h6')->class('title')->content('Total'),
-            $html->tag('h6')->class('value')->content($this->formatMoney($total)),
-        );
+        return $this->htmlBuilder->div()
+            ->class('total-price')
+            ->add(
+                $this->htmlBuilder->tag('h6')->class('title')->content('Total'),
+                $this->htmlBuilder->tag('h6')->class('value')->content(
+                    $summary->getFormattedTotal($this->moneyFormatter),
+                ),
+            );
     }
 
     private function buildActions(): ?AbstractHtmlComponent
     {
-        $html = $this->htmlBuilder;
         if (!$this->showAction) {
             return null;
         }
+
         if ($this->isCheckoutProcess) {
             return $this->buttonBuilder->addConfig(
                 new ButtonConfig(
@@ -174,33 +218,34 @@ final class CartSummaryComponent implements StandAloneComponentInterface
                 ),
             )->build();
         }
-        return $html->div()->class('btns')->add(
-            $html->tag('a')->href('/checkout')
+
+        return $this->htmlBuilder->div()->class('btns')->add(
+            $this->htmlBuilder->tag('a')
+                ->href('/checkout')
                 ->class('btn btn-dark')
                 ->content('Proceed to Checkout'),
         );
     }
 
-    private function trust(): AbstractHtmlComponent
+    private function buildTrust(): AbstractHtmlComponent
     {
         $html = $this->htmlBuilder;
+
         return $html->div()->class('summary-trust')->add(
-            $html->div()->class('summary-trust__item')->add(
-                $this->iconBuilder->createIcon(
-                    icon: 'icon-trust',
-                    ariaLabel: 'Trust',
-                    iconClass: ['trust'],
-                ),
-                $html->span()->content('Secure SSL checkout'),
+            $this->buildTrustItem('icon-trust', 'Secure SSL checkout'),
+            $this->buildTrustItem('icon-delivery', 'Fast delivery'),
+        );
+    }
+
+    private function buildTrustItem(string $iconName, string $label): AbstractHtmlComponent
+    {
+        return $this->htmlBuilder->div()->class('summary-trust__item')->add(
+            $this->iconBuilder->createIcon(
+                icon: $iconName,
+                ariaLabel: $label,
+                iconClass: ['trust'],
             ),
-            $html->div()->class('summary-trust__item')->add(
-                $this->iconBuilder->createIcon(
-                    icon: 'icon-delivery',
-                    ariaLabel: 'Delivery',
-                    iconClass: ['trust'],
-                ),
-                $html->span()->content('Fast delivery'),
-            ),
+            $this->htmlBuilder->span()->content($label),
         );
     }
 
@@ -208,6 +253,7 @@ final class CartSummaryComponent implements StandAloneComponentInterface
     {
         $html = $this->htmlBuilder;
 
+        // Tabs configuration
         $tabConfig = TabConfig::create()
             ->setTabLabelContainerClass(['subtotal__coupon-tabs-label'])
             ->setContentContainerClass(['tabs__content'])
@@ -225,7 +271,6 @@ final class CartSummaryComponent implements StandAloneComponentInterface
                     ->setPriority(2),
             );
 
-        // Build SectionGroupManager
         $sectionGroupManager = SectionGroupManager::create()
             ->addGroup(
                 SectionGroup::create('discount-group')
@@ -236,7 +281,6 @@ final class CartSummaryComponent implements StandAloneComponentInterface
                     ->setSectionKeys(['promo-field']),
             );
 
-        // Build section components
         $inputHelper = StandaloneInputHelper::create($this->htmlBuilder);
         $idGenerator = new FieldIdGenerator();
 
@@ -245,7 +289,6 @@ final class CartSummaryComponent implements StandAloneComponentInterface
             'promo-field' => $this->buildPromoCodeInput($inputHelper, $idGenerator),
         ];
 
-        // Build apply button
         $applyButton = $this->buttonBuilder->add(
             type: 'button',
             label: 'Apply',
@@ -253,10 +296,10 @@ final class CartSummaryComponent implements StandAloneComponentInterface
         )->build();
 
         $tabComponent = TabComponent::create(
-            htmlBuilder:$html,
+            htmlBuilder: $html,
             tabConfig: $tabConfig,
             sectionGroupManager: $sectionGroupManager,
-            config:TabComponentConfig::simpleTabs(),
+            config: TabComponentConfig::simpleTabs(),
         )
             ->setSectionComponents($sectionComponents)
             ->setContainerClass(['subtotal__coupon'])
@@ -281,9 +324,7 @@ final class CartSummaryComponent implements StandAloneComponentInterface
             type: 'text',
             label: 'Enter discount code...',
             placeholder: ' ',
-            attributes: [
-                'autocomplete' => 'off',
-            ],
+            attributes: ['autocomplete' => 'off'],
             id: $idGenerator->getUniqueId(),
         );
 
@@ -294,92 +335,15 @@ final class CartSummaryComponent implements StandAloneComponentInterface
         StandaloneInputHelper $inputHelper,
         FieldIdGenerator $idGenerator,
     ): AbstractHtmlComponent {
-        $html = $this->htmlBuilder;
         $field = FormFieldConfig::create(
             name: 'promo-code',
             type: 'text',
             label: 'Enter promo code...',
             placeholder: ' ',
-            attributes: [
-                'autocomplete' => 'off',
-            ],
+            attributes: ['autocomplete' => 'off'],
             id: $idGenerator->getUniqueId(),
         );
 
         return $inputHelper->build(['field' => $field]);
-    }
-
-    // ─── Data Extraction Methods ─────────────────────────────────
-
-    /**
-     * @param array<CartItem|CartResponse|array> $cartItems
-     */
-    private function getSubtotal(array $cartItems): Money
-    {
-        $total = $this->moneyManager->zero();
-
-        foreach ($cartItems as $item) {
-            if ($item instanceof CartResponse) {
-                return $item->getTotalPrice();
-            }
-
-            if ($item instanceof CartItem) {
-                $total = $total->plus($item->getTotalPrice());
-            }
-
-            if (is_array($item) && isset($item['total_price'])) {
-                $total = $total->plus($this->moneyManager->createMoney((string) $item['total_price']));
-            }
-        }
-
-        return $total;
-    }
-
-    /**
-     * @param array<CartItem|CartResponse|array> $cartItems
-     */
-    private function getTax(array $cartItems): Money
-    {
-        $total = $this->moneyManager->zero();
-
-        foreach ($cartItems as $item) {
-            if ($item instanceof CartItem) {
-                $priceWithoutTax = $item->getPriceWithoutTax();
-                $taxAmount = $this->taxManager->calculateTax($priceWithoutTax);
-                $total = $total->plus($taxAmount);
-            }
-        }
-
-        return $total;
-    }
-
-    /**
-     * @param array<CartItem|CartResponse|array> $cartItems
-     */
-    private function getShipping(array $cartItems): Money
-    {
-        $subtotal = $this->getSubtotal($cartItems);
-        $subtotalAmount = (float) (string) $subtotal->getAmount();
-
-        // Free shipping over threshold
-        if ($subtotalAmount >= self::FREE_SHIPPING_THRESHOLD) {
-            return $this->moneyManager->zero();
-        }
-
-        return $this->moneyManager->createMoney(self::SHIPPING_COST);
-    }
-
-    /**
-     * @param array<CartItem|CartResponse|array> $cartItems
-     */
-    private function getDiscount(array $cartItems): Money
-    {
-        // TODO: Implement coupon/promo logic
-        return $this->moneyManager->zero();
-    }
-
-    private function formatMoney(Money $money): string
-    {
-        return $this->moneyManager->format($money);
     }
 }

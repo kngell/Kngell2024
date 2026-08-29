@@ -1,3 +1,4 @@
+console.log("[sentinel] main entry executing");
 import "js/frontend/home/index";
 import Dropzone from "js/frontend/main/components/dropzone";
 import ImportFiles from "js/core/_importFiles";

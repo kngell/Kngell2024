@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 class EmailValidator extends AbstractValidator
 {
-    private const string ERROR_MESSAGE = 'The %s field is not a valid email format';
     private const int MAX_EMAIL_LENGTH = 254; // RFC 5321 limit
 
     public function __construct(
+        private readonly array $errorParams,
         private readonly string $display,
         private readonly mixed $inputValue,
         private readonly mixed $ruleValue,
@@ -16,17 +16,22 @@ class EmailValidator extends AbstractValidator
 
     public function validate(): array|string|bool
     {
-        // Skip validation if field is empty (let RequiredValidator handle it)
-        if (empty($this->inputValue)) {
+        if ($this->isEmpty($this->inputValue)) {
             return false;
         }
 
         if (!is_string($this->inputValue)) {
-            return $this->errorMessage(sprintf(self::ERROR_MESSAGE, $this->display));
+            return $this->errorMessage(
+                sprintf($this->errorParams['message'], $this->display),
+                $this->errorParams['classes'],
+            );
         }
 
         if (!$this->isValidEmailFormat($this->inputValue)) {
-            return $this->erroMessage(sprintf(self::ERROR_MESSAGE, $this->display));
+            return $this->errorMessage( // ✅ Fixed: was erroMessage
+                sprintf($this->errorParams['message'], $this->display),
+                $this->errorParams['classes'],
+            );
         }
 
         return false;
@@ -34,17 +39,14 @@ class EmailValidator extends AbstractValidator
 
     private function isValidEmailFormat(string $email): bool
     {
-        // Check length
         if (strlen($email) > self::MAX_EMAIL_LENGTH) {
             return false;
         }
 
-        // Basic format validation
         if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
             return false;
         }
 
-        // Additional checks for common issues
         if (!$this->hasValidDomainPart($email)) {
             return false;
         }
@@ -61,12 +63,11 @@ class EmailValidator extends AbstractValidator
 
         $domain = substr($email, $atPosition + 1);
 
-        // Check if domain has at least one dot
         if (strpos($domain, '.') === false) {
             return false;
         }
 
-        // Optional: Check DNS record (can be slow, so make it configurable)
+        // Optional: DNS check (can be slow)
         if ($this->ruleValue === 'strict' || $this->ruleValue === true) {
             return $this->checkDnsRecord($domain);
         }
@@ -79,7 +80,6 @@ class EmailValidator extends AbstractValidator
         try {
             return checkdnsrr($domain, 'MX') || checkdnsrr($domain, 'A');
         } catch (Throwable) {
-            // If DNS check fails, don't fail validation
             return true;
         }
     }

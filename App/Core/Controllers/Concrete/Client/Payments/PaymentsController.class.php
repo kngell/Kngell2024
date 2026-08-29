@@ -8,11 +8,11 @@ class PaymentsController extends Controller
     {
     }
 
-    public function pay() : Response|string
+    public function pay(): Response|string
     {
         $userId = $this->session->get(CURRENT_USER_SESSION_NAME);
         $cartItems = $this->cartModel->getCart($userId);
-        if (! empty($cartItems)) {
+        if (!empty($cartItems)) {
             $paymentLink = $this->payment->pay($cartItems, $_ENV['CURRENCY']);
         }
         if ($paymentLink) {
@@ -22,7 +22,7 @@ class PaymentsController extends Controller
         return $this->render('payment-paypal-fail');
     }
 
-    public function paypalSuccessOrder() : string
+    public function paypalSuccessOrder(): string
     {
         $this->pageTitle('Complete order');
         $query = $this->request->getQuery();

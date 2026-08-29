@@ -77,4 +77,9 @@ final class CacheManager
         }
         return null;
     }
+
+    public function getSerializer(): SmartSerializerInterface
+    {
+        return $this->serializer;
+    }
 }

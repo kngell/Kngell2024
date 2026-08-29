@@ -82,55 +82,47 @@ class CheckoutPaymentMethodSection extends BaseFieldSection
     private function createPaymentConfig(array $fields): SelectableOptionConfig
     {
         return new SelectableOptionConfig(
-            // ─── Container - Use-case specific ───
             selectableOptionTag: 'section',
             selectableOptionClass: ['checkout-section', 'payment-method'],
             selectableOptionId: 'payment-method-section',
 
-            // ─── Header - Use-case specific ───
+            // Header
             selectableOptionsTitle: '4. Payment Method',
             headerClass: ['checkout-section__header'],
             selectableOptionTitleClass: ['checkout-section__title'],
 
-            // ─── Fieldset - Use-case specific ───
+            // Fieldset
             fieldsetClass: ['payment-options'],
-            legendClass: [], // 'sr-only' is in base
+            legendClass: [],
             legendTitle: 'Choose a payment method',
 
-            // ─── Options - Use-case specific ───
-            // These classes apply to ALL payment options
+            // Options
             optionWrapperClass: ['payment-option'],
             optionHeaderClass: ['payment-header'],
             optionContentClass: ['payment-content'],
             optionInfoClass: ['payment-info'],
             infoTitleClass: ['payment-title'],
-            infoDescriptionClass: [], // No use-case specific description class
+            infoDescriptionClass: [],
             infoIconsClass: ['payment-icons'],
 
-            // ─── Card Layout - Use-case specific ───
+            // Card layout
             asCards: true,
             cardClass: ['payment-option'],
             selectedClass: ['active'],
 
-            // ─── Security - Use-case specific ───
+            // Security
             includeSecurity: true,
             securityText: '🔒 Your payment is encrypted and processed securely.',
             securityClass: ['payment-security'],
-            securityIconClass: [], // Use default
-            securityTextClass: [], // Use default
-            securityIconContainerClass: [], // Use default
-
-            // ─── Icons - Use-case specific ───
+            securityIconClass: [],
+            securityTextClass: [],
+            securityIconContainerClass: [],
             defaultIconConfig: new IconConfig(
                 icon: '',
                 ariaLabel: 'Payment option',
                 iconClass: ['icon--options'],
             ),
-
-            // ─── Expandable content ───
             expandableContent: true,
-
-            // ─── Options ───
             options: $this->buildPaymentOptionsFromConfig($fields),
         );
     }
@@ -161,23 +153,23 @@ class CheckoutPaymentMethodSection extends BaseFieldSection
     {
         $html = $this->htmlBuilder;
 
+        // Build content - fields are already FormFieldConfig objects
+        // The renderer will handle converting them to HTML
         $content = $html->div()
             ->class('payment-content')
             ->add(...$fields);
 
         $icons = $this->buildIcons($method->icons);
 
-        // ─── DTO handles 'active' via isDefault ───
-        // No need to manually add it here
         return new SelectableOptionDto(
             title: $method->label,
             radioName: self::INPUT_NAME,
             radioValue: $method->value,
-            isDefault: $method->isDefault, // DTO will add 'active' automatically
+            isDefault: $method->isDefault,
             description: $method->description,
             content: $content,
             icons: $icons,
-            optionClass: [], // Empty - use-case classes come from config
+            optionClass: [],
             optionHeaderClass: [],
             optionContentClass: [],
             optionInfoClass: [],
@@ -203,7 +195,7 @@ class CheckoutPaymentMethodSection extends BaseFieldSection
             title: $method->label,
             radioName: self::INPUT_NAME,
             radioValue: $method->value,
-            isDefault: $method->isDefault, // DTO handles 'active'
+            isDefault: $method->isDefault,
             description: $method->description,
             content: $content,
             icons: $this->buildIcons($method->icons),
@@ -225,7 +217,7 @@ class CheckoutPaymentMethodSection extends BaseFieldSection
             title: $method->label,
             radioName: self::INPUT_NAME,
             radioValue: $method->value,
-            isDefault: $method->isDefault, // DTO handles 'active'
+            isDefault: $method->isDefault,
             description: $method->description,
             icons: $this->buildIcons($method->icons),
             optionClass: [],

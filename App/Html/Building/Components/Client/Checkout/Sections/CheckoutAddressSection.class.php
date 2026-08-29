@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 class CheckoutAddressSection extends BaseFieldSection
 {
-    private const string SAME_AS_SHIPPING_NAME = 'billingSameAsShipping';
+    private const string SAME_AS_SHIPPING_NAME = 'billing_same_as_shipping';
 
     public function __construct(
         HtmlBuilder $htmlBuilder,
@@ -199,7 +199,7 @@ class CheckoutAddressSection extends BaseFieldSection
             $icons = $actions ? [$actions] : [];
 
             $options[] = new SelectableOptionDto(
-                radioName: $type . 'Address',
+                radioName: $type . '_address',
                 radioValue: $addressId,
                 isDefault: $isSelected,
                 content: $content,

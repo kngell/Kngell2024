@@ -24,7 +24,7 @@ class EmailConfigurationEnv
     /**
      * Get the value of subject.
      */
-    public function getSubject() : string
+    public function getSubject(): string
     {
         return $this->subject;
     }
@@ -34,7 +34,7 @@ class EmailConfigurationEnv
      *
      * @return  self
      */
-    public function setSubject($subject) : self
+    public function setSubject($subject): self
     {
         $this->subject = $subject;
 
@@ -44,7 +44,7 @@ class EmailConfigurationEnv
     /**
      * Get the value of from.
      */
-    public function getFrom() : array
+    public function getFrom(): array
     {
         return $this->from;
     }
@@ -54,7 +54,7 @@ class EmailConfigurationEnv
      *
      * @return  self
      */
-    public function setFrom(null|string $from = '', null|string $name = '') : self
+    public function setFrom(null|string $from = '', null|string $name = ''): self
     {
         $from !== '' ? $this->from['email'] = $from : '';
         $name !== '' ? $this->from['name'] = $name : '';
@@ -65,7 +65,7 @@ class EmailConfigurationEnv
     /**
      * Get the value of emailClass.
      */
-    public function getEmailClass() : string
+    public function getEmailClass(): string
     {
         return $this->emailClass;
     }
@@ -75,7 +75,7 @@ class EmailConfigurationEnv
      *
      * @return  self
      */
-    public function setEmailClass(string $emailClass) : self
+    public function setEmailClass(string $emailClass): self
     {
         $this->emailClass = $emailClass;
 

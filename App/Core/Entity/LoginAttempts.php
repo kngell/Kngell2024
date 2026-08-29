@@ -21,6 +21,7 @@ class LoginAttempts extends Entity
 
     /**
      * @param int $laId
+     *
      * @return LoginAttempts
      */
     public function setLaId(int $laId): self
@@ -40,6 +41,7 @@ class LoginAttempts extends Entity
 
     /**
      * @param null|int $userId
+     *
      * @return LoginAttempts
      */
     public function setUserId(?int $userId): self
@@ -59,6 +61,7 @@ class LoginAttempts extends Entity
 
     /**
      * @param null|string $timestamp
+     *
      * @return LoginAttempts
      */
     public function setTimestamp(?string $timestamp): self
@@ -78,6 +81,7 @@ class LoginAttempts extends Entity
 
     /**
      * @param null|string $ipAddress
+     *
      * @return LoginAttempts
      */
     public function setIpAddress(?string $ipAddress): self

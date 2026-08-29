@@ -12,7 +12,7 @@ class ValidationPatternsExample extends Controller
     public function __construct(
         private ValidatorInterface $validator,
         private UserFormCreator $frm,
-        private UserModel $user
+        private UserModel $user,
     ) {
     }
 
@@ -50,7 +50,7 @@ class ValidationPatternsExample extends Controller
         // Validate with additional errors
         $validationResult = $this->validateFormData($data, 'profile', $this->user, $fileErrors);
 
-        if ($validationResult->hasErrors() || ! empty($fileErrors)) {
+        if ($validationResult->hasErrors() || !empty($fileErrors)) {
             return $this->redirect('/profile/edit');
         }
 
@@ -89,7 +89,7 @@ class ValidationPatternsExample extends Controller
         // Custom validation config (stop on first error)
         $config = new ValidationConfig(
             stopOnFirstError: true,
-            sanitizeInput: true
+            sanitizeInput: true,
         );
 
         $validationResult = $this->validateWithConfig($data, 'register', $config, $this->user);
@@ -100,7 +100,7 @@ class ValidationPatternsExample extends Controller
                 $validationResult,
                 [],
                 'Registration Error',
-                'Please fix the registration errors and try again.'
+                'Please fix the registration errors and try again.',
             );
             return $this->redirect('/register');
         }
@@ -201,7 +201,7 @@ class ValidationPatternsExample extends Controller
         $allData = array_merge(
             $this->session->get('step_1_data', []),
             $this->session->get('step_2_data', []),
-            $validationResult->getValidatedData()
+            $validationResult->getValidatedData(),
         );
 
         // Process complete form...

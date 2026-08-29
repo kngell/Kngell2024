@@ -1,0 +1,68 @@
+# addressRules.yaml
+
+name:
+  display: "Full Name"
+  required: true
+  min: 2
+  max: 255
+  string: true
+  custom_message: "Please enter your full name"
+
+line1:
+  display: "Address Line 1"
+  required: true
+  min: 3
+  max: 255
+  string: true
+  custom_message: "Please enter your street address"
+
+line2:
+  display: "Address Line 2"
+  max: 255
+  string: true
+
+city:
+  display: "City"
+  required: true
+  min: 2
+  max: 100
+  string: true
+  custom_message: "Please enter your city"
+
+state:
+  display: "State/Province"
+  required: true
+  min: 2
+  max: 100
+  string: true
+  custom_message: "Please enter your state or province"
+
+postalCode:
+  display: "Postal Code"
+  required: true
+  min: 3
+  max: 20
+  string: true
+  custom_message: "Please enter your postal code"
+
+country:
+  display: "Country"
+  required: true
+  max: 2
+  string: true
+  in: ["FR", "US", "CA", "GB", "DE", "IT", "ES"]
+  custom_message: "Please select your country"
+
+phone:
+  display: "Phone Number"
+  required: true
+  min: 8
+  max: 20
+  string: true
+  custom_message: "Please enter your phone number"
+
+email:
+  display: "Email Address"
+  email: true
+  max: 255
+  custom_message: "Please enter a valid email address"

@@ -15,7 +15,7 @@ readonly class ForgotPwForm extends AbstractTemplateForm
         $form->method('post')->action($action)->add(
             $form->tag('div')->class(...self::INPUT_BOX_CLASS)->add(
                 $form->label('Email Address:')->for('input-email')->class(...self::LABEL_CLASS),
-                $form->input('email')->id('input-email')->class(...self::INPUT_CLASS)->name('email')->placeholder('Email Address')->autofocus()->required()
+                $form->input('email')->id('input-email')->class(...self::INPUT_CLASS)->name('email')->placeholder('Email Address')->autofocus()->required(),
             ),
             $form->button('submit')->content('Send Password reset')->class(...self::BUTTON_CLASS),
         );

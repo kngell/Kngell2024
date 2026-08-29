@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 class ShoppingCartController extends Controller
 {
-    use HtmlPageCacheableTrait;
-
     public function __construct(
         private readonly UserCartItemService $cartService,
         private ShoppingCartPageConfigFactory $shoppingCartFactory,
@@ -19,12 +17,12 @@ class ShoppingCartController extends Controller
     {
         $this->logTiming('Controller action started');
         $this->pageTitle('Shopping Cart');
-        return $this->cachePage(
-            function () {
-                return $this->buildPage();
-            },
-            ttl: 3600, // 1 hour
-        );
+        // return $this->cachePage(
+        //     function () {
+        return $this->buildPage();
+        //     },
+        //     ttl: 3600, // 1 hour
+        // );
     }
 
     private function buildPage(): Response|string

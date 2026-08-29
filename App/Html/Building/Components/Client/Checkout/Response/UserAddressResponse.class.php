@@ -138,7 +138,7 @@ class UserAddressResponse extends AbstractBaseEntityResponse
 
         return [
             'user_id' => $this->show($address, 'user_id'),
-            'address_id' => (string) $address->getId(),
+            'address_id' => $this->show($address, 'id'),
             'first_name' => $this->show($address, 'first_name'),
             'last_name' => $this->show($address, 'last_name'),
             'company' => $this->show($address, 'company'),

@@ -54,20 +54,34 @@ $blue-500: map-deep-get($color-secondary, blue, green-500);
 
 $color-neutral: map-deep-get($fills, neutral);
 
+$colors-ecommerce: (
+  white: #ffffff,
+  black: #000000,
+  gray-100: #f5f5f5,
+  gray-300: #919191,
+  gray-400: #989898,
+  gray-500: #656565,
+  gray-600: #666666,
+  gray-800: #2e2e2e,
+  focus: #0066cc
+);
 // Neutral Colors
 $white: map-deep-get($color-neutral, white);
+$black: map-deep-get($color-neutral, black, black-900);
 $black-100: map-deep-get($color-neutral, black, black-100);
 $black-500: map-deep-get($color-neutral, black, black-500);
 $black-600: map-deep-get($color-neutral, black, black-600);
 $black-700: map-deep-get($color-neutral, black, black-700);
 $black-800: map-deep-get($color-neutral, black, black-800);
-$black-900: map-deep-get($color-neutral, black, black-900);
 $gray-25: map-deep-get($color-neutral, gray, gray-25);
 $gray-50: map-deep-get($color-neutral, gray, gray-50);
 $gray-100: map-deep-get($color-neutral, gray, gray-100);
 $gray-200: map-deep-get($color-neutral, gray, gray-200);
 $gray-300: map-deep-get($color-neutral, gray, gray-300);
 $gray-400: map-deep-get($color-neutral, gray, gray-400);
+$gray-500: map.get($colors-ecommerce, gray-500);
+$gray-600: map.get($colors-ecommerce, gray-600);
+$gray-800: map.get($colors-ecommerce, gray-800);
 
 //Semantics
 $danger-color: map-deep-get($color-secondary, red, red-500);
@@ -80,19 +94,6 @@ $success-color: map-deep-get($color-secondary, green, green-500);
 
 $progress-bg: map-deep-get($color-secondary, green, green-400);
 $progress-fill: map-deep-get($color-secondary, green, gray-400);
-
-//COLOR
-$colors-ecommerce: (
-  white: #ffffff,
-  black: #000000,
-  gray-100: #f5f5f5,
-  gray-300: #919191,
-  gray-400: #989898,
-  gray-500: #656565,
-  gray-600: #666666,
-  gray-800: #2e2e2e,
-  focus: #0066cc
-);
 
 //RADIUS
 $radius: map-deep-get($sizng-tokens, radius);

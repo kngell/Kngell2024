@@ -26,7 +26,7 @@ class CsrfTokenMiddleware implements MiddlewareInterface
         private FileUploadFactory $uploader,
         private FormDataHandlerService $formDataHandler,
         private NavigationHistoryService $navigationHistory,
-        private HtmlPageCacheFactory $pageCacheFactory,
+        private HtmlCacheFactory $pageCacheFactory,
         private RouteMatchingService $routeMatchingService,
     ) {
     }
@@ -44,10 +44,11 @@ class CsrfTokenMiddleware implements MiddlewareInterface
 
     private function handleCsrfFailure(Request $request): Response
     {
-        $postData = $request->getPost()->getAll();
-        unset($postData['csrfToken']);
+        // Get data from request (handles both POST and JSON)
+        $data = $request->all();
+        unset($data['csrfToken']);
 
-        $formData = $this->formDataHandler->prepareForValidation($postData);
+        $formData = $this->formDataHandler->prepareForValidation($data);
         $webPaths = $this->formDataHandler->extractWebPathsFromForm($formData);
 
         $uploadService = $this->uploader->create($request, [], $webPaths);
@@ -68,7 +69,11 @@ class CsrfTokenMiddleware implements MiddlewareInterface
         if ($routeInfos) {
             $controller = ucfirst($routeInfos['controller']) . 'Controller';
             $method = $routeInfos['action'];
+
+            // ✅ Initialize HTML cache before invalidating
             $this->initializeHtmlCache($this->pageCacheFactory);
+
+            // ✅ Invalidate cache using the trait method
             $this->invalidateCache($controller, $method);
         }
 
@@ -115,16 +120,21 @@ class CsrfTokenMiddleware implements MiddlewareInterface
 
     private function validateCsrfToken(Request $request): bool
     {
-        $postData = $request->getPost()->getAll();
+        // ✅ Use Request::all() - handles both POST and JSON
+        $data = $request->all();
 
-        if (empty($postData)) {
+        if (empty($data)) {
             return false;
         }
 
-        if (!isset($postData['csrfToken']) || empty($postData['csrfToken'])) {
+        if (!isset($data['csrfToken']) || empty($data['csrfToken'])) {
             return false;
         }
 
-        return $this->token->validate($postData);
+        if (!isset($data['frm_name']) || empty($data['frm_name'])) {
+            return false;
+        }
+
+        return $this->token->validate($data);
     }
 }

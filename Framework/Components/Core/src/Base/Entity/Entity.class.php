@@ -6,14 +6,26 @@ abstract class Entity
 {
     protected const array RELATIONSHIPS = [];
 
+    #[NotPersisted()]
     private bool $_isTracking = false;
+
+    #[NotPersisted()]
     private array $tableAlias;
+
+    #[NotPersisted()]
     private array $tableMap;
+
+    #[NotPersisted()]
     private array $relatedEntities = [];
+
+    #[NotPersisted()]
     private array $pendingData = [];
+
+    #[NotPersisted()]
     private ?array $cachedFieldMap = null;
 
     public function __construct(
+        #[NotPersisted()]
         private EntityDependenciesFactoryInterface $dependencies,
         array $tableAlias = [],
         array $tableMap = [],

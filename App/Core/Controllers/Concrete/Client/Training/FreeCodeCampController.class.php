@@ -8,13 +8,13 @@ class FreeCodeCampController extends Controller
         $this->setLayout('freecodecamp');
     }
 
-    public function lesson1() : string
+    public function lesson1(): string
     {
         $this->pageTitle('Cat photos');
         return $this->render('lesson1');
     }
 
-    public function lesson2() : string
+    public function lesson2(): string
     {
         $this->pageTitle('Cat photos');
         return $this->render('lesson2');

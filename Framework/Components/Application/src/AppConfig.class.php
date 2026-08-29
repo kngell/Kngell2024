@@ -37,13 +37,13 @@ final class AppConfig
 
     final public function setup(): self
     {
-        $this->setConfig(YamlFile::get('app'))
+        $this->setConfig(YamlFile::loadFile('app'))
             ->setErrorHandler(E_ALL)
             ->setSession(null, true)
             ->setCookie(CookieConfig::baseConfig())
             ->setCache(null, true)
-            ->setRoutes(YamlFile::get('routes'))
-            ->setContainerProviders(YamlFile::get('providers'));
+            ->setRoutes(YamlFile::loadFile('routes'))
+            ->setContainerProviders(YamlFile::loadFile('providers'));
 
         return $this;
     }

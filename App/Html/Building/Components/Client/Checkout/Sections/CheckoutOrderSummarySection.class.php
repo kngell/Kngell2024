@@ -7,9 +7,12 @@ class CheckoutOrderSummarySection extends AbstractBaseHtmlSection
     public function __construct(
         HtmlBuilder $htmlBuilder,
         IconBuilder $iconBuilder,
-        private readonly buttonBuilder $buttonBuilder,
-        private readonly MoneyManager $moneyManager,
-        private readonly TaxManager $taxManager,
+        private readonly ButtonBuilder $buttonBuilder,
+        private readonly CartCalculationService $calculationService,
+        private readonly CartSummaryCache $cache,
+        private readonly MoneyFormatter $moneyFormatter,
+        private SessionInterface $session,
+        private readonly CheckoutStateManager $stateManager,
     ) {
         parent::__construct($htmlBuilder, $iconBuilder);
     }
@@ -20,9 +23,12 @@ class CheckoutOrderSummarySection extends AbstractBaseHtmlSection
             htmlBuilder: $this->htmlBuilder,
             buttonBuilder: $this->buttonBuilder,
             iconBuilder:$this->iconBuilder,
-            moneyManager: $this->moneyManager,
-            taxManager: $this->taxManager,
-            showAction: true,
+            calculationService: $this->calculationService,
+            moneyFormatter: $this->moneyFormatter,
+            stateManager: $this->stateManager,
+            cacheManager: $this->cache,
+            session: $this->session,
+            showAction: false,
             isCheckoutProcess: true,
         );
         return $summary->build($cartItems);

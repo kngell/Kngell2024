@@ -8,24 +8,24 @@ class ProfileController extends Controller
         $this->currentModel($user);
     }
 
-    public function index() : string
+    public function index(): string
     {
         $this->pageTitle('All Users');
         $users = new UserListDecorator($this);
         return $this->render('index', $users->page());
     }
 
-    public function show() : string
+    public function show(): string
     {
         $this->pageTitle('Profile');
         $userProfile = new UserProfileDecorator($this);
         return $this->render('show', $userProfile->page());
     }
 
-    public function edit() : string
+    public function edit(): string
     {
         $this->pageTitle('Profile');
-        if (! $this->session->exists('form')) {
+        if (!$this->session->exists('form')) {
             $user = AuthService::currentUser();
             $form = $this->frm->make('save-profile', $user);
         } else {
@@ -36,7 +36,7 @@ class ProfileController extends Controller
         return $this->render('edit', ['ProfileForm' => $form]);
     }
 
-    public function update() : Response
+    public function update(): Response
     {
         $this->pageTitle('Profile');
         $data = $this->request->getPost()->getAll();
@@ -59,11 +59,11 @@ class ProfileController extends Controller
         return $this->redirect('/profile/edit');
     }
 
-    private function checkPassword(array $data) : array
+    private function checkPassword(array $data): array
     {
         $newData = [];
         foreach ($data as $input => $value) {
-            if (! empty($value)) {
+            if (!empty($value)) {
                 $newData[$input] = $value;
             }
         }

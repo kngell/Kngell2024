@@ -1,9 +1,7 @@
 import BrowserLogger from "js/core/utils/BrowserLogger";
 import ModalBase from "./ModalBase";
-import FormHandler from "js/core/handlers/FormHandler";
 import AjaxHandler from "js/core/utils/AjaxHandler";
 import SilentChannel from "js/components/FeedbackChannel/SilentChannel";
-import { FakeSelectionObserver } from "ckeditor5";
 
 export default class BaseFormModal extends ModalBase {
   constructor(modalName, options = {}) {
@@ -219,6 +217,10 @@ export default class BaseFormModal extends ModalBase {
     }
 
     try {
+      const { default: FormHandler } = await import(
+        /* webpackChunkName: "Handlers/FormHandler" */
+        "js/core/handlers/FormHandler"
+      );
       const processors = this.buildProcessors();
       const feedbackChannel = this._silentChannel;
 

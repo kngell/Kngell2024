@@ -8,7 +8,7 @@ class ChangeRequestExampleMiddleware implements MiddlewareInterface
     {
     }
 
-    public function process(Request $request, RequestHandlerInterface $next) : Response|string
+    public function process(Request $request, RequestHandlerInterface $next): Response|string
     {
         $request->getPost()->addAll((array_map('trim', $request->getPost()->getAll())));
         /* @var Response */

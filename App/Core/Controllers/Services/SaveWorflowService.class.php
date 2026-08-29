@@ -16,8 +16,10 @@ final class SaveWorflowService
     public function handle(
         Request $request,
         SaveServiceInterface $saveService,
+        array $data = [],
     ): SaveResult {
-        $expandedData = $request->getPost()->getAll();
+        $expandedData = !empty($data) ? array_merge($request->getPost()->getAll(), $data) : $request->getPost()->getAll();
+
         if ($this->isRequestEmpty($request, $expandedData)) {
             return $this->abortNoData($saveService);
         }
@@ -122,8 +124,6 @@ final class SaveWorflowService
 
             $this->eventDispatcher->notify($event);
 
-            $em->commit();
-
             $this->formDataHandler->clearStoredFormData(
                 $request->getRequestedUri(),
             );
@@ -159,10 +159,18 @@ final class SaveWorflowService
                 }
             }
 
-            $formData = $entity->toFormArray();
+            if ($entity instanceof CollectionInterface) {
+                $formData = $entity->map(
+                    static fn (Entity $item): array => $item->toFormArray(),
+                )->all();
+            } elseif ($entity instanceof Entity) {
+                $formData = $entity->toFormArray();
 
-            // Restore preserved values into the converted form data
-            $formData = array_merge($formData, $preservedValues);
+                // Restore preserved values into the converted form data
+                $formData = array_merge($formData, $preservedValues);
+            }
+
+            $em->commit();
 
             return SaveResult::success(
                 entityName: $saveService->getEntityName(),

@@ -8,7 +8,7 @@ class CategoryController extends Controller
     {
     }
 
-    public function index() : string
+    public function index(): string
     {
         $this->category->getId();
         return $this->render('index');

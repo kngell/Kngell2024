@@ -37,7 +37,7 @@ class SqlDeleteQuery extends SqlQuery implements SqlDeleteQueryBuilderInterface
         $this->customAlias = $alias;
         $this->table = $table;
 
-        $this->queryFlow[__FUNCTION__] = true;
+        $this->queryFlow[] = __FUNCTION__;
         if (!$this->entryMethod === null) {
             $this->entryMethod = __FUNCTION__;
         }
@@ -53,7 +53,7 @@ class SqlDeleteQuery extends SqlQuery implements SqlDeleteQueryBuilderInterface
         $this->table = $table;
         $this->deleteMap[__FUNCTION__] = $this->standardizer->setMethod(__FUNCTION__)->standardize($this->deleteMap['delete']);
         $this->queryMap[$key] = __FUNCTION__;
-        $this->queryFlow[__FUNCTION__] = true;
+        $this->queryFlow[] = __FUNCTION__;
         return $this;
     }
 
@@ -68,12 +68,12 @@ class SqlDeleteQuery extends SqlQuery implements SqlDeleteQueryBuilderInterface
 
     public function where(mixed ...$conditions): static
     {
-        if (!isset($this->queryFlow['from']) && isset($this->queryFlow['delete'])) {
+        if (!in_array('from', $this->queryFlow, true) && in_array('delete', $this->queryFlow, true)) {
             $this->from();
         }
         if (!isset($this->deleteMap['where'])) {
             $this->deleteMap[__FUNCTION__] = [];
-            $this->queryFlow[__FUNCTION__] = true;
+            $this->queryFlow[] = __FUNCTION__;
         }
         $this->deleteMap[__FUNCTION__][] = $this->standardizer->setMethod(__FUNCTION__)->standardize($conditions);
         return $this;
@@ -99,23 +99,26 @@ class SqlDeleteQuery extends SqlQuery implements SqlDeleteQueryBuilderInterface
         if (!$this->em->hasData()) {
             throw new QueryFlowException('No data defined for delete');
         }
-        $this->queryFlow['delete'] = true;
-        $this->queryFlow['from'] = true;
+        foreach (['delete', 'from'] as $method) {
+            if (!in_array($method, $this->queryFlow, true)) {
+                $this->queryFlow[] = $method;
+            }
+        }
     }
 
     public function hasDelete(): bool
     {
-        return isset($this->queryFlow['delete']);
+        return in_array('delete', $this->queryFlow, true);
     }
 
     public function hasWhere(): bool
     {
-        return isset($this->queryFlow['where']);
+        return in_array('where', $this->queryFlow, true);
     }
 
     public function hasFrom(): bool
     {
-        return isset($this->queryFlow['from']);
+        return in_array('from', $this->queryFlow, true);
     }
 
     public function assumeDeleteCurrentTable(): void

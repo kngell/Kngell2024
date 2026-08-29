@@ -8,7 +8,7 @@ class RedirectExampleMiddleware implements MiddlewareInterface
     {
     }
 
-    public function process(Request $request, RequestHandlerInterface $next) : Response|string
+    public function process(Request $request, RequestHandlerInterface $next): Response|string
     {
         //Auth : check the session to see if there is a value set there
         $this->response->redirect('/products/index');

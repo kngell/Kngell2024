@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 class XSSProtectionMiddleware extends AbstractMiddleware implements MiddlewareInterface
 {
-    public function process(Request $request, RequestHandlerInterface $next) : Response|string
+    public function process(Request $request, RequestHandlerInterface $next): Response|string
     {
         if ($request->getMethod() === HttpMethod::POST) {
             $data = $request->getPost()->getAll();

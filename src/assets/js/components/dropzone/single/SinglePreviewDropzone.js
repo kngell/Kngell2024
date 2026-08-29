@@ -99,7 +99,10 @@ export default class SinglePreviewDropzone extends BaseDropzone {
     this.destroy();
     this.element.replaceWith(uploadingEl);
 
-    import("./SingleUploadingDropzone").then((module) => {
+    import(
+      /* webpackChunkName: "js/lazyload/dropzone/SingleUploadingDropzone" */
+      "./SingleUploadingDropzone"
+    ).then((module) => {
       new module.default(uploadingEl, this.files, { inputName: this.inputName });
     });
   }

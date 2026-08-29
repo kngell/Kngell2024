@@ -11,9 +11,8 @@ final class PricingSection extends BaseFieldSection
         IconBuilder $iconBuilder,
         private CurrencyService $currencyService,
         private TaxClassService $taxClassService,
-        HtmlEscaper $escaper,
     ) {
-        parent::__construct($builder, $iconBuilder, $escaper);
+        parent::__construct($builder, $iconBuilder);
     }
 
     public function getKey(): string

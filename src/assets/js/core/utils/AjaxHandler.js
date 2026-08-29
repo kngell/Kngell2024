@@ -1,14 +1,27 @@
 import BrowserLogger from "./BrowserLogger";
+import RequestHandlerFactory from "./RequestHandlerFactory";
 
 let instance = null;
 
 export default class AjaxHandler {
   constructor(options = {}) {
+    // Singleton pattern
     if (instance) {
       return instance;
     }
 
     this.logger = new BrowserLogger("AjaxHandler");
+
+    // Create factory with options
+    this.factory = new RequestHandlerFactory(options);
+    this.factory.registerDefaults();
+
+    // Get the best available handler
+    this.handler = this.factory.getHandler();
+    this.isAjaxSupported = this.handler.getName() === "ajax";
+    this.handlerName = this.handler.getName();
+
+    // Preserve original defaults for backward compatibility
     this.defaults = {
       method: "GET",
       headers: {
@@ -19,170 +32,90 @@ export default class AjaxHandler {
       ...options
     };
 
+    this.logger.info("AjaxHandler initialized", {
+      handler: this.handlerName,
+      ajaxSupported: this.isAjaxSupported
+    });
+
     instance = this;
     return instance;
   }
 
+  checkAjaxSupport() {
+    return this.isAjaxSupported;
+  }
+
+  getHandlerName() {
+    return this.handlerName;
+  }
+
+  isAjaxEnabled() {
+    return this.isAjaxSupported;
+  }
+
   async request(customOptions = {}) {
-    const options = { ...this.defaults, ...customOptions };
-
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), options.timeout);
-
     try {
-      this.logger.info(`Making ${options.method} request to ${options.url}`);
-
-      const config = {
-        method: options.method,
-        headers: { ...options.headers },
-        signal: controller.signal,
-        credentials: "same-origin",
-        redirect: "manual"
-      };
-
-      if (options.method !== "GET" && options.data) {
-        if (options.data instanceof FormData) {
-          config.body = options.data;
-          if (config.headers["Content-Type"]) {
-            delete config.headers["Content-Type"];
-          }
-        } else if (typeof options.data === "string" && options.data.includes("=")) {
-          config.body = options.data;
-          config.headers["Content-Type"] = "application/x-www-form-urlencoded";
-        } else {
-          config.body = JSON.stringify(options.data);
-          config.headers["Content-Type"] = "application/json";
-        }
-      }
-
-      const response = await fetch(options.url, config);
-      clearTimeout(timeoutId);
-
-      // ✅ Parse and return response to caller
-      return await this.parseResponse(response);
+      const result = await this.handler.request(customOptions);
+      return result;
     } catch (error) {
-      clearTimeout(timeoutId);
-
-      // ✅ Return error as a structured response
+      this.logger.error("Request failed", error);
+      // Return error response in the original format
       return {
         success: false,
-        error: this.formatError(error, options),
+        error: error.message || "An error occurred",
         status: error?.status ?? null,
         _isError: true
       };
     }
   }
 
-  async parseResponse(response) {
-    const responseText = await response.text();
-    const contentType = response.headers.get("content-type") || "";
-    const isJson = contentType.includes("application/json");
-
-    this.logger.debug("Response received:", {
-      status: response.status,
-      ok: response.ok,
-      contentType,
-      url: response.url,
-      textLength: responseText.length
-    });
-
-    if (isJson && responseText) {
-      try {
-        const jsonData = JSON.parse(responseText);
-        return {
-          ...jsonData,
-          status: response.status,
-          ok: response.ok,
-          _parsed: true
-        };
-      } catch (parseError) {
-        this.logger.error("JSON parse error:", parseError);
-        // Return raw response if JSON parsing fails
-        return {
-          data: responseText,
-          status: response.status,
-          ok: response.ok,
-          _parsed: false,
-          _parseError: parseError.message
-        };
-      }
-    }
-
-    // ✅ Return plain text for non-JSON responses
-    return {
-      data: responseText,
-      status: response.status,
-      ok: response.ok,
-      _parsed: false
-    };
-  }
-
-  formatError(error, options) {
-    let errorMessage = "An error occurred";
-
-    if (error.name === "AbortError") {
-      errorMessage = `Request to ${options.url} timed out after ${options.timeout}ms`;
-    } else if (error.message?.includes("Failed to fetch")) {
-      errorMessage = `Network error: Cannot connect to ${options.url}`;
-    } else {
-      errorMessage = error.message || errorMessage;
-    }
-
-    return errorMessage;
-  }
-
   async get(url, data = null, options = {}) {
-    let fullUrl = url;
-
-    if (data && typeof data === "object") {
-      const params = new URLSearchParams(data).toString();
-      fullUrl = `${url}?${params}`;
+    try {
+      return await this.handler.get(url, data, options);
+    } catch (error) {
+      this.logger.error("GET request failed", error);
+      return {
+        success: false,
+        error: error.message || "An error occurred",
+        status: error?.status ?? null,
+        _isError: true
+      };
     }
-
-    return this.request({
-      url: fullUrl,
-      method: "GET",
-      ...options
-    });
   }
 
   async post(url, data = {}, options = {}) {
-    return this.request({
-      url,
-      method: "POST",
-      data,
-      ...options
-    });
+    try {
+      return await this.handler.post(url, data, options);
+    } catch (error) {
+      this.logger.error("POST request failed", error);
+      return {
+        success: false,
+        error: error.message || "An error occurred",
+        status: error?.status ?? null,
+        _isError: true
+      };
+    }
   }
 
   async postForm(url, formElement, options = {}) {
-    const params = new URLSearchParams();
-    const inputs = formElement.querySelectorAll("input, select, textarea");
+    try {
+      return await this.handler.postForm(url, formElement, options);
+    } catch (error) {
+      this.logger.error("POST form failed", error);
+      return {
+        success: false,
+        error: error.message || "An error occurred",
+        status: error?.status ?? null,
+        _isError: true
+      };
+    }
+  }
 
-    inputs.forEach((element) => {
-      if (!element.name || element.disabled) return;
-      if (element.type === "checkbox" || element.type === "radio") {
-        if (element.checked) {
-          params.append(element.name, element.value || "on");
-        }
-      } else if (element.type === "select-multiple") {
-        Array.from(element.selectedOptions).forEach((option) => {
-          params.append(element.name, option.value);
-        });
-      } else {
-        params.append(element.name, element.value);
-      }
-    });
+  isHandlerAvailable(name) {
+    return this.factory.isHandlerAvailable(name);
+  }
 
-    return this.request({
-      url,
-      method: "POST",
-      data: params.toString(),
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded",
-        ...options.headers
-      },
-      ...options
-    });
+  static resetInstance() {
+    instance = null;
   }
 }

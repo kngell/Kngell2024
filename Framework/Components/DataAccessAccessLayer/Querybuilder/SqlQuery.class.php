@@ -178,8 +178,7 @@ abstract class SqlQuery extends SqlComponent
 
     protected function isBulkUpdate(): bool
     {
-        $userFlow = array_keys($this->queryFlow);
-        return in_array('bulkUpdate', $userFlow);
+        return in_array('bulkUpdate', $this->queryFlow, true);
     }
 
     private function addClauseKeyword(

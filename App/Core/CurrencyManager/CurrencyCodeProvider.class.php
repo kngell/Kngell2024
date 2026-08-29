@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 final class CurrencyCodeProvider implements CurrencyCodeProviderInterface
 {
-    private const FALLBACK_CODE = 'EUR';
     private const CACHE_TTL = 3600;
     private const CACHE_PREFIX = 'currency_';
 
@@ -13,6 +12,8 @@ final class CurrencyCodeProvider implements CurrencyCodeProviderInterface
 
     public function __construct(
         private CurrencyResolverInterface $currencyResolver,
+        private RegionContextInterface $regionContext,
+        private string $defaultCurrency,
     ) {
         $this->cache = $this->createDefaultCache();
     }
@@ -32,6 +33,7 @@ final class CurrencyCodeProvider implements CurrencyCodeProviderInterface
 
     public function getSystemDefaultCurrencyCode(?string $regionCode = null): string
     {
+        // 1. Explicit region code wins
         if ($regionCode) {
             $currency = $this->currencyResolver->resolveCurrencyForRegion($regionCode);
             if ($currency) {
@@ -39,8 +41,19 @@ final class CurrencyCodeProvider implements CurrencyCodeProviderInterface
             }
         }
 
+        // 2. Stable system default (default-region currency → is_default flag → configured code)
         $defaultCurrency = $this->currencyResolver->getDefaultCurrency();
-        return $defaultCurrency?->getCurrencyCode() ?? self::FALLBACK_CODE;
+        if ($defaultCurrency) {
+            return $defaultCurrency->getCurrencyCode();
+        }
+
+        // 3. Session/resolved-region currency, then configured fallback
+        $code = $this->regionContext->getCurrencyCode();
+        if ($code) {
+            return $code;
+        }
+
+        return $this->defaultCurrency;
     }
 
     public function isValidCurrency(string $currencyCode): bool

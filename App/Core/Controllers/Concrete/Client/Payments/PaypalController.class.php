@@ -9,7 +9,7 @@ class PaypalController extends Controller
         $this->currentModel($productModel);
     }
 
-    public function product() : string
+    public function product(): string
     {
         $this->pageTitle('Product');
         $products = new ProductsDecorator($this);
@@ -17,32 +17,32 @@ class PaypalController extends Controller
         return $this->render('product', $products->page());
     }
 
-    public function checkout() : string
+    public function checkout(): string
     {
         $this->pageTitle('Checkout');
         return $this->render('checkout');
     }
 
-    public function addToCart() : Response
+    public function addToCart(): Response
     {
         $this->pageTitle('Add to Cart');
         $data = $this->request->getPost()->getAll();
         return new RedirectResponse('/paypal/cart');
     }
 
-    public function removeFromCart($id) : Response
+    public function removeFromCart($id): Response
     {
         $this->pageTitle('Remove from Cart');
         return new RedirectResponse('/paypal/cart');
     }
 
-    public function updateQty($id) : Response
+    public function updateQty($id): Response
     {
         $this->pageTitle('Update Quantity');
         return new RedirectResponse('/paypal/cart');
     }
 
-    public function createPayment() : Response
+    public function createPayment(): Response
     {
         $this->pageTitle('Create Payment');
 
@@ -59,7 +59,7 @@ class PaypalController extends Controller
      *
      * @return Response JSON response to PayPal
      */
-    public function webhook() : Response
+    public function webhook(): Response
     {
         // Get the raw POST data
         $payload = file_get_contents('php://input');
@@ -72,7 +72,7 @@ class PaypalController extends Controller
         ]);
 
         // Verify the webhook signature (important security measure)
-        if (! $this->verifyWebhookSignature($payload, $headers)) {
+        if (!$this->verifyWebhookSignature($payload, $headers)) {
             // Return 401 if signature verification fails
             return new JsonResponse(['status' => 'error', 'message' => 'Invalid signature'], 401);
         }
@@ -109,9 +109,10 @@ class PaypalController extends Controller
      *
      * @param string $payload The raw webhook payload
      * @param array $headers The request headers
+     *
      * @return bool True if signature is valid
      */
-    private function verifyWebhookSignature(string $payload, array $headers) : bool
+    private function verifyWebhookSignature(string $payload, array $headers): bool
     {
         // Get PayPal signature from headers
         $paypalSignature = $headers['Paypal-Transmission-Sig'] ?? '';
@@ -147,7 +148,7 @@ class PaypalController extends Controller
      *
      * @param array $event The event data from PayPal
      */
-    private function handlePaymentCompleted(array $event) : void
+    private function handlePaymentCompleted(array $event): void
     {
         // Extract payment details
         $resource = $event['resource'] ?? [];
@@ -184,7 +185,7 @@ class PaypalController extends Controller
      *
      * @param array $event The event data from PayPal
      */
-    private function handlePaymentDenied(array $event) : void
+    private function handlePaymentDenied(array $event): void
     {
         $resource = $event['resource'] ?? [];
         $orderId = $resource['id'] ?? '';
@@ -200,7 +201,7 @@ class PaypalController extends Controller
      *
      * @param array $event The event data from PayPal
      */
-    private function handlePaymentRefunded(array $event) : void
+    private function handlePaymentRefunded(array $event): void
     {
         $resource = $event['resource'] ?? [];
         $orderId = $resource['id'] ?? '';

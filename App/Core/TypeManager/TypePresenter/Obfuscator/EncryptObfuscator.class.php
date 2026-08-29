@@ -30,7 +30,9 @@ final class EncryptObfuscator implements ObfuscatorInterface
     public function obfuscate(int $value): string
     {
         $iv = random_bytes(openssl_cipher_iv_length($this->cipher));
-        $encrypted = openssl_encrypt((string) $value, $this->cipher, $this->key, 0, $iv);
+
+        $encrypted = openssl_encrypt((string) $value, $this->cipher, $this->key, OPENSSL_RAW_DATA, $iv);
+
         $data = $iv . $encrypted;
 
         if ($this->useHmac) {

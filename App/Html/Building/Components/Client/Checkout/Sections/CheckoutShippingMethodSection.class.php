@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 class CheckoutShippingMethodSection extends AbstractBaseHtmlSection
 {
-    private const string INPUT_NAME = 'shippingMethod';
+    private const string INPUT_NAME = 'shipping_method';
 
     public function __construct(
         HtmlBuilder $htmlBuilder,
@@ -269,13 +269,13 @@ class CheckoutShippingMethodSection extends AbstractBaseHtmlSection
         $html = $this->htmlBuilder;
 
         $field = FormFieldConfig::create(
-            name: 'isGift',
+            name: 'is_gift',
             type: 'checkbox',
             defaultValue: '1',
             label: 'This order is a gift',
             placeholder: ' ',
             attributes: ['autocomplete' => 'off'],
-            id: 'isGift',
+            id: 'is_gift',
         );
 
         return $html->div()

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-class ShippingMethodShowCacheManagerFactory extends AbstractHtmlSectionCacheFactory
+class ShippingMethodShowCacheManagerFactory extends AbstractEntityCacheFactory
 {
     private const int PAGE_TTL = 3600;
     private const int ENTITY_TTL = 3600;

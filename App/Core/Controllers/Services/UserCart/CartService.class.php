@@ -111,6 +111,14 @@ final class CartService extends AbstractSingleEntityService
         $sessionId = $this->getSessionId();
 
         $cart = $this->getCurrentCart();
+
+        if (!$cart->hasItem($productId)) {
+            return CartOperationResult::skipped(
+                operation: 'remove',
+                message: 'Item not found in cart',
+            );
+        }
+
         $cart->removeItem($productId);
 
         $cartItems = $this->prepareCartItemsForSave($cart);
@@ -133,6 +141,14 @@ final class CartService extends AbstractSingleEntityService
         $sessionId = $this->getSessionId();
 
         $cart = $this->getCurrentCart();
+
+        if (!$cart->hasItem($productId)) {
+            return CartOperationResult::skipped(
+                operation: 'update',
+                message: 'Item not found in cart',
+            );
+        }
+
         $cart->updateQuantity($productId, $quantity);
 
         $cartItems = $this->prepareCartItemsForSave($cart);
@@ -414,7 +430,7 @@ final class CartService extends AbstractSingleEntityService
             }
         }
 
-        return $this->moneyManager->sumMoneyArray($prices);
+        return $this->moneyManager->sumMoney($prices);
     }
 
     private function buildImageData(UserCartShow $cart): array

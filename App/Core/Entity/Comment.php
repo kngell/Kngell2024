@@ -6,6 +6,7 @@ class Comment extends Entity
 {
     #[EntityFieldId('cmtID')]
     private int $id;
+
     private string $author;
     private string $createdAt;
     private string $message;

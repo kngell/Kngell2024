@@ -19,7 +19,7 @@ class BasicEmailListener implements EventListenerInterface
                 $params['subject'],
                 ['email' => 'admin@kngell.com'],
                 $params['email'],
-                $params['html']
+                $params['html'],
             );
         if ($mail) {
             $std = new stdClass();

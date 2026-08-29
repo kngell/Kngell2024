@@ -79,6 +79,7 @@ final class RouteMatcher
             ->withResponseBody($responseBody)
             ->withResponseStatus($responseStatus)
             ->withRouteParams($routeParams)
+            ->withMiddleware($route->middleware ?? [])
             ->build();
 
         $request->setRouteInfo($routeInfo);

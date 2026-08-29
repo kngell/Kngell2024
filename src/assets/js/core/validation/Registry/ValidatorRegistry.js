@@ -20,9 +20,17 @@ import UniqueInArrayValidator from "js/core/validation/Validators/UniqueInArrayV
 import IntegerValidator from "js/core/validation/Validators/IntegerValidator";
 import RequiredCheckedValidator from "js/core/validation/Validators/RequiredCheckedValidator";
 import DecimalValidator from "js/core/validation/Validators/DecimalValidator";
+// ✅ New validators
+import StringValidator from "js/core/validation/Validators/StringValidator";
+import BooleanValidator from "js/core/validation/Validators/BooleanValidator";
+import AcceptedValidator from "js/core/validation/Validators/AcceptedValidator";
+import InValidator from "js/core/validation/Validators/InValidator";
+import SizeValidator from "js/core/validation/Validators/SizeValidator";
+import EmailValidator from "js/core/validation/Validators/EmailValidator";
 
 export default class ValidatorRegistry {
   static validators = {
+    // Existing validators
     required: RequiredValidator,
     min: MinValidator,
     max: MaxValidator,
@@ -44,7 +52,14 @@ export default class ValidatorRegistry {
     unique_in_array: UniqueInArrayValidator,
     integer: IntegerValidator,
     required_checked: RequiredCheckedValidator,
-    decimal: DecimalValidator
+    decimal: DecimalValidator,
+    // ✅ New validators
+    string: StringValidator,
+    boolean: BooleanValidator,
+    accepted: AcceptedValidator,
+    in: InValidator,
+    size: SizeValidator,
+    email: EmailValidator
   };
 
   static getValidator(ruleName) {

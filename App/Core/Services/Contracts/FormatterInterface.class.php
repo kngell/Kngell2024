@@ -11,4 +11,6 @@ interface FormatterInterface
     public function formatDate(DateTimeInterface $date, string $format): string;
 
     public function formatDateTime(DateTimeInterface $dateTime, string $format): string;
+
+    public function getCurrencySymbol(string $currencyCode): string;
 }

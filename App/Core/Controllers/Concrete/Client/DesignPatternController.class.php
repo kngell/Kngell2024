@@ -10,7 +10,7 @@ class DesignPatternController extends Controller
         $this->abstractFactory = $abstractFactory;
     }
 
-    public function index() : Response
+    public function index(): Response
     {
         //product1
         $pdt1 = $this->abstractFactory->createProduct1();
@@ -31,13 +31,13 @@ class DesignPatternController extends Controller
                 $marques[array_rand($marques)],
                 $couleurs[array_rand($couleurs)],
                 mt_rand(110, 150),
-                3.2
+                3.2,
             );
 
             $vehicules[] = $catalogue->creerScooter(
                 $marques[array_rand($marques)],
                 $couleurs[array_rand($couleurs)],
-                mt_rand(15, 90)
+                mt_rand(15, 90),
             );
         }
         $display = [
@@ -50,7 +50,7 @@ class DesignPatternController extends Controller
             ->setContent($this->render('designPattern/index', $display));
     }
 
-    public function builder() : Response
+    public function builder(): Response
     {
         $constructeursLiasse = [
             new ConstructeurLiasseVehiculeHtml(),
@@ -66,7 +66,7 @@ class DesignPatternController extends Controller
             ->setContent($this->render('designPattern/builder', ['liasse' => $liasses]));
     }
 
-    public function factoryMethod() : Response
+    public function factoryMethod(): Response
     {
         $c1 = '';
         $client = new ClientComptant();
@@ -82,7 +82,7 @@ class DesignPatternController extends Controller
                 'client1' => $c1, 'client2' => $c2]));
     }
 
-    public function prototype() : Response
+    public function prototype(): Response
     {
         $liasseVierge = LiasseVierge::getInstance();
 

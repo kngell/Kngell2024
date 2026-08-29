@@ -90,17 +90,13 @@ final class ObfuscatorConfig
 
     public static function addPrefix(string $rawId, ?string $strategy = null): string
     {
-        if ($strategy === 'encrypt') {
-            return 'enc:' . $rawId;
-        }
-        if ($strategy === 'obfuscation') {
-            return 'obf:' . $rawId;
-        }
-        if ($strategy === 'hashid') {
-            return 'hash:' . $rawId;
-        }
+        $strategy = $strategy ?? self::getConfig()['default'] ?? 'hashid';
 
-        return self::PREFIX . $rawId;
+        return match ($strategy) {
+            'encrypt' => 'enc:' . $rawId,
+            'obfuscation' => 'obf:' . $rawId,
+            default => 'hash:' . $rawId,
+        };
     }
 
     private static function loadFromEnv(): array

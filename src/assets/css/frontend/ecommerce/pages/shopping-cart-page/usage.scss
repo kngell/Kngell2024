@@ -1,0 +1,30 @@
+.checkout {
+  @include cart-summary("checkout");
+}
+.cart {
+  @include cart-summary("cart");
+}
+.mini-cart {
+  @include cart-summary("mini-cart");
+}
+
+@mixin cart-summary($config: ()) {
+  $defaults: (
+    "context": "checkout",
+    "show-trust": true,
+    "coupon-enabled": true,
+    "custom-cta-text": null
+  );
+
+  $config: map.merge($defaults, $config);
+
+  // Use $config values throughout...
+
+  @if map.get($config, "coupon-enabled") {
+    // Include coupon styles
+  }
+
+  @if map.get($config, "show-trust") {
+    // Include trust indicators
+  }
+}

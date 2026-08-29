@@ -42,7 +42,7 @@ class SqlUpdateQuery extends SqlQuery implements SqlUpdateQueryBuilderInterface
         $this->updateMap['table'] = $table;
         $this->updateMap['method'] = $method;
         $this->queryMap[$key] = $method;
-        $this->queryFlow[$method] = true;
+        $this->queryFlow[] = $method;
         return $this;
     }
 
@@ -50,7 +50,7 @@ class SqlUpdateQuery extends SqlQuery implements SqlUpdateQueryBuilderInterface
     {
         $this->updateMap[__FUNCTION__] = $data;
         $this->updateMap['method'] = __FUNCTION__;
-        $this->queryFlow[__FUNCTION__] = true;
+        $this->queryFlow[] = __FUNCTION__;
         $this->updateMap['from_source'] = 'subquery';
         return $this;
     }
@@ -64,15 +64,15 @@ class SqlUpdateQuery extends SqlQuery implements SqlUpdateQueryBuilderInterface
     public function set(mixed ...$data): static
     {
         $this->updateMap[__FUNCTION__] = $this->standardizer->setMethod(__FUNCTION__)->standardize($data);
-        $this->queryFlow[__FUNCTION__] = true;
+        $this->queryFlow[] = __FUNCTION__;
         return $this;
     }
 
     public function setColumn(string $column): static
     {
         $this->updateMap['setColumns'][] = $column;
-        if (!isset($this->queryFlow[__FUNCTION__])) {
-            $this->queryFlow[__FUNCTION__] = true;
+        if (!in_array(__FUNCTION__, $this->queryFlow, true)) {
+            $this->queryFlow[] = __FUNCTION__;
         }
         return $this;
     }
@@ -80,15 +80,15 @@ class SqlUpdateQuery extends SqlQuery implements SqlUpdateQueryBuilderInterface
     public function setColumns(string ...$columns): static
     {
         $this->updateMap[__FUNCTION__][] = $this->standardizer->setMethod(__FUNCTION__)->standardize($columns);
-        $this->queryFlow[__FUNCTION__] = true;
+        $this->queryFlow[] = __FUNCTION__;
         return $this;
     }
 
     public function setValue(mixed $value): static
     {
         $this->updateMap['setValues'][] = $value;
-        if (!isset($this->queryFlow[__FUNCTION__])) {
-            $this->queryFlow[__FUNCTION__] = true;
+        if (!in_array(__FUNCTION__, $this->queryFlow, true)) {
+            $this->queryFlow[] = __FUNCTION__;
         }
         return $this;
     }
@@ -96,7 +96,7 @@ class SqlUpdateQuery extends SqlQuery implements SqlUpdateQueryBuilderInterface
     public function setValues(mixed ...$values): static
     {
         $this->updateMap[__FUNCTION__][] = $this->standardizer->setMethod(__FUNCTION__)->standardize($values);
-        $this->queryFlow[__FUNCTION__] = true;
+        $this->queryFlow[] = __FUNCTION__;
         return $this;
     }
 
@@ -162,30 +162,30 @@ class SqlUpdateQuery extends SqlQuery implements SqlUpdateQueryBuilderInterface
         if (!$this->em->hasData()) {
             throw new QueryFlowException('No data defined for update');
         }
-        if (!isset($this->queryFlow['update']) && !isset($this->queryFlow['bulkUpdate'])) {
-            $this->queryFlow['update'] = true;
-            $this->queryFlow['set'] = true;
+        if (!in_array('update', $this->queryFlow, true) && !in_array('bulkUpdate', $this->queryFlow, true)) {
+            $this->queryFlow[] = 'update';
+            $this->queryFlow[] = 'set';
         }
     }
 
     public function hasUpdate(): bool
     {
-        return isset($this->queryFlow['update']);
+        return in_array('update', $this->queryFlow, true);
     }
 
     public function hasBulkUpdate(): bool
     {
-        return isset($this->queryFlow['bulkUpdate']);
+        return in_array('bulkUpdate', $this->queryFlow, true);
     }
 
     public function hasSet(): bool
     {
-        return isset($this->queryFlow['set']);
+        return in_array('set', $this->queryFlow, true);
     }
 
     public function hasWhere(): bool
     {
-        return isset($this->queryFlow['where']);
+        return in_array('where', $this->queryFlow, true);
     }
 
     public function assumeUpdateCurrentTable(): void

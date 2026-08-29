@@ -8,13 +8,28 @@ use Psr\Log\LogLevel;
 class CustomLogger implements LoggerInterface
 {
     private const LOG_FILE = STORAGE . 'logs' . DS . 'app.log';
-    private const MAX_FILE_SIZE = 10485760; // 10MB
+    public const MAX_FILE_SIZE = 10485760; // 10MB
+    private const MAX_BACKUPS = 5;
+
+    private const LEVEL_SEVERITY = [
+        LogLevel::EMERGENCY => 0,
+        LogLevel::ALERT => 1,
+        LogLevel::CRITICAL => 2,
+        LogLevel::ERROR => 3,
+        LogLevel::WARNING => 4,
+        LogLevel::NOTICE => 5,
+        LogLevel::INFO => 6,
+        LogLevel::DEBUG => 7,
+    ];
 
     private string $logFile;
     private bool $displayInBrowser;
     private int $debugLevel;
     private array $enabledBrowserLevels;
     private bool $enabled;
+    private string $minLevel;
+    private int $maxFileSize;
+    private int $maxBackups;
     private bool $isAjax;
     private bool $isCli;
     private array $psrLevels = [
@@ -48,10 +63,16 @@ class CustomLogger implements LoggerInterface
         bool $displayInBrowser = false,
         int $debugLevel = 3,
         bool $enabled = true,
+        string $minLevel = LogLevel::DEBUG,
+        ?int $maxFileSize = null,
+        int $maxBackups = self::MAX_BACKUPS,
         ?bool $isAjax = null,
         ?bool $isCli = null,
     ) {
         $this->logFile = $logFile ?? STORAGE . 'logs' . DS . 'app.log';
+        $this->minLevel = in_array($minLevel, $this->psrLevels, true) ? $minLevel : LogLevel::DEBUG;
+        $this->maxFileSize = $maxFileSize ?? self::MAX_FILE_SIZE;
+        $this->maxBackups = max(0, $maxBackups);
         $this->isAjax = $isAjax ?? $this->detectAjax();
         $this->isCli = $isCli ?? (php_sapi_name() === 'cli');
 
@@ -184,6 +205,11 @@ class CustomLogger implements LoggerInterface
             throw new InvalidArgumentException("Invalid log level: {$level}");
         }
 
+        $severity = self::LEVEL_SEVERITY[$level] ?? self::LEVEL_SEVERITY[LogLevel::DEBUG];
+        if ($severity > (self::LEVEL_SEVERITY[$this->minLevel] ?? self::LEVEL_SEVERITY[LogLevel::DEBUG])) {
+            return;
+        }
+
         // Ensure message is string
         if (!is_string($message)) {
             $message = $this->convertToString($message);
@@ -194,8 +220,12 @@ class CustomLogger implements LoggerInterface
         // ALWAYS write to file (even for AJAX)
         $this->writeToFile($logEntry);
 
-        // Log to PHP error log for debugging
-        error_log($logEntry);
+        // Mirror WARNING+ to the system error log only. Lower levels (INFO/DEBUG) go
+        // only to app.log, otherwise every request duplicates the whole log into the
+        // Apache error log (storage/logs/kngell-ecom_ssl_error.log).
+        if ($severity <= self::LEVEL_SEVERITY[LogLevel::WARNING]) {
+            error_log($logEntry);
+        }
 
         // Store for browser display ONLY if not AJAX and display is enabled
         if (!$this->isAjax && $this->displayInBrowser && in_array($level, $this->enabledBrowserLevels, true)) {
@@ -715,7 +745,7 @@ class CustomLogger implements LoggerInterface
             return;
         }
 
-        if (filesize($this->logFile) >= self::MAX_FILE_SIZE) {
+        if (filesize($this->logFile) >= $this->maxFileSize) {
             $backupFile = $this->logFile . '.' . date('Y-m-d_H-i-s');
             rename($this->logFile, $backupFile);
             $this->cleanupOldBackups();
@@ -728,12 +758,12 @@ class CustomLogger implements LoggerInterface
         $pattern = $this->logFile . '.*';
         $backups = glob($pattern);
 
-        if (count($backups) > 5) {
+        if (count($backups) > $this->maxBackups) {
             usort($backups, function ($a, $b) {
                 return filemtime($a) - filemtime($b);
             });
 
-            $toRemove = array_slice($backups, 0, count($backups) - 5);
+            $toRemove = array_slice($backups, 0, count($backups) - $this->maxBackups);
             foreach ($toRemove as $backup) {
                 @unlink($backup);
             }

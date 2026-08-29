@@ -30,8 +30,8 @@ $rules = [
     'increment_style' => ['style' => 'post'],
     'indentation_type' => true,
     'linebreak_after_opening_tag' => true,
-    // REMOVED: 'whitespace_around_symbol_in_multiline_array' => true, // No longer exists
-    // REMOVED: 'no_empty_array_short_syntax' => true, // This doesn't exist either
+    'semicolon_after_instruction' => true,
+    'space_after_semicolon' => true,
     'lowercase_cast' => true,
     'lowercase_keywords' => true,
     'magic_constant_casing' => true,

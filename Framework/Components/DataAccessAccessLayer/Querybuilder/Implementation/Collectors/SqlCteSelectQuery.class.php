@@ -47,7 +47,7 @@ class SqlCteSelectQuery extends SqlQuery implements SqlCteSelectQueryBuilderInte
             'method' => __FUNCTION__,
             'isRecursive' => $this->isRecursive,
         ];
-        $this->queryFlow[__FUNCTION__] = true;
+        $this->queryFlow[] = __FUNCTION__;
         return $this;
     }
 
@@ -55,14 +55,14 @@ class SqlCteSelectQuery extends SqlQuery implements SqlCteSelectQueryBuilderInte
     {
         $mainQuery->setParent($this);
         $this->mainQuery = $mainQuery;
-        $this->queryFlow[__FUNCTION__] = true;
+        $this->queryFlow[] = __FUNCTION__;
         return $this;
     }
 
     public function cycle(?string $cycleColumn = null): self
     {
         $this->cycleCulumn = $cycleColumn;
-        $this->queryFlow[__FUNCTION__] = true;
+        $this->queryFlow[] = __FUNCTION__;
         return $this;
     }
 
@@ -80,7 +80,7 @@ class SqlCteSelectQuery extends SqlQuery implements SqlCteSelectQueryBuilderInte
 
         $this->table = $uniqueTableName;
         $this->queryMap[] = $uniqueTableName;
-        $this->queryFlow['with'] = true;
+        $this->queryFlow[] = 'with';
         $this->method = $method;
         return $this;
     }

@@ -16,6 +16,7 @@ final readonly class Request
     protected float $requestStartTime;
     protected string|null $rawContent;
     private ?RouteInfo $routeInfo;
+    private ?array $parsedJsonData;
 
     public function __construct(SuperGlobalsInterface $superGlobals)
     {
@@ -29,19 +30,30 @@ final readonly class Request
 
         $requestMethod = $this->server->get('request_method');
 
-        // Handle false or invalid values
         if ($requestMethod === false || !is_string($requestMethod)) {
-            $requestMethod = 'GET'; // Default to GET
+            $requestMethod = 'GET';
         }
 
         $this->method = HttpMethod::fromString($requestMethod);
-
         $this->protocol = strtolower($this->server->get('server_protocol') ?? 'HTTP/1.1');
         $this->requestedUri = $superGlobals->server('request_uri') ?? '/';
+
         $rawContent = file_get_contents('php://input');
         $this->rawContent = $rawContent !== false && !StringUtils::isBlank($rawContent) ? $rawContent : null;
+
+        // Parse JSON if raw content looks like JSON
+        if ($this->rawContent) {
+            $trimmed = trim($this->rawContent);
+            if ((str_starts_with($trimmed, '{') || str_starts_with($trimmed, '[')) &&
+                (str_ends_with($trimmed, '}') || str_ends_with($trimmed, ']'))) {
+                $this->parsedJsonData = json_decode($this->rawContent, true);
+            }
+        }
+
         $superGlobals->emptyGlobals();
     }
+
+    // ─── Body Detection ─────────────────────────────────────────
 
     public function hasBody(): bool
     {
@@ -57,30 +69,25 @@ final readonly class Request
         return str_starts_with($contentType, 'multipart/form-data');
     }
 
-    public function hasCookies(): bool
-    {
-        return $this->cookies->exists();
-    }
-
-    public function hasXmlBody(): bool
-    {
-        if (!$this->hasBody() || !$this->headers->has(HeaderMap::CONTENT_TYPE_HEADER)) {
-            return false;
-        }
-        $contentType = strtolower($this->headers->getContentType());
-        return str_starts_with($contentType, 'text/xml') ||
-        str_starts_with($contentType, 'application/xml') ||
-        str_ends_with($contentType, '+xml');
-    }
-
     public function hasJsonBody(): bool
     {
-        if (!$this->hasBody() || !$this->headers->has(HeaderMap::CONTENT_TYPE_HEADER)) {
+        if ($this->parsedJsonData !== null && is_array($this->parsedJsonData)) {
+            return true;
+        }
+
+        if (!$this->hasBody()) {
             return false;
         }
-        $contentType = strtolower($this->headers->getContentType());
-        return str_starts_with($contentType, 'application/json') ||
-        str_ends_with($contentType, '+json');
+
+        if ($this->headers->has(HeaderMap::CONTENT_TYPE_HEADER)) {
+            $contentType = strtolower($this->headers->getContentType());
+            if (str_starts_with($contentType, 'application/json') ||
+                str_ends_with($contentType, '+json')) {
+                return true;
+            }
+        }
+
+        return $this->isJsonString($this->rawContent);
     }
 
     public function hasFormUrlEncodedBody(): bool
@@ -91,6 +98,8 @@ final readonly class Request
         $contentType = strtolower($this->headers->getContentType());
         return str_starts_with($contentType, 'application/x-www-form-urlencoded');
     }
+
+    // ─── Getters ──────────────────────────────────────────────
 
     public function getHeaders(): HeaderMap
     {
@@ -153,6 +162,13 @@ final readonly class Request
         return $this->rawContent;
     }
 
+    public function getJsonData(): ?array
+    {
+        return $this->parsedJsonData;
+    }
+
+    // ─── HTTP Method Checks ────────────────────────────────────
+
     public function isGet(): bool
     {
         return $this->getMethod() === HttpMethod::GET;
@@ -163,20 +179,26 @@ final readonly class Request
         return $this->getMethod() === HttpMethod::POST;
     }
 
+    // ─── Data Access ──────────────────────────────────────────
+
     public function get(string $key, mixed $default = null): mixed
     {
-        // 1. Check user input maps as-is (POST, GET, Cookies are usually case-sensitive)
+        // 1. POST data
         if ($this->post->has($key)) {
             return $this->post->get($key);
         }
+
+        // 2. GET/Query data
         if ($this->query->has($key)) {
             return $this->query->get($key);
         }
+
+        // 3. Cookies
         if ($this->cookies->has($key)) {
             return $this->cookies->get($key);
         }
 
-        // 2. Check Headers with capitalization variations (e.g., "Content-Type", "content-type")
+        // 4. Headers
         $ucfirstKey = ucfirst(strtolower($key));
         if ($this->headers->has($ucfirstKey)) {
             return $this->headers->get($ucfirstKey);
@@ -184,8 +206,7 @@ final readonly class Request
         if ($this->headers->has($key)) {
             return $this->headers->get($key);
         }
-
-        // 3. Check Server Environment variables (Try original, then fall back to UPPERCASE)
+        // 5. Server Environment
         if ($this->server->has($key)) {
             return $this->server->get($key);
         }
@@ -195,22 +216,57 @@ final readonly class Request
             return $this->server->get($upperKey);
         }
 
-        // 4. Ultimate fallback if it's completely missing
+        // 6. JSON data
+        if ($this->parsedJsonData !== null && is_array($this->parsedJsonData)) {
+            if (array_key_exists($key, $this->parsedJsonData)) {
+                return $this->parsedJsonData[$key];
+            }
+        }
+
         return $default;
     }
 
-    public function isFromWebpackDevServer(): bool
+    public function all(): array
     {
-        $origin = $this->headers->get('Origin');
-        $host = $this->headers->get('Host');
-        $devHosts = ['localhost', '127.0.0.1', 'localhost:3003', '127.0.0.1:3003'];
-        foreach ($devHosts as $devHost) {
-            if (($origin && str_contains($origin, $devHost)) || ($host && str_contains($host, $devHost))) {
+        $postData = $this->post->getAll();
+        if (!empty($postData)) {
+            return $postData;
+        }
+
+        if (isset($this->parsedJsonData) && $this->parsedJsonData !== null && is_array($this->parsedJsonData)) {
+            return $this->parsedJsonData;
+        }
+
+        $params = $this->query->getAll();
+        if (!empty($params)) {
+            return $params;
+        }
+
+        return [];
+    }
+
+    public function has(string $key): bool
+    {
+        if ($this->post->has($key)) {
+            return true;
+        }
+        if ($this->query->has($key)) {
+            return true;
+        }
+        if ($this->cookies->has($key)) {
+            return true;
+        }
+
+        if ($this->parsedJsonData !== null && is_array($this->parsedJsonData)) {
+            if (array_key_exists($key, $this->parsedJsonData)) {
                 return true;
             }
         }
+
         return false;
     }
+
+    // ─── Client Info ──────────────────────────────────────────
 
     public function getClientIp(): string
     {
@@ -235,6 +291,36 @@ final readonly class Request
         return '127.0.0.1';
     }
 
+    public function getUserAgent(): string
+    {
+        $userAgent = $this->headers->get('User-Agent');
+
+        if ($userAgent === null || $userAgent === '') {
+            return '';
+        }
+
+        return $userAgent;
+    }
+    // ─── Webpack Dev Server ────────────────────────────────────
+
+    /**
+     * Check if the request is coming from Webpack Dev Server.
+     */
+    public function isFromWebpackDevServer(): bool
+    {
+        $origin = $this->headers->get('Origin');
+        $host = $this->headers->get('Host');
+        $devHosts = ['localhost', '127.0.0.1', 'localhost:3003', '127.0.0.1:3003'];
+        foreach ($devHosts as $devHost) {
+            if (($origin && str_contains($origin, $devHost)) || ($host && str_contains($host, $devHost))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // ─── Region / Language ─────────────────────────────────────
+
     public function hasRegionParameter(): bool
     {
         return $this->getQuery()->has('region') || $this->getPost()->has('region');
@@ -250,7 +336,6 @@ final readonly class Request
         $locales = explode(',', (string) $acceptLanguage);
         $primaryLocale = trim($locales[0]);
 
-        // Extract language code (e.g., "en-US" -> "en")
         if (str_contains($primaryLocale, '-')) {
             return strtolower(explode('-', $primaryLocale)[0]);
         }
@@ -260,19 +345,16 @@ final readonly class Request
 
     public function getRegion(): ?string
     {
-        // 1. Check explicit region parameter (highest priority)
         $region = $this->getQuery()->get('region') ?? $this->getPost()->get('region');
         if ($region && is_string($region)) {
             return strtoupper(trim($region));
         }
 
-        // 2. Check Accept-Language header
         $regionFromLanguage = $this->getRegionFromAcceptLanguage();
         if ($regionFromLanguage) {
             return $regionFromLanguage;
         }
 
-        // 3. Check from custom header (e.g., X-Region)
         $regionFromHeader = $this->headers->get('X-Region');
         if ($regionFromHeader && is_string($regionFromHeader)) {
             return strtoupper(trim($regionFromHeader));
@@ -280,6 +362,8 @@ final readonly class Request
 
         return null;
     }
+
+    // ─── AJAX Detection ────────────────────────────────────────
 
     public function isAjax(): bool
     {
@@ -319,29 +403,39 @@ final readonly class Request
         return $this->isAjax();
     }
 
-    /**
-     * @return null|RouteInfo
-     */
+    // ─── Route Info ────────────────────────────────────────────
+
     public function getRouteInfo(): ?RouteInfo
     {
         return $this->routeInfo;
     }
 
-    /**
-     * @param null|RouteInfo $routeInfo
-     *
-     * @return Request
-     */
     public function setRouteInfo(?RouteInfo $routeInfo): Request
     {
         $this->routeInfo = $routeInfo;
-
         return $this;
     }
 
-    /**
-     * Extract region from Accept-Language header.
-     */
+    // ─── Private Helpers ──────────────────────────────────────
+
+    private function isJsonString(?string $string): bool
+    {
+        if (empty($string)) {
+            return false;
+        }
+
+        $trimmed = trim($string);
+        if (!str_starts_with($trimmed, '{') && !str_starts_with($trimmed, '[')) {
+            return false;
+        }
+        if (!str_ends_with($trimmed, '}') && !str_ends_with($trimmed, ']')) {
+            return false;
+        }
+
+        json_decode($trimmed);
+        return json_last_error() === JSON_ERROR_NONE;
+    }
+
     private function getRegionFromAcceptLanguage(): ?string
     {
         if (!$this->headers->has('Accept-Language')) {
@@ -353,11 +447,9 @@ final readonly class Request
             return null;
         }
 
-        // Parse the first language locale (e.g., "en-US,en;q=0.9" -> "US")
         $locales = explode(',', (string) $acceptLanguage);
         $primaryLocale = trim($locales[0]);
 
-        // Extract region from locale (e.g., "en-US" -> "US", "fr-FR" -> "FR")
         if (str_contains($primaryLocale, '-')) {
             $parts = explode('-', $primaryLocale);
             if (isset($parts[1]) && strlen($parts[1]) === 2) {

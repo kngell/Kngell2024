@@ -62,10 +62,15 @@ final class CheckoutFormConfigFactory extends AbstractFormConfigFactory
     protected function getAssets(): array
     {
         return [
-            'css' => [
+            'assets' => [
+                'js/librairies/librairy',
+                'js/frontend/main/main',
+                'js/frontend/ecommerce/pages/checkout',
+                'css/librairies/librairy',
+                'css/frontend/main/main',
                 'css/frontend/ecommerce/pages/checkout',
             ],
-            'js' => 'js/frontend/ecommerce/pages/checkout',
+
             'sectionClass' => 'checkout',
         ];
     }

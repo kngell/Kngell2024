@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-class UserAddressCacheManagerFactory extends AbstractHtmlSectionCacheFactory
+class UserAddressCacheManagerFactory extends AbstractEntityCacheFactory
 {
     private const int PAGE_TTL = 3600;
     private const int ENTITY_TTL = 3600;

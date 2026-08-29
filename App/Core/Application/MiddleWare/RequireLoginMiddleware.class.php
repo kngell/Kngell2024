@@ -15,7 +15,7 @@ class RequireLoginMiddleware extends AbstractMiddleware implements MiddlewareInt
     public function __construct(
         private RouteInfo $route,
         private FlashInterface $flash,
-        private CacheInterface $cache
+        private CacheInterface $cache,
     ) {
     }
 
@@ -24,7 +24,7 @@ class RequireLoginMiddleware extends AbstractMiddleware implements MiddlewareInt
         // Check if we have a current user (should be set by AuthMiddleware)
         $user = App::getInstance()->resolve('current.user');
 
-        if (! $user) {
+        if (!$user) {
             return $this->handleUnauthenticatedUser($request);
         }
 

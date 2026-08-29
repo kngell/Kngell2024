@@ -38,7 +38,7 @@ class CaseExpressionCollector extends SqlQuery implements CaseExpressionBuilderI
             throw new QueryBuildException('CASE can only be called once');
         }
         $this->caseMap[__FUNCTION__] = $expression;
-        $this->queryFlow[] = [__FUNCTION__];
+        $this->queryFlow[] = __FUNCTION__;
         $this->hasCase = true;
 
         return $this;
@@ -54,7 +54,7 @@ class CaseExpressionCollector extends SqlQuery implements CaseExpressionBuilderI
             throw new QueryBuildException('Cannot add WHEN after ELSE');
         }
 
-        $this->queryFlow[] = [__FUNCTION__];
+        $this->queryFlow[] = __FUNCTION__;
         return $this->where(...$conditions);
     }
 

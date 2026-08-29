@@ -1,4 +1,4 @@
-import BrowserLogger from "js/core/utils/logger";
+import BrowserLogger from "js/core/utils/BrowserLogger";
 
 const logger = new BrowserLogger("ErrorDisplayService");
 
@@ -24,6 +24,16 @@ export default class ErrorDisplayService {
       return {
         container: inputBox,
         type: "input-box",
+        fieldErrorClass: "is-invalid",
+        containerErrorClass: "has-error"
+      };
+    }
+
+    const selectableOptions = field.closest(".selectable-options");
+    if (selectableOptions) {
+      return {
+        container: selectableOptions,
+        type: "selectable-options",
         fieldErrorClass: "is-invalid",
         containerErrorClass: "has-error"
       };
@@ -66,14 +76,10 @@ export default class ErrorDisplayService {
     logger.debug(`Error displayed for ${field.name} using ${type} pattern`);
   }
 
-  /**
-   * Ensure error message element exists and is populated
-   */
   ensureErrorMessage(field, container, type, error) {
     if (type === "input-field") {
       // Get the footer
       const footer = container?.querySelector(".input-field__footer");
-
       if (footer) {
         // Find error element (already exists in your structure)
         let errorElement = footer.querySelector(".input-field__error");
@@ -110,6 +116,33 @@ export default class ErrorDisplayService {
         newError.textContent = error.message;
         container.appendChild(newError);
       }
+    } else if (type === "selectable-options") {
+      const errorContainer = container?.querySelector(".selectable-options__error");
+      if (errorContainer) {
+        // Find error element (already exists in your structure)
+        let errorElement = errorContainer.querySelector(".selectable-options__error-text");
+
+        if (!errorElement) {
+          // Create error element if it doesn't exist (fallback)
+          errorElement = document.createElement("span");
+          errorElement.className = "selectable-options__error-text";
+          errorContainer.insertBefore(errorElement, errorContainer.firstChild);
+          logger.debug(`Created error element for ${field.name}`);
+        }
+
+        // Set error message
+        errorElement.textContent = error.message;
+
+        // Make sure error is visible
+        errorElement.style.display = "";
+
+        // Add a data attribute to indicate this field has an error
+        if (container) {
+          container.setAttribute("data-has-error", "true");
+        }
+      } else {
+        logger.warn(`No error container found for ${field.name}, error may not display properly`);
+      }
     }
     // For unknown types, let SCSS handle it - no error element created
   }
@@ -142,6 +175,16 @@ export default class ErrorDisplayService {
         if (errorElement) {
           errorElement.remove();
         }
+      } else if (errorInfo.type === "selectable-options") {
+        const errorContainer = errorInfo.container?.querySelector(".selectable-options__error");
+        const errorElement = errorContainer?.querySelector(".selectable-options__error-text");
+        if (errorElement) {
+          errorElement.textContent = "";
+          errorElement.style.display = "none";
+        }
+        if (errorInfo.container) {
+          errorInfo.container.removeAttribute("data-has-error");
+        }
       }
 
       this.errors.delete(field);
@@ -171,6 +214,14 @@ export default class ErrorDisplayService {
       } else if (type === "input-box") {
         const errorElement = container.querySelector(".input-box__hint-text");
         if (errorElement) errorElement.remove();
+      } else if (type === "selectable-options") {
+        const errorContainer = container.querySelector(".selectable-options__error");
+        const errorElement = errorContainer?.querySelector(".selectable-options__error-text");
+        if (errorElement) {
+          errorElement.textContent = "";
+          errorElement.style.display = "none";
+        }
+        container.removeAttribute("data-has-error");
       }
     }
   }
@@ -207,6 +258,23 @@ export default class ErrorDisplayService {
         }
       });
 
+      // Clear selectable-options errors
+      form.querySelectorAll(".selectable-options.has-error").forEach((container) => {
+        container.classList.remove("has-error");
+        container.removeAttribute("data-has-error");
+
+        const field = container.querySelector("input, select, textarea");
+        if (field) {
+          field.classList.remove("is-invalid");
+          const errorContainer = container.querySelector(".selectable-options__error");
+          const errorEl = errorContainer?.querySelector(".selectable-options__error-text");
+          if (errorEl) {
+            errorEl.textContent = "";
+            errorEl.style.display = "none";
+          }
+        }
+      });
+
       // Clear from internal map
       this.errors.forEach((_, field) => {
         if (form.contains(field)) {
@@ -221,7 +289,11 @@ export default class ErrorDisplayService {
 
   hasErrors(form = null) {
     if (form) {
-      return form.querySelectorAll(".input-field.is-error, .input-box.has-error").length > 0;
+      return (
+        form.querySelectorAll(
+          ".input-field.is-error, .input-box.has-error, .selectable-options.has-error"
+        ).length > 0
+      );
     }
     return this.errors.size > 0;
   }
@@ -248,6 +320,16 @@ export default class ErrorDisplayService {
           errors[field.name] = { message: errorEl.textContent };
         }
       });
+
+      // Get from selectable-options pattern
+      form.querySelectorAll(".selectable-options.has-error").forEach((container) => {
+        const field = container.querySelector("input, select, textarea");
+        const errorContainer = container.querySelector(".selectable-options__error");
+        const errorEl = errorContainer?.querySelector(".selectable-options__error-text");
+        if (field && errorEl?.textContent) {
+          errors[field.name] = { message: errorEl.textContent };
+        }
+      });
     }
 
     return errors;
@@ -257,7 +339,9 @@ export default class ErrorDisplayService {
     const container = form || document;
 
     // Find first error container
-    let firstError = container.querySelector(".input-field.is-error, .input-box.has-error");
+    let firstError = container.querySelector(
+      ".input-field.is-error, .input-box.has-error, .selectable-options.has-error"
+    );
 
     if (firstError) {
       firstError.scrollIntoView({
@@ -265,14 +349,11 @@ export default class ErrorDisplayService {
         block: "center"
       });
 
-      // Focus the field
       const field = firstError.querySelector("input, select, textarea");
       setTimeout(() => {
         if (field) {
           field.focus();
-          // For select, also trigger a click to open dropdown? (optional)
           if (field.tagName === "SELECT") {
-            // Optional: trigger focus without opening dropdown
             field.focus();
           }
         }
@@ -282,25 +363,29 @@ export default class ErrorDisplayService {
     return firstError;
   }
 
-  /**
-   * Check if a specific field has an error
-   */
   hasFieldError(field) {
     if (!field) return false;
     return this.errors.has(field);
   }
 
-  /**
-   * Get error message for a specific field
-   */
   getFieldError(field) {
     if (!field) return null;
     const errorInfo = this.errors.get(field);
-    if (errorInfo && errorInfo.type === "input-field") {
+    if (!errorInfo) return null;
+
+    if (errorInfo.type === "input-field") {
       const footer = errorInfo.container?.querySelector(".input-field__footer");
       const errorEl = footer?.querySelector(".input-field__error");
       return errorEl?.textContent || null;
+    } else if (errorInfo.type === "input-box") {
+      const errorEl = errorInfo.container?.querySelector(".input-box__hint-text");
+      return errorEl?.textContent || null;
+    } else if (errorInfo.type === "selectable-options") {
+      const errorContainer = errorInfo.container?.querySelector(".selectable-options__error");
+      const errorEl = errorContainer?.querySelector(".selectable-options__error-text");
+      return errorEl?.textContent || null;
     }
+
     return null;
   }
 }

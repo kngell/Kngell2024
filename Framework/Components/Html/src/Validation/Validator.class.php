@@ -37,34 +37,22 @@ final class Validator implements ValidatorInterface
         }
     }
 
-    /**
-     * Legacy method for backward compatibility.
-     */
     public function validateLegacy(array $inputFields, string $rules, ?Model $model = null): array|bool
     {
         $result = $this->validate($inputFields, $rules, $model);
         return $result->isValid() ? true : $result->getErrors();
     }
 
-    /**
-     * Get validated data from last validation run.
-     */
     public function getValidatedData(): array
     {
         return $this->validatedData;
     }
 
-    /**
-     * Check if last validation had errors.
-     */
     public function hasErrors(): bool
     {
         return $this->lastResult !== null && !$this->lastResult->isValid();
     }
 
-    /**
-     * Add custom validation rule to the current validator creator.
-     */
     public function addCustomRule(string $ruleName, callable $validator): void
     {
         if ($this->validatorCreator === null) {
@@ -106,7 +94,7 @@ final class Validator implements ValidatorInterface
             throw ValidationException::rulesFileNotFound($ruleFileName);
         }
 
-        $this->inputRules = YamlFile::get($rulesFile);
+        $this->inputRules = YamlFile::loadFile($rulesFile);
 
         if (!is_array($this->inputRules)) {
             throw ValidationException::invalidRulesFormat($ruleFileName);
@@ -201,7 +189,6 @@ final class Validator implements ValidatorInterface
 
     private function shouldValidateField(string $fieldName, array $fieldRules): bool
     {
-        // Check if field has conditional validation using 'required_if' or similar
         if (isset($fieldRules['when'])) {
             return $this->evaluateCondition($fieldRules['when']);
         }
@@ -214,10 +201,9 @@ final class Validator implements ValidatorInterface
         $errors = [];
         $display = $fieldRules['display'] ?? $this->generateDisplayName($fieldName);
         $inputValue = $this->inputFields[$fieldName] ?? null;
-
-        // Remove display and when from rules to avoid processing them as validation rules
+        $customMessage = $fieldRules['custom_message'] ?? null;
         $validationRules = $fieldRules;
-        unset($validationRules['display'], $validationRules['when']);
+        unset($validationRules['display'], $validationRules['custom_message'], $validationRules['when']);
 
         // Check validation groups
         if ($this->config->hasValidationGroups()) {
@@ -225,7 +211,14 @@ final class Validator implements ValidatorInterface
         }
 
         foreach ($validationRules as $ruleName => $ruleValue) {
-            $error = $this->executeValidationRule($ruleName, $display, $inputValue, $ruleValue, $fieldName);
+            $error = $this->executeValidationRule(
+                $ruleName,
+                $display,
+                $inputValue,
+                $ruleValue,
+                $fieldName,
+                $customMessage, // ✅ Pass custom message
+            );
 
             if ($error !== false && $error !== null && $error !== '') {
                 if (is_array($error)) {
@@ -243,20 +236,19 @@ final class Validator implements ValidatorInterface
         return $errors;
     }
 
-    private function executeValidationRule(string $ruleName, string $display, mixed $inputValue, mixed $ruleValue, string $fieldName): array|string|bool|null
+    private function executeValidationRule(string $ruleName, string $display, mixed $inputValue, mixed $ruleValue, string $fieldName, ?string $customMessage = null): array|string|bool|null
     {
         if ($this->validatorCreator === null) {
             throw ValidationException::validatorCreatorNotInitialized();
         }
 
         try {
-            return $this->validatorCreator->run($ruleName, $display, $inputValue, $ruleValue, $fieldName);
+            return $this->validatorCreator->run($ruleName, $display, $inputValue, $ruleValue, $fieldName, $customMessage);
         } catch (InvalidArgumentException $e) {
             // Unknown rule - log and skip
             error_log("Unknown validation rule '{$ruleName}' for field '{$fieldName}': " . $e->getMessage());
             return null;
         } catch (ValidationException $e) {
-            // Re-throw ValidationException to preserve specific error codes
             throw $e;
         } catch (Throwable $th) {
             // System errors - log and return generic message
@@ -306,17 +298,11 @@ final class Validator implements ValidatorInterface
         }, $inputFields);
     }
 
-    /**
-     * Generate display name from field name.
-     */
     private function generateDisplayName(string $fieldName): string
     {
         return ucfirst(str_replace(['_', '-'], ' ', $fieldName));
     }
 
-    /**
-     * Evaluate conditional validation.
-     */
     private function evaluateCondition(mixed $condition): bool
     {
         // Simple implementation for your use case
@@ -336,9 +322,6 @@ final class Validator implements ValidatorInterface
         return true;
     }
 
-    /**
-     * Format validation error message.
-     */
     private function formatValidationError(string $display, string $message): string
     {
         $class = $this->config->getHintClasses();
@@ -346,26 +329,17 @@ final class Validator implements ValidatorInterface
                nl2br(htmlspecialchars($message, ENT_QUOTES, 'UTF-8')) . '</div>';
     }
 
-    /**
-     * Format system error message.
-     */
     private function formatSystemError(string $display): string
     {
         return $this->formatValidationError($display, "Validation error occurred for {$display}");
     }
 
-    /**
-     * Hook method called before validation starts.
-     */
     private function beforeValidation(): void
     {
         // Can be overridden for custom pre-validation logic
         // Example: Add custom rules based on input fields
     }
 
-    /**
-     * Hook method called after validation completes.
-     */
     private function afterValidation(ValidationResult $result): ValidationResult
     {
         // Can be overridden for custom post-validation logic
@@ -373,17 +347,11 @@ final class Validator implements ValidatorInterface
         return $result;
     }
 
-    /**
-     * Factory method for common validation scenarios.
-     */
     public static function create(?ValidationConfig $config = null): self
     {
         return new self($config ?? self::createDefaultConfig(), self::$searchManager);
     }
 
-    /**
-     * Factory method for quick validation that stops on first error.
-     */
     public static function quick(): self
     {
         return new self(new ValidationConfig(
@@ -394,9 +362,6 @@ final class Validator implements ValidatorInterface
         ), self::$searchManager);
     }
 
-    /**
-     * Factory method for validation with specific groups.
-     */
     public static function withGroups(array $groups): self
     {
         return new self(new ValidationConfig(
@@ -408,9 +373,6 @@ final class Validator implements ValidatorInterface
         ), self::$searchManager);
     }
 
-    /**
-     * Factory method for strict validation (validate all fields).
-     */
     public static function strict(): self
     {
         return new self(new ValidationConfig(
@@ -421,18 +383,12 @@ final class Validator implements ValidatorInterface
         ), self::$searchManager);
     }
 
-    /**
-     * Add custom rule globally for a specific rule set.
-     */
     public static function addGlobalCustomRule(string $ruleSet, string $ruleName, callable $validator): void
     {
         // You could store these in a static property or configuration
         // This would require modifying ValidatorCreatorFactory to inject global custom rules
     }
 
-    /**
-     * Create default configuration using constants.
-     */
     private static function createDefaultConfig(): ValidationConfig
     {
         return new ValidationConfig(

@@ -9,14 +9,14 @@ class CartController extends Controller
         $this->currentModel($cartModel);
     }
 
-    public function index() : string
+    public function index(): string
     {
         $this->pageTitle('Cart');
         $userCart = new UserCartItemDecorator($this);
         return $this->render('index', $userCart->page());
     }
 
-    public function addToCart() : Response
+    public function addToCart(): Response
     {
         $this->pageTitle('Cart');
         $data = $this->request->getPost()->getAll();
@@ -25,7 +25,7 @@ class CartController extends Controller
             $this->flash->add('This Product does not exist in the database.', FlashType::DANGER);
             return new RedirectResponse('/paypal/product');
         }
-        if (! $this->session->exists(CURRENT_USER_SESSION_NAME)) {
+        if (!$this->session->exists(CURRENT_USER_SESSION_NAME)) {
             $this->addGuestItemToCart($data, $product);
         } else {
             $this->addLoggedInUserItemToCart($data, $product);
@@ -33,7 +33,7 @@ class CartController extends Controller
         return new RedirectResponse($this->getRedirectUrl() ?? '/');
     }
 
-    public function updateQuantity() : Response
+    public function updateQuantity(): Response
     {
         $this->pageTitle('Update cart quantity');
         $data = $this->request->getPost()->getAll();
@@ -54,7 +54,7 @@ class CartController extends Controller
         return new RedirectResponse('/cart/index');
     }
 
-    public function removeFromCart() : Response
+    public function removeFromCart(): Response
     {
         $this->pageTitle('Remove Item from Cart');
         if ($this->session->exists(CURRENT_USER_SESSION_NAME)) {
@@ -79,15 +79,15 @@ class CartController extends Controller
         return new RedirectResponse('/cart/index');
     }
 
-    public function restoreUserCart() : Response
+    public function restoreUserCart(): Response
     {
         $userCart = $this->request->getRawContent();
-        if (! $this->session->exists('cart')) {
+        if (!$this->session->exists('cart')) {
         }
         return new JsonResponse(['status' => 'success']);
     }
 
-    private function addLoggedInUserItemToCart(array $data, Product $product) : void
+    private function addLoggedInUserItemToCart(array $data, Product $product): void
     {
         $userId = $this->session->get(CURRENT_USER_SESSION_NAME);
         $cart = $this->cartModel->getCart($userId);
@@ -101,7 +101,7 @@ class CartController extends Controller
                 $itemExistsInCart = true;
             }
         }
-        if (! $itemExistsInCart) {
+        if (!$itemExistsInCart) {
             $newCartItem = new Cart();
             $newCartItem->setUserId($userId);
             $newCartItem->setItemId($data['product_id']);
@@ -112,9 +112,9 @@ class CartController extends Controller
         }
     }
 
-    private function addGuestItemToCart(array $data, Product $product) : void
+    private function addGuestItemToCart(array $data, Product $product): void
     {
-        if (! $this->session->exists('cart')) {
+        if (!$this->session->exists('cart')) {
             $this->session->set('cart', []);
         }
         $cart = $this->session->get('cart');

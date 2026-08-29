@@ -11,7 +11,7 @@ class SignupController extends Controller
         $this->currentModel($user);
     }
 
-    public function index() : string
+    public function index(): string
     {
         $this->pageTitle('Register');
         if ($this->session->exists('form')) {
@@ -23,13 +23,13 @@ class SignupController extends Controller
         return $this->render('index', ['authForm' => $form]);
     }
 
-    public function successSingup() : string
+    public function successSingup(): string
     {
         $this->pageTitle('Register');
         return $this->render('success');
     }
 
-    public function register() : Response
+    public function register(): Response
     {
         $data = $this->request->getPost()->getAll();
 
@@ -41,7 +41,7 @@ class SignupController extends Controller
         $validationResult = $this->validateFormData($data, 'register', $this->user, $imageErrors);
 
         // Check for validation errors and redirect if any
-        if ($validationResult->hasErrors() || ! empty($imageErrors)) {
+        if ($validationResult->hasErrors() || !empty($imageErrors)) {
             return $this->redirect(DS . 'signup');
         }
 
@@ -67,7 +67,7 @@ class SignupController extends Controller
         return $this->redirect(DS . 'signup');
     }
 
-    public function activate(string $token) : Response
+    public function activate(string $token): Response
     {
         $result = $this->user->activateAccount($token);
         if ($result) {
@@ -76,13 +76,13 @@ class SignupController extends Controller
         return $this->redirect('');
     }
 
-    public function accountActivated() : string
+    public function accountActivated(): string
     {
         $this->pageTitle('Account activated');
         return $this->render('activated');
     }
 
-    private function notifyEmail(array $params) : ?object
+    private function notifyEmail(array $params): ?object
     {
         $this->setLayout('email');
         $url = HOST . '/signup/activate/' . $this->token->getValue();
@@ -92,7 +92,7 @@ class SignupController extends Controller
                 'email' => $params['email'],
                 'html' => $html,
                 'subject' => 'Account activation',
-            ]
+            ],
         ), $this);
     }
 }

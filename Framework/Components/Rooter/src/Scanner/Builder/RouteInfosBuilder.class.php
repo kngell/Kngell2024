@@ -19,6 +19,9 @@ class RouteInfosBuilder
 
     private array $routeParams = [];
 
+    /** @var string[] */
+    private array $middleware = [];
+
     private ReflectionMethod|null $method = null;
     private ?ReflectionNamedType $returnType = null;
 
@@ -141,6 +144,19 @@ class RouteInfosBuilder
     }
 
     /**
+     * Set local (route-level) middleware.
+     *
+     * @param string[] $middleware
+     *
+     * @return self
+     */
+    public function withMiddleware(array $middleware): self
+    {
+        $this->middleware = $middleware;
+        return $this;
+    }
+
+    /**
      * Set the value of responseBody.
      *
      * @param ResponseBody|null $responseBody
@@ -195,6 +211,7 @@ class RouteInfosBuilder
             $this->routeParams,
             $this->returnType,
             $this->routeInfoId,
+            $this->middleware,
         );
     }
 }

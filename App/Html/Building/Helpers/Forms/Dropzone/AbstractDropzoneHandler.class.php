@@ -78,7 +78,7 @@ abstract class AbstractDropzoneHandler implements DropzoneHandlerInterface
             $baseFieldName = substr($baseFieldName, 0, -2);
         }
 
-        $hiddenFieldName = FormValuesKeys::WEBPATH_PREFIX->value . $baseFieldName;
+        $hiddenFieldName = GlobalKeys::WEBPATH_PREFIX->value . $baseFieldName;
 
         // Add array syntax for multiple files
         if ($isMultiple) {

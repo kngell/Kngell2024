@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-final class FooterAboutCacheManagerFactory extends AbstractHtmlSectionCacheFactory
+final class FooterAboutCacheManagerFactory extends AbstractEntityCacheFactory
 {
     private const string CACHE_FOLDER = 'footer';
     private const string ENTITY_CLASS = FooterAbout::class;

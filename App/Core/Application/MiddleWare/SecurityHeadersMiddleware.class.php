@@ -6,15 +6,15 @@ class SecurityHeadersMiddleware implements MiddlewareInterface
 {
     public function process(
         Request $request,
-        RequestHandlerInterface $handler
+        RequestHandlerInterface $handler,
     ): Response {
         $response = $handler->handle($request);
 
         // Test for missing security headers
-        if (! $response->getHeaders()->has('X-Frame-Options')) {
+        if (!$response->getHeaders()->has('X-Frame-Options')) {
             $response->getHeaders()->add(
                 'X-Security-Header-Missing',
-                'X-Frame-Options'
+                'X-Frame-Options',
             );
         }
 

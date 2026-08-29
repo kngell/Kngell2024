@@ -98,15 +98,15 @@ final readonly class ContainerClassRegistrator
             // ========================================
             DatabaseEnvironmentConfig::class => [
                 function () {
-                    return YamlFile::get('database');
+                    return YamlFile::loadFile('database');
                 }, 'mysql',
             ],
             ListenerProviderInterface::class => [
                 ListenerProvider::class,
-                YamlFile::get('eventListener'),
+                YamlFile::loadFile('eventListener'),
             ],
             MailerFacade::class => function () {
-                return YamlFile::get('email_settings');
+                return YamlFile::loadFile('email_settings');
             },
 
             // ========================================
@@ -449,7 +449,7 @@ final readonly class ContainerClassRegistrator
                 'contextual_binding',
             ],
             'framework.name' => 'K\'nGELL',
-            'globalMiddlewares' => YamlFile::get('middlewares'),
+            'globalMiddlewares' => YamlFile::loadFile('middlewares'),
         ]);
     }
 }

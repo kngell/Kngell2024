@@ -25,7 +25,7 @@ interface SessionStorageInterface
      *
      * @return string
      */
-    public function getSessionID(): string;
+    public function getSessionId(): string;
 
     /**
      * sets a specific value to a specific key of the session.

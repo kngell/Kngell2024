@@ -103,7 +103,7 @@ export default class FormHandler extends BaseHandler {
       this.logger.debug("Initializing form handler");
 
       // ✅ Build processors using BaseHandler method
-      const responseProcessors = this.buildProcessors();
+      const responseProcessors = await this.buildProcessors();
 
       // ✅ Store processors for later use
       this.processors = responseProcessors;

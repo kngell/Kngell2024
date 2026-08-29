@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 class ChangeResponseExampleMiddleware implements MiddlewareInterface
 {
-    public function process(Request $request, RequestHandlerInterface $next) : Response|string
+    public function process(Request $request, RequestHandlerInterface $next): Response|string
     {
         /** @var Response */
         $response = $next->handle($request);

@@ -10,7 +10,7 @@ use Psr\Log\LoggerInterface;
 abstract class AbstractCollectionEntityService extends AbstractBaseSectionService implements CollectionEntityServiceInterface
 {
     public function __construct(
-        HtmlSectionCacheManager $cache,
+        EntityCaching $cache,
         ?LoggerInterface $logger = null,
     ) {
         parent::__construct($cache, $logger);

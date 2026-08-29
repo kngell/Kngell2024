@@ -40,7 +40,17 @@ class ViewEnvironment
         return $this->assets->getCss($path);
     }
 
-    public function getJs(string|null $path, string $flag): string
+    public function getEntryCss(array|string $entryNames): string
+    {
+        return $this->assets->getEntryCss($entryNames);
+    }
+
+    public function getEntryJs(array|string $entryNames, bool $flag = true): string
+    {
+        return $this->assets->getEntryJs($entryNames, $flag);
+    }
+
+    public function getJs(string|null $path, bool $flag = true): string
     {
         return $this->assets->getJs($path, $flag);
     }

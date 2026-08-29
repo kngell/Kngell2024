@@ -10,6 +10,7 @@ class CartItemComponent implements StandAloneComponentInterface
         private readonly HtmlBuilder $htmlBuilder,
         private readonly FieldIdGenerator $idGenerator,
         private ButtonBuilder $buttonBuilder,
+        private readonly MoneyFormatter $moneyFormatter,
         private readonly string $cartOperationBaseUrl = '/user-cart-operation', // Configurable
     ) {
     }
@@ -145,13 +146,10 @@ class CartItemComponent implements StandAloneComponentInterface
     private function buildPriceDisplay(CartItem $cartItem): AbstractHtmlComponent
     {
         $html = $this->htmlBuilder;
-        $price = $cartItem->getPrice();
-
-        // Format price consistently
-        $formattedPrice = is_numeric($price) ? number_format((float) $price, 2, ',', '.') : $price;
+        $price = $this->moneyFormatter->format($cartItem->getPriceWithTax());
 
         return $html->tag('h5')
             ->class('content__count--price')
-            ->content($formattedPrice . ' €');
+            ->content($price);
     }
 }

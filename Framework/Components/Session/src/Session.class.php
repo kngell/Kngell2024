@@ -175,6 +175,11 @@ class Session implements SessionInterface
         return $newString;
     }
 
+    public function getSessionId(): string
+    {
+        return $this->storage->getSessionId();
+    }
+
     /**
      * Checks whether our session key is valid according the defined regular expression.
      *

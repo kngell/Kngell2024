@@ -6,9 +6,9 @@ declare(strict_types=1);
 class DisplayFormat
 {
     // Global obfuscation constants
-    public const OBFUSCATION_PREFIX = '#';
-    public const OBFUSCATION_PREFIXES = ['#', 'enc:', 'obf:', 'hash:'];
-    public const DEFAULT_OBFUSCATION_STRATEGY = 'hashid';
+    // public const OBFUSCATION_PREFIX = '#';
+    // public const OBFUSCATION_PREFIXES = ['#', 'enc:', 'obf:', 'hash:'];
+    // public const DEFAULT_OBFUSCATION_STRATEGY = 'hashid';
 
     public function __construct(
         // General display style
@@ -46,13 +46,13 @@ class DisplayFormat
         // NEW: Raw value flag - when true, returns the raw value instead of formatted
         public ?bool $raw = null,
     ) {
-        if ($this->obfuscate === true && $this->prefix === null) {
-            $this->prefix = self::OBFUSCATION_PREFIX;
-        }
+        // if ($this->obfuscate === true && $this->prefix === null) {
+        //     $this->prefix = self::OBFUSCATION_PREFIX;
+        // }
 
-        // Auto-set default strategy if not specified
-        if ($this->obfuscate === true && $this->obfuscationStrategy === null) {
-            $this->obfuscationStrategy = self::DEFAULT_OBFUSCATION_STRATEGY;
-        }
+        // // Auto-set default strategy if not specified
+        // if ($this->obfuscate === true && $this->obfuscationStrategy === null) {
+        //     $this->obfuscationStrategy = self::DEFAULT_OBFUSCATION_STRATEGY;
+        // }
     }
 }

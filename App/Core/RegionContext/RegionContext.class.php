@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 final class RegionContext implements RegionContextInterface
 {
-    private const FALLBACK_REGION = 'EU';
-    private const FALLBACK_LOCALE = 'en_US';
-
     private ?string $resolvedRegion = null;
     private ?string $resolvedLocale = null;
     private ?array $localeData = null;
@@ -23,6 +20,7 @@ final class RegionContext implements RegionContextInterface
         private CacheInterface $cache,
         private string $defaultRegion,
         private string $defaultLocale,
+        private string $defaultCurrency,
     ) {
     }
 
@@ -37,7 +35,9 @@ final class RegionContext implements RegionContextInterface
 
     public function getCurrencyCode(): string
     {
-        return $this->getCurrencyEntity()?->getCurrencyCode() ?? 'EUR';
+        return $this->getCurrencyEntity()?->getCurrencyCode()
+            ?? $this->currencyResolver->getDefaultCurrency()?->getCurrencyCode()
+            ?? $this->defaultCurrency;
     }
 
     public function getLocale(): string
@@ -239,11 +239,13 @@ final class RegionContext implements RegionContextInterface
             return strtoupper($resolved);
         }
 
-        if ($this->regionDataProvider->isValidRegion($this->defaultRegion)) {
-            return $this->defaultRegion;
+        if (!$this->regionDataProvider->isValidRegion($this->defaultRegion)) {
+            throw new InvalidArgumentException(
+                sprintf('Invalid default_region "%s" in app.yaml.', $this->defaultRegion),
+            );
         }
 
-        return self::FALLBACK_REGION;
+        return $this->defaultRegion;
     }
 
     private function resolveLocale(): string
@@ -264,6 +266,6 @@ final class RegionContext implements RegionContextInterface
             return $locale;
         }
 
-        return self::FALLBACK_LOCALE;
+        return $this->defaultLocale;
     }
 }

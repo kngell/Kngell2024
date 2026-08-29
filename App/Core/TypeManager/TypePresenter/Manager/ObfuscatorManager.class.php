@@ -40,19 +40,35 @@ final class ObfuscatorManager
         return isset($config[$name]) && ($config[$name]['enabled'] ?? false);
     }
 
-    public function deobfuscate(mixed $value): mixed
+    // public function deobfuscate(mixed $value): mixed
+    // {
+    //     if (!is_string($value) || !ObfuscationUtils::isObfuscated($value)) {
+    //         return $value;
+    //     }
+    //     $strategyName = ObfuscationUtils::getStrategyFromPrefix($value);
+    //     $cleanToken = ObfuscationUtils::stripPrefix($value);
+    //     $rawId = $this->strategy($strategyName)->deobfuscate($cleanToken);
+
+    //     if ($rawId === null) {
+    //         return $value;
+    //     }
+    //     return is_numeric($rawId) ? (int) $rawId : $rawId;
+    // }
+
+    public function deobfuscate(mixed $value): ?int
     {
         if (!is_string($value) || !ObfuscationUtils::isObfuscated($value)) {
-            return $value;
+            return null;
         }
+
         $strategyName = ObfuscationUtils::getStrategyFromPrefix($value);
         $cleanToken = ObfuscationUtils::stripPrefix($value);
-        $rawId = $this->strategy($strategyName)->deobfuscate($cleanToken);
 
-        if ($rawId === null) {
-            return $value;
+        try {
+            return $this->strategy($strategyName)->deobfuscate($cleanToken);
+        } catch (Throwable $e) {
+            return null;
         }
-        return is_numeric($rawId) ? (int) $rawId : $rawId;
     }
 
     /**

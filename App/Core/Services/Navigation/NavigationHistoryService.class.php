@@ -182,14 +182,14 @@ class NavigationHistoryService
     {
         $safeUrls = [];
 
-        // Current URL is safe and not invalid
-        if ($currentUrl && $currentUrl !== $invalidUrl && $this->isSafeRedirectUrl($currentUrl)) {
-            $safeUrls[] = $currentUrl;
-        }
-
-        // Previous URL is safe and not invalid
+        // Previous URL is the last url before the current/intended one - prefer it when safe
         if ($previousUrl && $previousUrl !== $invalidUrl && $this->isSafeRedirectUrl($previousUrl)) {
             $safeUrls[] = $previousUrl;
+        }
+
+        // Fall back to the current URL if it is safe and not invalid
+        if ($currentUrl && $currentUrl !== $invalidUrl && $this->isSafeRedirectUrl($currentUrl)) {
+            $safeUrls[] = $currentUrl;
         }
 
         // Clean up invalid URL marker

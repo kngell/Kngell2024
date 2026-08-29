@@ -23,6 +23,7 @@ class VariationType extends Entity
 
     /**
      * @param int $id
+     *
      * @return VariationType
      */
     public function setId(int $id): self
@@ -42,6 +43,7 @@ class VariationType extends Entity
 
     /**
      * @param string $name
+     *
      * @return VariationType
      */
     public function setName(string $name): self
@@ -61,6 +63,7 @@ class VariationType extends Entity
 
     /**
      * @param null|string $description
+     *
      * @return VariationType
      */
     public function setDescription(?string $description): self

@@ -1,4 +1,3 @@
-// js/components/FeedbackChannel/SilentChannel.js
 import FeedbackChannel from "js/core/Contracts/FeedbackChannelInterface";
 
 export default class SilentChannel extends FeedbackChannel {

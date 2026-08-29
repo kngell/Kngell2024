@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-final class ContentBlockCacheManagerFactory extends AbstractHtmlSectionCacheFactory
+final class ContentBlockCacheManagerFactory extends AbstractEntityCacheFactory
 {
     private const string CACHE_FOLDER = 'content_block';
 

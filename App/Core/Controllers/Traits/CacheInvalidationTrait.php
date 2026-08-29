@@ -6,8 +6,8 @@ use Psr\Log\LoggerInterface;
 
 /**
  * @method string getPageIdentifier(?string $controller = null, ?string $method = null)
- * @method bool deleteCachedPage(string $identifier)
- * @method bool deleteCachedPattern(string $pattern)
+ * @method bool deleteCached(string $identifier, array $context = [])
+ * @method bool deleteCachedPattern(string $pattern, array $context = [])
  * @method bool deleteAllContexts(string $identifier)
  * @method bool hasHtmlCache()
  * @method LoggerInterface logger()
@@ -21,7 +21,8 @@ trait CacheInvalidationTrait
     protected function invalidateCache(string $controllerClass, string $action): bool
     {
         $identifier = $this->getPageIdentifier($controllerClass, $action);
-        return $this->deleteCachedPage($identifier);
+        // ✅ Use deleteCached() instead of deleteCachedPage()
+        return $this->deleteCached($identifier);
     }
 
     /**
@@ -50,14 +51,15 @@ trait CacheInvalidationTrait
      */
     protected function invalidateById(string $identifier): bool
     {
-        return $this->deleteCachedPage($identifier);
+        // ✅ Use deleteCached() instead of deleteCachedPage()
+        return $this->deleteCached($identifier);
     }
 
     protected function invalidateByIds(array $identifiers): bool
     {
         $success = true;
         foreach ($identifiers as $identifier) {
-            if (!$this->deleteCachedPage($identifier)) {
+            if (!$this->deleteCached($identifier)) {
                 $success = false;
             }
         }
@@ -67,15 +69,6 @@ trait CacheInvalidationTrait
     protected function invalidateAll(string $identifier): bool
     {
         return $this->deleteAllContexts($identifier);
-    }
-
-    /**
-     * Invalidate by pattern
-     * Usage: $this->invalidatePattern('html_page_product_*');.
-     */
-    protected function invalidatePattern(string $pattern): bool
-    {
-        return $this->deleteCachedPattern($pattern);
     }
 
     protected function invalidatePatterns(array $patterns): bool

@@ -10,9 +10,11 @@ class ErrorHandling
     private static array $trace = [];
     private static bool $handlingException = false;
     private static int $exceptionDepth = 0;
+    private static ?App $app = null;
 
-    public function __construct()
+    public function __construct(?App $app = null)
     {
+        static::$app = $app;
         register_shutdown_function(function () {
             $error = error_get_last();
             if ($error && (error_reporting() & $error['type'])) {
@@ -40,7 +42,7 @@ class ErrorHandling
     public static function isMode(): array
     {
         try {
-            return YamlFile::get('app')['debug_error'];
+            return YamlFile::loadFile('app')['debug_error'];
         } catch (Throwable) {
             // If we can't even read config, assume dev mode
             // so developers see the error
@@ -145,15 +147,12 @@ class ErrorHandling
         self::renderStandaloneDevError($exception, $code);
     }
 
-    /**
-     * TIER 1: Try rendering through the App's error routing.
-     */
     private static function tryAppErrorRoute(
         Throwable $exception,
         int $code,
     ): bool {
         try {
-            $appInstance = App::getInstance();
+            $appInstance = self::$app;
 
             // Only attempt if the app is fully booted
             // DON'T try to reBoot - that's what likely caused the error
@@ -216,7 +215,7 @@ class ErrorHandling
         echo '<span class="error-code">' . $code . '</span>';
         echo '</div>';
 
-       echo '<div class="error-message">';
+        echo '<div class="error-message">';
         echo '<p>' . htmlspecialchars($exception->getMessage()) . '</p>';
         echo '<p class="error-location">';
         echo htmlspecialchars($exception->getFile());

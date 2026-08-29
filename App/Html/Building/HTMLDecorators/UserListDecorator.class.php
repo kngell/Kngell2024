@@ -21,17 +21,17 @@ class UserListDecorator extends AbstractHtmlDecorator
         $userList = new UserListHtmlElement($userData, $this->builder, self::USER_INFOS);
         return array_merge(
             $this->controller->page(),
-            ['userList' => $userList->display()]
+            ['userList' => $userList->display()],
         );
     }
 
     private function userModel(): UserModel
     {
         $userModel = $this->controller->getCurrentModel();
-        if (! $userModel instanceof UserModel) {
+        if (!$userModel instanceof UserModel) {
             throw new InvalidArgumentException(sprintf(
                 'Model %s is not a valid post model',
-                get_class($userModel)
+                get_class($userModel),
             ));
         }
         return $userModel;

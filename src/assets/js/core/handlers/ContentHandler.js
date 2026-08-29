@@ -3,33 +3,16 @@ import AjaxHandler from "js/core/utils/AjaxHandler";
 import { getFlashChannel } from "js/components/FeedbackChannel/FlashManager";
 import BaseHandler from "./BaseHandler";
 
-/**
- * ContentHandler - Handles AJAX responses for content pages (lists, settings, etc.)
- *
- * FOLLOWS SAME PATTERN AS FormHandler:
- * - Gets flash channel from FlashManager
- * - Uses NotificationProcessor and RedirectProcessor
- * - Dispatches entity events (MessageHandler in FlashManager listens)
- * - Handles redirects and flash messages consistently
- *
- * enableRedirectProcessor is the MASTER SWITCH:
- * - true (default): RedirectProcessor is added, redirects may happen
- * - false: RedirectProcessor is NEVER added, no redirects ever
- */
 export default class ContentHandler extends BaseHandler {
   constructor(options = {}) {
-    // ✅ Pass options to BaseHandler
     super({
       ...options,
       loggerName: "ContentHandler"
     });
 
-    // ContentHandler-specific options
     this.options = {
-      // ✅ Get flash channel from FlashManager
       feedbackChannel: options.feedbackChannel || getFlashChannel(),
 
-      // Processor configuration
       processors: {
         enabled: true,
         notification: {
@@ -38,7 +21,6 @@ export default class ContentHandler extends BaseHandler {
             permanentErrors: true
           }
         },
-        // Redirect config only matters if enableRedirectProcessor is true
         redirect: {
           enabled: true,
           config: {
@@ -55,17 +37,14 @@ export default class ContentHandler extends BaseHandler {
         custom: []
       },
 
-      // Event names
       entitySavedEvent: options.entitySavedEvent || "entity:saved",
       entitySaveErrorEvent: options.entitySaveErrorEvent || "entity:save-error",
       entityDeletedEvent: options.entityDeletedEvent || "entity:deleted",
       entityDeleteErrorEvent: options.entityDeleteErrorEvent || "entity:delete-error",
 
-      // Callbacks
       onSuccess: options.onSuccess || null,
       onError: options.onError || null,
 
-      // AJAX configuration
       ajaxOptions: options.ajaxOptions || {
         timeout: 30000,
         json: true,
@@ -76,18 +55,15 @@ export default class ContentHandler extends BaseHandler {
       ...options
     };
 
-    // ─── Create AjaxHandler ──────────────────────────────────────
     this.ajaxHandler = new AjaxHandler();
-
-    // ─── Build processors using BaseHandler method ───────────────
-    this.processors = this.buildProcessors();
-
+    this.processors = [];
     this._isProcessing = false;
   }
-
-  /**
-   * Make a request and process the response
-   */
+  async initialize() {
+    this.processors = await this.buildProcessors();
+    // ...any other async init steps ContentHandler needs
+    return this;
+  }
   async request(url, method = "GET", data = null, context = {}) {
     if (this._isProcessing) {
       this.logger.debug("Already processing a request, skipping");
@@ -99,41 +75,32 @@ export default class ContentHandler extends BaseHandler {
     try {
       this.logger.debug(`Making ${method} request to ${url}`, { data, context });
 
-      let response;
-      const ajaxOptions = {
-        ...this.options.ajaxOptions,
-        headers: {
-          "X-Requested-With": "XMLHttpRequest",
-          Accept: "application/json",
-          ...this.options.ajaxOptions.headers
+      // ✅ Get CSRF token and form name from form if available
+      let requestData = data || {};
+      if (context.form) {
+        const tokenInput = context.form.querySelector('input[name="csrfToken"]');
+        if (tokenInput) {
+          requestData.csrfToken = tokenInput.value;
         }
-      };
 
-      switch (method.toUpperCase()) {
-        case "GET":
-          response = await this.ajaxHandler.get(url, data, ajaxOptions);
-          break;
-        case "POST":
-          response = await this.ajaxHandler.post(url, data, ajaxOptions);
-          break;
-        case "PUT":
-          response = await this.ajaxHandler.put(url, data, ajaxOptions);
-          break;
-        case "DELETE":
-          response = await this.ajaxHandler.delete(url, data, ajaxOptions);
-          break;
-        default:
-          response = await this.ajaxHandler.request({
-            url,
-            method,
-            data,
-            ...ajaxOptions
-          });
+        const formNameInput = context.form.querySelector('input[name="frm_name"]');
+        if (formNameInput) {
+          requestData.frm_name = formNameInput.value;
+        }
       }
 
+      const response = await this._makeRequest(url, method, requestData, context);
+
+      // ✅ Process response with retry capability
       return await this.processResponse(response, {
         ...context,
-        method: method.toUpperCase()
+        form: context.form,
+        retryRequest: async (retryCount) => {
+          return this.request(url, method, data, {
+            ...context,
+            retryCount: retryCount
+          });
+        }
       });
     } catch (error) {
       this.logger.error(`Request failed:`, error);
@@ -146,6 +113,35 @@ export default class ContentHandler extends BaseHandler {
       throw error;
     } finally {
       this._isProcessing = false;
+    }
+  }
+
+  async _makeRequest(url, method, data, context) {
+    const ajaxOptions = {
+      ...this.options.ajaxOptions,
+      headers: {
+        "X-Requested-With": "XMLHttpRequest",
+        Accept: "application/json",
+        ...this.options.ajaxOptions.headers
+      }
+    };
+
+    switch (method.toUpperCase()) {
+      case "GET":
+        return await this.ajaxHandler.get(url, data, ajaxOptions);
+      case "POST":
+        return await this.ajaxHandler.post(url, data, ajaxOptions);
+      case "PUT":
+        return await this.ajaxHandler.put(url, data, ajaxOptions);
+      case "DELETE":
+        return await this.ajaxHandler.delete(url, data, ajaxOptions);
+      default:
+        return await this.ajaxHandler.request({
+          url,
+          method,
+          data,
+          ...ajaxOptions
+        });
     }
   }
 
@@ -189,10 +185,7 @@ export default class ContentHandler extends BaseHandler {
   destroy() {
     this._isProcessing = false;
     this.ajaxHandler = null;
-
-    // Call parent destroy
     super.destroy();
-
     this.logger.debug("ContentHandler destroyed");
   }
 }

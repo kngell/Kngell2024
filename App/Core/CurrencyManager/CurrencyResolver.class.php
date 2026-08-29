@@ -13,6 +13,8 @@ final class CurrencyResolver implements CurrencyResolverInterface
         private RegionModel $regionModel,
         private CurrencyModel $currencyModel,
         private EntityFactory $entityFactory,
+        private string $defaultRegion,
+        private string $defaultCurrency,
     ) {
         $this->cache = $this->createDefaultCache();
     }
@@ -25,23 +27,11 @@ final class CurrencyResolver implements CurrencyResolverInterface
             return $this->entityFactory->createFromDatabase(Currency::class, $cached);
         }
 
-        // Get region
-        $region = $this->regionModel->one([
-            'region_code' => strtoupper($regionCode),
-            'is_active' => true,
-        ])->asClass();
-
-        if (!$region) {
-            return $this->getDefaultCurrency();
-        }
-
-        // Get region's currency
-        if ($region->getCurrencyId()) {
-            $currency = $this->getCurrencyById($region->getCurrencyId());
-            if ($currency) {
-                $this->cache->set($cacheKey, $currency->toArray(), self::CACHE_TTL);
-                return $currency;
-            }
+        // Prefer the currency mapped to the requested region
+        $currency = $this->getCurrencyForRegionCode($regionCode);
+        if ($currency) {
+            $this->cache->set($cacheKey, $currency->toArray(), self::CACHE_TTL);
+            return $currency;
         }
 
         // Fallback to default
@@ -56,18 +46,24 @@ final class CurrencyResolver implements CurrencyResolverInterface
         $cacheKey = self::CACHE_PREFIX . 'default';
 
         if ($cached = $this->cache->get($cacheKey)) {
-            $currency = App::diget(Currency::class);
-            return $currency->assign($cached);
+            return $this->entityFactory->createFromDatabase(Currency::class, $cached);
         }
 
-        $currency = $this->currencyModel->one([
-            'is_default' => true,
-            'is_active' => true,
-        ])->asClass();
+        // 1. Prefer the currency mapped to the default region
+        $currency = $this->getCurrencyForRegionCode($this->defaultRegion);
 
+        // 2. Fall back to the currency flagged as system default
         if (!$currency) {
             $currency = $this->currencyModel->one([
-                'currency_code' => 'EUR',
+                'currency_code' => $this->defaultCurrency,
+                'is_active' => true,
+            ])->asClass();
+        }
+
+        // 3. Last-resort lookup by the configured default currency code
+        if (!$currency) {
+            $currency = $this->currencyModel->one([
+                'is_default' => true,
                 'is_active' => true,
             ])->asClass();
         }
@@ -103,8 +99,7 @@ final class CurrencyResolver implements CurrencyResolverInterface
         $cacheKey = self::CACHE_PREFIX . 'id_' . $currencyId;
 
         if ($cached = $this->cache->get($cacheKey)) {
-            $currency = App::diget(Currency::class);
-            return $currency->assign($cached);
+            return $this->entityFactory->createFromDatabase(Currency::class, $cached);
         }
 
         $currency = $this->currencyModel->find($currencyId)->asClass();
@@ -146,6 +141,20 @@ final class CurrencyResolver implements CurrencyResolverInterface
         if (method_exists($this->cache, 'deletePattern')) {
             $this->cache->deletePattern(self::CACHE_PREFIX . '*');
         }
+    }
+
+    private function getCurrencyForRegionCode(string $regionCode): ?Currency
+    {
+        $region = $this->regionModel->one([
+            'region_code' => strtoupper($regionCode),
+            'is_active' => true,
+        ])->asClass();
+
+        if (!$region || !$region->getCurrencyId()) {
+            return null;
+        }
+
+        return $this->getCurrencyById($region->getCurrencyId());
     }
 
     private function createDefaultCache(): CacheInterface

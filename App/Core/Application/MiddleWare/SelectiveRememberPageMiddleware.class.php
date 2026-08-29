@@ -45,7 +45,7 @@ class SelectiveRememberPageMiddleware implements MiddlewareInterface
 
     private function shouldRememberUrl(string $uri, HttpMethod $method): bool
     {
-        return $this->isRememberablePage($uri) && ! $this->isExcludedMethod($method);
+        return $this->isRememberablePage($uri) && !$this->isExcludedMethod($method);
     }
 
     private function isRememberablePage(string $uri): bool

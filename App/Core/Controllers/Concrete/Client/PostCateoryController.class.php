@@ -7,7 +7,7 @@ class PostCategoryController extends Controller
     {
     }
 
-    public function index() : string
+    public function index(): string
     {
         dump($this->postCategory->getTableColumns('category'));
         return $this->render('index');

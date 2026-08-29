@@ -284,11 +284,11 @@
     "outputPath": "/home/kngell/projects/kngell-ecom/App/Views/Layout/inc/default/script.php"
   },
   "Layout/inc/ecommerce/footer.php": {
-    "hash": "1110848b63fd5d6df1ab986b434f30bbdd6d7b26f1be6b030e5b55fe6f1e1fc1",
+    "hash": "eb4641da1f53511672fa3f154cacd9cb37ecfea8e68fe38ebdf395b9f266d037",
     "outputPath": "/home/kngell/projects/kngell-ecom/App/Views/Layout/inc/ecommerce/footer.php"
   },
   "Layout/inc/ecommerce/header.php": {
-    "hash": "07551515a66dd2f8da553ce3949f14e4b06e89b3cd1ca4dd45c2699b98241f29",
+    "hash": "45ba1aee839a6110deb30d676ffd0bfb83a8f7965423068cf803ec628a151e91",
     "outputPath": "/home/kngell/projects/kngell-ecom/App/Views/Layout/inc/ecommerce/header.php"
   },
   "Layout/inc/email/header.php": {
@@ -488,7 +488,7 @@
     "outputPath": "/home/kngell/projects/kngell-ecom/App/Views/Frontend/ecommerce/cart.php"
   },
   "Frontend/components/shopping-cart.php": {
-    "hash": "a1fa46ad705da17daac8b3903657e2d72db22ea953690ef6d1130fcf011c751d",
+    "hash": "94af640ac679db6be3d27d2249babdfb37aaa5d65cb9b80705ec3f37de3b1e82",
     "outputPath": "/home/kngell/projects/kngell-ecom/App/Views/Frontend/components/shopping-cart.php"
   },
   "Frontend/ecommerce/checkout/index_2.php": {
@@ -512,7 +512,7 @@
     "outputPath": "/home/kngell/projects/kngell-ecom/App/Views/Frontend/ecommerce/checkout/test2.php"
   },
   "Frontend/ecommerce/checkout/checkout.php": {
-    "hash": "263b160388b3531c6bd67364be7e8e70a9a2d389e81522e3d87618af6351645f",
+    "hash": "429808817dd0c4129ee5346a282853465d60af0be4c4e7c323e4ee2f48b275b7",
     "outputPath": "/home/kngell/projects/kngell-ecom/App/Views/Frontend/ecommerce/checkout/checkout.php"
   },
   "Frontend/ecommerce/checkout/payment_method.php": {

@@ -172,7 +172,6 @@ export default class FormValidator {
     document.body.appendChild(tempForm);
     tempForm.submit();
 
-    // Re-attach listener (only if validator was not destroyed in the meantime)
     setTimeout(() => {
       if (this.boundHandleSubmit && this.form && this.form.isConnected) {
         this.form.addEventListener("submit", this.boundHandleSubmit);
@@ -231,7 +230,6 @@ export default class FormValidator {
 
     logger.debug("Processing Ajax result:", result);
 
-    // Build context — processors can mutate this
     const context = {
       form: this.form,
       result,
@@ -243,7 +241,6 @@ export default class FormValidator {
       metadata: {}
     };
 
-    // Run response processors (each may mutate context)
     for (const processor of this.responseProcessors) {
       try {
         if (typeof processor.canHandle === "function" && !processor.canHandle(context)) {
@@ -265,7 +262,6 @@ export default class FormValidator {
         this.displayServerValidationErrors(result.errors);
       }
 
-      // Build a richer Error object so consumers can read .status / .result
       const err = new Error(errorMessage);
       err.status = result.status ?? null;
       err.result = result;
@@ -287,14 +283,6 @@ export default class FormValidator {
         bubbles: true
       })
     );
-
-    // if (context.shouldRedirect && context.redirectUrl && !context.preventDefault) {
-    //   setTimeout(() => {
-    //     // window.location.href = context.redirectUrl;
-    //   }, context.redirectDelay);
-    // } else if (context.preventDefault) {
-    //   logger.debug("Redirect skipped: preventDefault set by processor");
-    // }
 
     return result;
   }

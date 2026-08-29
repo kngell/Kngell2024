@@ -29,7 +29,7 @@ class SqlInsertQuery extends SqlQuery implements SqlInsertQueryBuilderInterface
 
     public function insertInto(string $table): self
     {
-        $this->queryFlow[__FUNCTION__] = true;
+        $this->queryFlow[] = 'insert';
         if (!$this->entryMethod === null) {
             $this->entryMethod = __FUNCTION__;
         }
@@ -39,7 +39,7 @@ class SqlInsertQuery extends SqlQuery implements SqlInsertQueryBuilderInterface
     public function insert(mixed ...$data): self
     {
         if (count($data) === 0) {
-            $this->queryFlow['insert'] = true;
+            $this->queryFlow[] = __FUNCTION__;
             return $this;
         }
 
@@ -48,7 +48,7 @@ class SqlInsertQuery extends SqlQuery implements SqlInsertQueryBuilderInterface
             ->standardize($data);
 
         $this->insertMap['insert'] = $standardized;
-        $this->queryFlow['insert'] = true;
+        $this->queryFlow[] = __FUNCTION__;
         if (!$this->entryMethod === null) {
             $this->entryMethod = __FUNCTION__;
         }
@@ -63,7 +63,7 @@ class SqlInsertQuery extends SqlQuery implements SqlInsertQueryBuilderInterface
                 throw new InvalidArgumentException('Columns are already set');
             }
             $this->insertMap['columns'] = $this->standardizer->setMethod(__FUNCTION__)->setMap($this->insertMap)->standardize($columns);
-            $this->queryFlow['columns'] = true;
+            $this->queryFlow[] = __FUNCTION__;
             return $this;
         } catch (InvalidArgumentException $e) {
             throw new QueryFlowException('Unable to insert columns: ' . $e->getMessage(), $e->getCode());
@@ -77,7 +77,7 @@ class SqlInsertQuery extends SqlQuery implements SqlInsertQueryBuilderInterface
         }
         $this->table = $table;
         $this->insertMap[__FUNCTION__] = $table;
-        $this->queryFlow[__FUNCTION__] = true;
+        $this->queryFlow[] = __FUNCTION__;
         return $this;
     }
 
@@ -93,7 +93,7 @@ class SqlInsertQuery extends SqlQuery implements SqlInsertQueryBuilderInterface
             ->standardize($data);
 
         $this->insertMap['values'] = $standardized;
-        $this->queryFlow['values'] = true;
+        $this->queryFlow[] = __FUNCTION__;
 
         return $this;
     }
@@ -101,21 +101,21 @@ class SqlInsertQuery extends SqlQuery implements SqlInsertQueryBuilderInterface
     public function fromSelect(SqlSelectQueryBuilderInterface $selectQuery): self
     {
         $this->insertMap['fromSelect'] = $selectQuery;
-        $this->queryFlow['fromSelect'] = true;
+        $this->queryFlow[] = __FUNCTION__;
         return $this;
     }
 
     public function onDuplicateKeyUpdate(array $updates): self
     {
         $this->insertMap['onDuplicateKeyUpdate'] = $updates;
-        $this->queryFlow['onDuplicateKeyUpdate'] = true;
+        $this->queryFlow[] = __FUNCTION__;
         return $this;
     }
 
     public function ignore(): self
     {
         $this->insertMap['ignore'] = true;
-        $this->queryFlow['ignore'] = true;
+        $this->queryFlow[] = __FUNCTION__;
         return $this;
     }
 
@@ -127,22 +127,22 @@ class SqlInsertQuery extends SqlQuery implements SqlInsertQueryBuilderInterface
 
     public function hasInsert(): bool
     {
-        return isset($this->queryFlow['insert']);
+        return in_array('insert', $this->queryFlow);
     }
 
     public function hasInto(): bool
     {
-        return isset($this->queryFlow['into']);
+        return in_array('into', $this->queryFlow);
     }
 
     public function hasValues(): bool
     {
-        return isset($this->queryFlow['values']);
+        return in_array('values', $this->queryFlow);
     }
 
     public function hasColumns(): bool
     {
-        return isset($this->queryFlow['columns']);
+        return in_array('columns', $this->queryFlow);
     }
 
     public function assumeInsertIntoCurrentTable(): void
@@ -157,14 +157,14 @@ class SqlInsertQuery extends SqlQuery implements SqlInsertQueryBuilderInterface
         if (!$this->em->hasData()) {
             throw new QueryFlowException('No data defined to insert into the data base');
         }
-        $this->queryFlow['insert'] = true;
-        $this->queryFlow['into'] = true;
-        $this->queryFlow['values'] = true;
+        $this->queryFlow[] = 'insert';
+        $this->queryFlow[] = 'into';
+        $this->queryFlow[] = 'values';
     }
 
     public function assumeInsertDataHasInsertValues(): void
     {
-        $this->queryFlow['values'] = true;
+        $this->queryFlow[] = 'values';
     }
 
     public function assumeAllColumns(): void

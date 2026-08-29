@@ -33,7 +33,7 @@ readonly class ProfileForm extends AbstractTemplateForm
             $html->tag('div')->class(...self::INPUT_BOX_CLASS)->add(
                 $form->label('Password :')->for('password')->class(...self::LABEL_CLASS),
                 $form->input('password')->name('password')->id('password')->class(...self::INPUT_CLASS)->placeholder('Password')->autocomplete('off')->custom(['aria-describedby="passwordHelpBlock"']),
-                $form->tag('span')->content('Leave black to keep current password')->id('passwordHelpBlock')->class('help-block')
+                $form->tag('span')->content('Leave black to keep current password')->id('passwordHelpBlock')->class('help-block'),
             ),
             $html->tag('div')->class(...self::INPUT_BOX_CLASS)->add(
                 $form->label('Confirm Password :')->for('confirm_password')->class(...self::LABEL_CLASS),
@@ -41,11 +41,11 @@ readonly class ProfileForm extends AbstractTemplateForm
             ),
             $html->tag('div')->class(...self::INPUT_BOX_CLASS)->add(
                 $form->label('Photo')->for('photo')->class(...self::LABEL_CLASS),
-                $form->input('file')->name('media')->id('photo')->class(...self::INPUT_CLASS)->autocomplete('off')
+                $form->input('file')->name('media')->id('photo')->class(...self::INPUT_CLASS)->autocomplete('off'),
             ),
             $html->tag('div')->class(...self::INPUT_BOX_CLASS)->add(
                 $form->button()->content('Save')->class(...self::BUTTON_CLASS),
-                $form->tag('a')->href('/profile/show')->content('Cancel')
+                $form->tag('a')->href('/profile/show')->content('Cancel'),
             ),
         );
         return $form->generate();

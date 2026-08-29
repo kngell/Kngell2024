@@ -24,7 +24,7 @@ class QueryResultHydrator
     {
         $entity = clone $entityPrototype;
 
-        $reflection = new ReflectionObject($entity);
+        $reflection = CustomReflection::getInstance($entity)->getClass();
         $richData = [];
 
         foreach ($rawDbData as $dbColumnName => $dbValue) {

@@ -1,23 +1,31 @@
 {
-  "combinedSvgHash": "7361e765b14b47a8c36f4df61ddca8b7",
+  "combinedSvgHash": "986b2b94274022c27adc53dfd7fef173",
   "individualFileHashes": {
     "apple-pay.svg": "33900b069851aad19e99a8dded4fb9a7",
     "cart.svg": "6375d1f804276d87fb1035a40f718a31",
+    "check.svg": "c7179db8ec3d309c2842b0d9482adcbd",
+    "close.svg": "d430cc2933d301241647fe0659f4f6ff",
     "google-pay.svg": "00b2b658e45ba0516f0319719abaea2d",
     "logo.svg": "2dd57993a52b6b2536db8f30dbedc533",
     "mastercard.svg": "9561df8d2c4f96288bb1ebc23cf93819",
     "paypal.svg": "b2fc6a839a46a4ba0be6330805fa69c4",
+    "shield.svg": "a1a45a41b2300cd5be9d3efafeaec004",
     "user.svg": "2ba9f8a34f3061348285475cfc39b9b4",
-    "visa.svg": "25fdad6ea37f5bea243da962d32a1957"
+    "visa.svg": "25fdad6ea37f5bea243da962d32a1957",
+    "warning.svg": "e857c1f20ab3efa680f191a80d789d67"
   },
   "fileTimestamps": {
     "apple-pay.svg": 1786283473752.8604,
     "cart.svg": 1786403705098.2402,
+    "check.svg": 1786961304539.7231,
+    "close.svg": 1786961416964.0544,
     "google-pay.svg": 1786283473854.3457,
     "logo.svg": 1786403616774.334,
     "mastercard.svg": 1786283473982.2852,
     "paypal.svg": 1786283474084.1033,
+    "shield.svg": 1787151924851.9995,
     "user.svg": 1786403667111.174,
-    "visa.svg": 1786283474330.2869
+    "visa.svg": 1786283474330.2869,
+    "warning.svg": 1787152043315.778
   }
 }

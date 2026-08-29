@@ -6,6 +6,7 @@ class Transactions extends Entity
 {
     #[EntityFieldId(name: 'tr_id')]
     private int $trId;
+
     private ?string $itemNumber;
     private ?string $itemName;
     private ?string $itemPrice;

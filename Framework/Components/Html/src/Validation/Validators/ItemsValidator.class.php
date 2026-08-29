@@ -2,19 +2,25 @@
 
 declare(strict_types=1);
 
+/**
+ * Validates an array of items/objects
+ * Triggered by: 'items' key in YAML (requires array: true on parent)
+ * Data structure: [{ field: value }, { field: value }]
+ * Rule structure: { type: "object", rules: { field: { required: true } } }.
+ */
 class ItemsValidator extends AbstractValidator
 {
     private string $parentFieldPath;
 
     public function __construct(
         private readonly array $errorParams,
-        private readonly string $display, // This is the main field name like "variations"
+        private readonly string $display,
         private readonly mixed $inputValue,
         private readonly mixed $ruleValue,
         private ?AbstractValidatorCreator $validatorCreator,
         private string $fieldName,
     ) {
-        $this->parentFieldPath = $display; // Use the display name as the initial parent path
+        $this->parentFieldPath = $fieldName;
     }
 
     public function setValidatorCreator(AbstractValidatorCreator $validatorCreator): void
@@ -29,112 +35,59 @@ class ItemsValidator extends AbstractValidator
 
     public function validate(): array|string|bool
     {
-        if (!is_array($this->inputValue)) {
+        if ($this->inputValue === null || $this->inputValue === '') {
             return false;
+        }
+        // Check if input is an array
+        if (!is_array($this->inputValue)) {
+            return $this->errorMessage(
+                sprintf($this->errorParams['message'] ?? '%s must be an array', $this->display),
+                $this->errorParams['classes'] ?? [],
+            );
         }
 
         $itemsRule = $this->ruleValue;
+
+        // Validate structure
         if (!is_array($itemsRule) || ($itemsRule['type'] ?? null) !== 'object' || !isset($itemsRule['rules'])) {
-            return false;
+            return $this->errorMessage(
+                sprintf('Invalid configuration for %s: missing items type or rules', $this->display),
+                $this->errorParams['classes'] ?? [],
+            );
         }
 
         $errors = [];
 
+        // Iterate through each item in the array
         foreach ($this->inputValue as $index => $item) {
-            $itemErrors = $this->validateItem($item, $index, $itemsRule['rules']);
+            // Each item must be an array (object)
+            if (!is_array($item)) {
+                $fieldPath = "{$this->parentFieldPath}[{$index}]";
+                $errors[$fieldPath] = [
+                    $this->errorMessage(
+                        sprintf('Item at position %d must be a valid object', $index + 1),
+                        $this->errorParams['classes'] ?? [],
+                    ),
+                ];
+                continue;
+            }
+
+            $itemValidator = new ItemValidator(
+                $this->errorParams,
+                $this->display . ' #' . ($index + 1),
+                $item,
+                $itemsRule,
+                $this->validatorCreator,
+                $this->fieldName,
+            );
+            $itemValidator->setParentFieldPath($this->parentFieldPath);
+
+            $itemErrors = $itemValidator->validate();
             if (!empty($itemErrors)) {
                 $errors = array_merge($errors, $itemErrors);
             }
         }
 
         return empty($errors) ? false : $errors;
-    }
-
-    private function validateItem(array $item, int $index, array $itemRules): array
-    {
-        $errors = [];
-
-        foreach ($itemRules as $field => $fieldRules) {
-            $fieldValue = $item[$field] ?? null;
-            $display = $fieldRules['display'] ?? $this->formatDisplayName($field);
-
-            // Build the full field path for error reporting
-            $currentFieldPath = strtolower("{$this->parentFieldPath}[{$index}][{$field}]");
-
-            // Handle nested arrays recursively
-            if (isset($fieldRules['array']) && $fieldRules['array'] === true && isset($fieldRules['items'])) {
-                $nestedErrors = $this->validateNestedArray($fieldValue, $fieldRules['items'], $display, $currentFieldPath);
-                if (!empty($nestedErrors)) {
-                    $errors = array_merge($errors, $nestedErrors);
-                }
-            } else {
-                $fieldError = $this->validateFieldRules($fieldValue, $fieldRules, $display, $currentFieldPath);
-                if ($fieldError !== false && $fieldError !== null) {
-                    $errors[$currentFieldPath] = [$fieldError];
-                }
-            }
-        }
-
-        return $errors;
-    }
-
-    private function validateNestedArray(mixed $value, array $itemsRule, string $display, string $currentFieldPath): array
-    {
-        if (!is_array($value)) {
-            return [
-                $currentFieldPath => [
-                    $this->errorMessage(
-                        sprintf($this->errorParams['message'] ?? '%s must be an array', $display),
-                        $this->errorParams['classes'] ?? [],
-                    ),
-                ],
-            ];
-        }
-
-        $nestedValidator = new ItemsValidator(
-            $this->errorParams,
-            $display,
-            $value,
-            $itemsRule,
-            $this->validatorCreator,
-            $this->fieldName,
-        );
-        $nestedValidator->setParentFieldPath($currentFieldPath);
-
-        $nestedErrors = $nestedValidator->validate();
-        return is_array($nestedErrors) ? $nestedErrors : [];
-    }
-
-    private function validateFieldRules(mixed $value, array $rules, string $display, string $fieldPath): string|bool
-    {
-        if ($this->validatorCreator === null) {
-            return false;
-        }
-
-        foreach ($rules as $ruleName => $ruleValue) {
-            if (in_array($ruleName, ['display', 'array', 'items'], true)) {
-                continue;
-            }
-            try {
-                $validator = $this->validatorCreator->create($ruleName, $display, $value, $ruleValue, $fieldPath);
-
-                if ($validator !== null) {
-                    $error = $validator->validate();
-                    if ($error !== false && $error !== null) {
-                        return $error;
-                    }
-                }
-            } catch (InvalidArgumentException $e) {
-                // Skip unknown rules, just like the main validator does
-                continue;
-            }
-        }
-
-        return false;
-    }
-
-    private function formatDisplayName(string $fieldName): string
-    {
-        return ucwords(str_replace(['_', '-'], ' ', $fieldName));
     }
 }

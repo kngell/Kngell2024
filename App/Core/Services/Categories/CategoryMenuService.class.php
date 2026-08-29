@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 class CategoryMenuService
 {
-    private HtmlSectionCacheManager $cache;
+    private EntityCaching $cache;
 
     public function __construct(
         private CategoryModel $model,

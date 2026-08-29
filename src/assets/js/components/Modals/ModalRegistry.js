@@ -1,9 +1,4 @@
-// js/components/Modals/ModalRegistry.js
-
 import BrowserLogger from "js/core/utils/BrowserLogger";
-import FooterModal, { MODAL_CONFIGS } from "js/components/Modals/Concrete/FooterModal";
-import DeletionModal from "js/components/Modals/Concrete/DeletionModal";
-import AddressModal from "js/components/Modals/Concrete/AddressModal"; // ✅ Import
 
 const logger = new BrowserLogger("ModalRegistry");
 
@@ -68,22 +63,35 @@ class ModalRegistry {
   }
 
   async _createModal(type, options) {
-    // ✅ Handle address modal type
+    // ✅ Handle address modal type — lazy-loaded
     if (type === "address") {
-      const modal = new AddressModal({
+      const { default: AddressModal } = await import(
+        /* webpackChunkName: "Modals/Address" */
+        "js/components/Modals/Concrete/AddressModal"
+      );
+      return new AddressModal({
         ...options,
         autoBindTriggers: true
       });
-      return modal;
     }
 
+    // ✅ Handle deletion modal type — lazy-loaded
     if (type === "deletion") {
-      const modal = new DeletionModal({
+      const { default: DeletionModal } = await import(
+        /* webpackChunkName: "Modals/Deletion" */
+        "js/components/Modals/Concrete/DeletionModal"
+      );
+      return new DeletionModal({
         ...options,
         autoBindTriggers: true
       });
-      return modal;
     }
+
+    // ✅ Everything else goes through FooterModal — lazy-loaded
+    const { default: FooterModal, MODAL_CONFIGS } = await import(
+      /* webpackChunkName: "Modals/Footer" */
+      "js/components/Modals/Concrete/FooterModal"
+    );
 
     const config = MODAL_CONFIGS[type];
     if (!config) {

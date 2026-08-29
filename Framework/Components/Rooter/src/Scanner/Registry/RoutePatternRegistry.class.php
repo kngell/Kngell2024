@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 class RoutePatternRegistry
 {
+    private const CACHE_KEY = 'route_patterns_registry';
+
     private array $routes = [];
     private array $compiledPatterns = [];
 
@@ -54,12 +56,19 @@ class RoutePatternRegistry
 
     private function loadRoutes(): void
     {
-        $cacheKey = 'route_patterns_registry';
+        $cacheKey = self::CACHE_KEY;
+
+        $sourceFile = CONFIG_PATH . DS . 'routes.yaml';
+        $sourceMTime = file_exists($sourceFile) ? (int) filemtime($sourceFile) : 0;
 
         if ($cached = $this->cache->get($cacheKey)) {
-            $this->routes = $cached['routes'];
-            $this->compiledPatterns = $cached['compiled'];
-            return;
+            $cachedMTime = $cached['source_mtime'] ?? 0;
+
+            if ($cachedMTime >= $sourceMTime) {
+                $this->routes = $cached['routes'];
+                $this->compiledPatterns = $cached['compiled'];
+                return;
+            }
         }
 
         // Load routes once
@@ -74,6 +83,7 @@ class RoutePatternRegistry
         $this->cache->set($cacheKey, [
             'routes' => $this->routes,
             'compiled' => $this->compiledPatterns,
+            'source_mtime' => $sourceMTime,
         ], 3600);
     }
 }

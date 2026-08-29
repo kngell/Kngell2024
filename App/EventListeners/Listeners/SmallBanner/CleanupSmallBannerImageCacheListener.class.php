@@ -34,7 +34,7 @@ class CleanupSmallBannerImageCacheListener extends AbstractImageCacheCleanupList
         return $payload['form_data']['page_target'] ?? 'index';
     }
 
-    protected function getCacheManager(): HtmlSectionCacheManager
+    protected function getCacheManager(): EntityCaching
     {
         return $this->CacheFactory->create();
     }

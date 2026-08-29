@@ -92,7 +92,7 @@ class FormDataHandlerService implements FormDataHandlerInterface
         $webPaths = [];
 
         foreach ($formData as $key => $value) {
-            if (!str_starts_with((string) $key, FormValuesKeys::WEBPATH_PREFIX->value)) {
+            if (!str_starts_with((string) $key, GlobalKeys::WEBPATH_PREFIX->value)) {
                 continue;
             }
 
@@ -129,7 +129,7 @@ class FormDataHandlerService implements FormDataHandlerInterface
             }
 
             // Store as array for multi-file, string for single file
-            $preparedData[FormValuesKeys::WEBPATH_PREFIX->value . $fieldName] = count($webPaths) > 1
+            $preparedData[GlobalKeys::WEBPATH_PREFIX->value . $fieldName] = count($webPaths) > 1
                 ? $webPaths
                 : $webPaths[0];
         }
@@ -291,7 +291,7 @@ class FormDataHandlerService implements FormDataHandlerInterface
 
     private function cleanFormData(array $formData): array
     {
-        return array_filter($formData, fn ($key) => !str_starts_with($key, FormValuesKeys::WEBPATH_PREFIX->value), ARRAY_FILTER_USE_KEY);
+        return array_filter($formData, fn ($key) => !str_starts_with($key, GlobalKeys::WEBPATH_PREFIX->value), ARRAY_FILTER_USE_KEY);
     }
 
     private function isValidWebPath(string $path): bool

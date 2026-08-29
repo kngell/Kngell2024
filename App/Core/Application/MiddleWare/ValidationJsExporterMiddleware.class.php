@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-
 class ValidationJsExporterMiddleware
 {
     public function __construct(
@@ -16,8 +15,8 @@ class ValidationJsExporterMiddleware
         $globalSettings = [
             'messages' => $this->messageService->getErrorClasses() ?? [],
             'classes' => [
-                'hint' =>  $this->messageService->getHintClasses(),
-                'error' =>  $this->messageService->getErrorClasses(),
+                'hint' => $this->messageService->getHintClasses(),
+                'error' => $this->messageService->getErrorClasses(),
             ],
         ];
 
