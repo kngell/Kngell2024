@@ -27,8 +27,8 @@ final class CheckoutOrderProcessor
             return $this->error('Your cart is empty', 'EMPTY_CART');
         }
 
-        // The draft order is created once by CreateNewOrderMiddleware and is
-        // the single source of truth for the order. This processor only
+        // The draft order is created once by the POST /checkout/start workflow
+        // and is the single source of truth for the order. This processor only
         // finalizes it with the choices made during checkout.
         $orderId = $this->getDraftOrderId();
         if ($orderId === null) {

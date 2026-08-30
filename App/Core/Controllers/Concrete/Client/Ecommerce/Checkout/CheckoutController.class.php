@@ -8,14 +8,19 @@ class CheckoutController extends Controller
         private CheckoutFormConfigFactory $factory,
         private readonly UserCartItemService $cartService,
         private PageWrapperPageConfigFactory $pageWrapperFactory,
+        private Session $session,
         FormCreatorService $frm,
     ) {
         $this->layout(NavbarType::ECOMMERCE);
         $this->frm = $frm;
     }
 
-    public function index(): string
+    public function index(): Response|string
     {
+        if ($this->session->get(GlobalKeys::ORDER_ID->value) === null) {
+            return new RedirectResponse('/cart', HttpStatusCode::HTTP_SEE_OTHER->value);
+        }
+
         $this->pageTitle('Checkout');
         $cartData = $this->cartService->getCartData();
         $decorated = $this->decorate(RegularPageDecorator::class, $this, [
