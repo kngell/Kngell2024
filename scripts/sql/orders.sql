@@ -52,6 +52,11 @@ CREATE TABLE
         created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
         updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
         deleted_at TIMESTAMP NULL COMMENT 'Soft delete timestamp for archival purposes',
+        -- Draft-per-session guard: non-NULL only for active DRAFT orders so a
+        -- unique key allows one live draft per checkout session while leaving
+        -- completed/archived orders free to be repaid in the same session.
+        draft_session_key VARCHAR(255)
+            GENERATED ALWAYS AS (IF(status = 'draft' AND deleted_at IS NULL, checkout_session_id, NULL)) STORED,
         -- Indexes
         INDEX idx_user_id (user_id),
         INDEX idx_order_number (order_number),
@@ -59,6 +64,7 @@ CREATE TABLE
         INDEX idx_payment_intent (payment_intent_id),
         INDEX idx_created_at (created_at),
         INDEX idx_customer_email (customer_email),
+        UNIQUE KEY uq_orders_active_draft_session (draft_session_key),
         FOREIGN KEY (user_id) REFERENCES user (user_id) ON DELETE RESTRICT,
         FOREIGN KEY (shipping_address_id) REFERENCES address (id) ON DELETE SET NULL,
         FOREIGN KEY (billing_address_id) REFERENCES address (id) ON DELETE SET NULL
@@ -83,6 +89,20 @@ MODIFY customer_first_name VARCHAR(100) NULL,
 MODIFY customer_last_name VARCHAR(100) NULL;
 
 DESCRIBE orders;
+
+-- ─────────────────────────────────────────────────────────────
+-- MIGRATION (existing databases only — fresh installs already
+-- get the draft_session_key column from CREATE TABLE above):
+--
+-- Guarantee at most one active DRAFT order per checkout session.
+-- Non-DRAFT or soft-deleted rows collapse to NULL, so completing or
+-- archiving a draft frees the slot for the next purchase in the same
+-- browser session.
+-- ─────────────────────────────────────────────────────────────
+-- ALTER TABLE orders
+--     ADD COLUMN draft_session_key VARCHAR(255)
+--         GENERATED ALWAYS AS (IF(status = 'draft' AND deleted_at IS NULL, checkout_session_id, NULL)) STORED,
+--     ADD UNIQUE KEY uq_orders_active_draft_session (draft_session_key);
 
 DROP TABLE IF EXISTS order_item;
 
