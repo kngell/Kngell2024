@@ -14,3 +14,4 @@ admin: AdminGroupMiddleware
 cacheGarbageCollector: CacheGarbageCollectionMiddleware
 mergeFlash: MergeFlashIntoAjaxResponseMiddleware
 validate_cart: ValidateUserCartMiddleware
+validate_checkout: ValidateCheckoutOrderMiddleware

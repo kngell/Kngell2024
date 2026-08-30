@@ -201,6 +201,7 @@ admin_api:
   controller: checkout
   method: index
   httpMethod: get
+  middleware: validate_checkout
 
 /csrf-token:
   controller: token-resource

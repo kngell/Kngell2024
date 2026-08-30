@@ -51,6 +51,6 @@ class Rooter implements RooterInterface
         } else {
             $statusCode = $permanent;
         }
-        return new RedirectResponse($url, $statusCode->value);
+        return new RedirectResponse($url, $statusCode);
     }
 }

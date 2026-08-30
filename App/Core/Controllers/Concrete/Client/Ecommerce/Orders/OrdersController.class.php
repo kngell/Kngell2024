@@ -24,13 +24,22 @@ class OrdersController extends Controller
 
         $existingOrderId = $this->session->get(GlobalKeys::ORDER_ID->value);
         if ($existingOrderId !== null) {
-            return new RedirectResponse('/checkout', HttpStatusCode::HTTP_SEE_OTHER->value);
+            $model = $this->ordersSaveService->getModel();
+            $result = $model->getById($existingOrderId);
+            if ($result->exists()) {
+                /** @var Orders */
+                $order = $result->asClass();
+                if ($order->getStatus() === OrderStatus::DRAFT) {
+                    return $this->redirect('/checkout');
+                }
+                $this->session->delete(GlobalKeys::ORDER_ID->value);
+            }
         }
 
         $cartData = $this->cartService->getCartData();
         if (empty($cartData->items)) {
             $this->flash->add('Your cart is empty', FlashType::WARNING);
-            return new RedirectResponse($redirectUrl);
+            return $this->redirect($redirectUrl);
         }
 
         $result = $this->saveWorkflow->handle(
@@ -41,12 +50,12 @@ class OrdersController extends Controller
 
         if (!$result->isSuccess()) {
             $this->flash->add('Unable to start checkout. Please try again.', FlashType::DANGER);
-            return new RedirectResponse($redirectUrl);
+            return $this->redirect($redirectUrl);
         }
 
         $this->session->set(GlobalKeys::ORDER_ID->value, $result->entityId);
 
-        return new RedirectResponse('/checkout', HttpStatusCode::HTTP_SEE_OTHER->value);
+        return $this->redirect('/checkout');
     }
 
     private function configureNewOrder(): array

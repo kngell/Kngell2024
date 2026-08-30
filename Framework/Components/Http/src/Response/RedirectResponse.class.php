@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 class RedirectResponse extends Response
 {
-    public function __construct(string $url, int $status = 302, array $headers = [])
+    public function __construct(string $url, HttpStatusCode $status = HttpStatusCode::HTTP_FOUND, array $headers = [])
     {
-        parent::__construct('', HttpStatusCode::from($status), array_merge($headers, ['Location' => $url]));
+        parent::__construct('', $status, array_merge($headers, ['Location' => $url]));
     }
 
     public function getHeaders(): HeaderMap

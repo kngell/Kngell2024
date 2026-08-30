@@ -94,7 +94,7 @@ class CsrfTokenMiddleware implements MiddlewareInterface
                 ],
             );
         }
-        return new RedirectResponse($redirectUrl ?? $referedUrl, 302);
+        return new RedirectResponse($redirectUrl ?? $referedUrl, HttpStatusCode::HTTP_FOUND);
     }
 
     private function requiresCsrfValidation(Request $request): bool
