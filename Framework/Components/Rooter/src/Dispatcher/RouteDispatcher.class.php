@@ -87,13 +87,21 @@ final readonly class RouteDispatcher
                 $factoryKey = "middleware.{$name}.{$route->getController()}";
 
                 $app->factory($factoryKey, function ($app) use ($middlewareClass, $route) {
-                    return $app->make($middlewareClass, ['route' => $route]);
+                    return $this->setAppOnMiddleware($app->make($middlewareClass, ['route' => $route]), $app);
                 });
 
                 return $app->make($factoryKey);
             }
-            return $app->make($middlewareClass);
+            return $this->setAppOnMiddleware($app->make($middlewareClass), $app);
         }, $middlewareNames);
+    }
+
+    private function setAppOnMiddleware(mixed $middleware, App $app): mixed
+    {
+        if ($middleware instanceof AbstractMiddleware) {
+            $middleware->setApp($app);
+        }
+        return $middleware;
     }
 
     private function ensureAuthMiddlewareFirst(array &$middlewareNames): void

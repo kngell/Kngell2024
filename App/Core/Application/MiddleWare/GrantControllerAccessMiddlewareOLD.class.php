@@ -1,7 +1,7 @@
 <?php
 
 declare(strict_types=1);
-class GrantControllerAccessMiddlewareOLD implements MiddlewareInterface
+class GrantControllerAccessMiddlewareOLD extends AbstractMiddleware implements MiddlewareInterface
 {
     private array $acl;
 
@@ -16,7 +16,7 @@ class GrantControllerAccessMiddlewareOLD implements MiddlewareInterface
     public function process(Request $request, RequestHandlerInterface $next): Response|string
     {
         // Get current user from container (set by AuthMiddleware)
-        $user = App::getInstance()->resolve('current.user');
+        $user = $this->getApp()->resolve('current.user');
 
         // Determine user's ACL groups
         $userAcls = $this->determineUserAcls($user);

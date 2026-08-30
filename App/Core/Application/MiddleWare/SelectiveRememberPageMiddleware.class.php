@@ -6,7 +6,7 @@ declare(strict_types=1);
  * Alternative approach: Only remember pages for specific route patterns
  * Apply this middleware only to routes where you want to remember the previous page.
  */
-class SelectiveRememberPageMiddleware implements MiddlewareInterface
+class SelectiveRememberPageMiddleware extends AbstractMiddleware implements MiddlewareInterface
 {
     private const string SESSION_KEY = 'previous_url';
 

@@ -22,7 +22,7 @@ class RequireLoginMiddleware extends AbstractMiddleware implements MiddlewareInt
     public function process(Request $request, RequestHandlerInterface $next): Response|string
     {
         // Check if we have a current user (should be set by AuthMiddleware)
-        $user = App::getInstance()->resolve('current.user');
+        $user = $this->getApp()->resolve('current.user');
 
         if (!$user) {
             return $this->handleUnauthenticatedUser($request);

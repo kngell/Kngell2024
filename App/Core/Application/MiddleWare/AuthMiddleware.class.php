@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-class AuthMiddleware implements MiddlewareInterface
+class AuthMiddleware extends AbstractMiddleware implements MiddlewareInterface
 {
     private const array EXEMPT_PATHS = [
         '/login',

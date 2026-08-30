@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-class CsrfTokenMiddleware implements MiddlewareInterface
+class CsrfTokenMiddleware extends AbstractMiddleware implements MiddlewareInterface
 {
     use AjaxResponseTrait;
     use HtmlPageCacheableTrait;

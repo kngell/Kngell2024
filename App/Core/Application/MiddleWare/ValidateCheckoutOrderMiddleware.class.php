@@ -1,7 +1,7 @@
 <?php
 
 declare(strict_types=1);
-class ValidateCheckoutOrderMiddleware implements MiddlewareInterface
+class ValidateCheckoutOrderMiddleware extends AbstractMiddleware implements MiddlewareInterface
 {
     public function __construct(
         private OrdersModel $orderModel,

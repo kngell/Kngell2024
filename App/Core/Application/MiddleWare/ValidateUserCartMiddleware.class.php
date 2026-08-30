@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-class ValidateUserCartMiddleware implements MiddlewareInterface
+class ValidateUserCartMiddleware extends AbstractMiddleware implements MiddlewareInterface
 {
     public function __construct(
         private readonly UserCartItemService $userCart,

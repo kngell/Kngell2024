@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-class ChangeRequestExampleMiddleware implements MiddlewareInterface
+class ChangeRequestExampleMiddleware extends AbstractMiddleware implements MiddlewareInterface
 {
     public function __construct(private Token $token)
     {

@@ -1,13 +1,23 @@
 <?php
 
 declare(strict_types=1);
-abstract class AbstractMiddleware
+
+abstract class AbstractMiddleware implements MiddlewareInterface
 {
-    protected function redirect(string $url, bool|HttpStatusCode $permanent = true) : Response
+    private App $app;
+
+    public function setApp(App $app): void
     {
-        // $statusCode = $permanent ? HttpStatusCode::HTTP_SEE_OTHER : HttpStatusCode::HTTP_MOVED_PERMANENTLY;
-        // $this->response->setStatusCode($statusCode);
-        // $this->response->redirect($url);
+        $this->app = $app;
+    }
+
+    protected function getApp(): App
+    {
+        return $this->app;
+    }
+
+    protected function redirect(string $url, bool|HttpStatusCode $permanent = true): Response
+    {
         return Rooter::redirect($url, $permanent);
     }
 }

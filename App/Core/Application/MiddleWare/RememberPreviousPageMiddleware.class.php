@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-class RememberPreviousPageMiddleware implements MiddlewareInterface
+class RememberPreviousPageMiddleware extends AbstractMiddleware implements MiddlewareInterface
 {
     public function __construct(
         private readonly NavigationHistoryService $navigationHistory,

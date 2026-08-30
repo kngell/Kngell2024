@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-class MergeFlashIntoAjaxResponseMiddleware implements MiddlewareInterface
+class MergeFlashIntoAjaxResponseMiddleware extends AbstractMiddleware implements MiddlewareInterface
 {
     public function __construct(
         private readonly FlashRenderer $flashRenderer,

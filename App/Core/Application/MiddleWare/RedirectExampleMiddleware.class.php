@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-class RedirectExampleMiddleware implements MiddlewareInterface
+class RedirectExampleMiddleware extends AbstractMiddleware implements MiddlewareInterface
 {
     public function __construct(private Response $response)
     {

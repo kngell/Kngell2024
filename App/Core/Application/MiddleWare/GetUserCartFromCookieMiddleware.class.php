@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-class GetUserCartFromCookieMiddleware implements MiddlewareInterface
+class GetUserCartFromCookieMiddleware extends AbstractMiddleware implements MiddlewareInterface
 {
     public function __construct(
         private CookieInterface $cookie,

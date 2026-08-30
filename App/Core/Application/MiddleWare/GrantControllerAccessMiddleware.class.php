@@ -1,7 +1,7 @@
 <?php
 
 declare(strict_types=1);
-class GrantControllerAccessMiddleware implements MiddlewareInterface
+class GrantControllerAccessMiddleware extends AbstractMiddleware implements MiddlewareInterface
 {
     public function __construct(
         private RouteInfo $route,

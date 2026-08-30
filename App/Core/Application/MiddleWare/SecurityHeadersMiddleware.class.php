@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-class SecurityHeadersMiddleware implements MiddlewareInterface
+class SecurityHeadersMiddleware extends AbstractMiddleware implements MiddlewareInterface
 {
     public function process(
         Request $request,

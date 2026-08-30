@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-class ChangeResponseExampleMiddleware implements MiddlewareInterface
+class ChangeResponseExampleMiddleware extends AbstractMiddleware implements MiddlewareInterface
 {
     public function process(Request $request, RequestHandlerInterface $next): Response|string
     {

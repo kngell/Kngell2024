@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-class CacheGarbageCollectionMiddleware implements MiddlewareInterface
+class CacheGarbageCollectionMiddleware extends AbstractMiddleware implements MiddlewareInterface
 {
     public function __construct(
         private CacheInterface $cache,

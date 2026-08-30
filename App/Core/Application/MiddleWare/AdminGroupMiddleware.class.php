@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-class AdminGroupMiddleware implements MiddlewareInterface
+class AdminGroupMiddleware extends AbstractMiddleware implements MiddlewareInterface
 {
     public function __construct(
     ) {
