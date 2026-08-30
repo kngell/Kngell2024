@@ -41,5 +41,6 @@
   // --- Order Summary Sidebar ---
   &__summary {
     @include cart-summary($context: "cart");
+    @include input-field();
   }
 }

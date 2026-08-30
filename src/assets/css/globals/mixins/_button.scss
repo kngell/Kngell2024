@@ -21,7 +21,7 @@
   user-select: none;
   position: relative;
   white-space: nowrap;
-  box-sizing: border-box;
+  width: 100%;
 
   &:disabled {
     opacity: 0.6;

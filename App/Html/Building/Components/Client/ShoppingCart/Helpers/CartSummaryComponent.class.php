@@ -220,23 +220,18 @@ final class CartSummaryComponent implements StandAloneComponentInterface
         }
 
         return $this->htmlBuilder->div()->class('btns')->add(
-            $this->htmlBuilder->form()
-                ->name('proceed-checkout-frm')
-                ->action('/orders/create-new-order')
-                ->method('post')
-                ->style(['display' => 'inline'])
-                ->add(
-                    $this->buttonBuilder->addConfig(
-                        new ButtonConfig(
-                            type: 'submit',
-                            label: 'Proceed to Checkout',
-                            size: 'lg',
-                            style: 'dark',
-                            buttonClass: ['btn-dark'],
-                            ariaLabel: 'Proceed to Checkout',
-                        ),
-                    )->build(),
+            $this->buttonBuilder->addConfig(
+                new ButtonConfig(
+                    type: 'submit',
+                    label: 'Proceed to Checkout',
+                    size: 'lg',
+                    style: 'dark',
+                    ariaLabel: 'Proceed to Checkout',
+                    buttonClass: ['checkout-btn'],
                 ),
+            )->withForm(
+                action: '/create-order',
+            )->build(),
         );
     }
 

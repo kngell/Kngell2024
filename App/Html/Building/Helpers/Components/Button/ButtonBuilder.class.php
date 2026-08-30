@@ -15,6 +15,7 @@ final class ButtonBuilder implements StandAloneComponentInterface
 
     // ─── Form wrapping properties ────────────────────────────
     private ?string $formAction = null;
+    private string $formName;
     private string $formMethod = 'POST';
     private bool $formIncludeCsrf = true;
     private ?string $formId = null;
@@ -174,6 +175,7 @@ final class ButtonBuilder implements StandAloneComponentInterface
 
     public function withForm(
         string $action,
+        string $name = 'button-frm',
         string $method = 'POST',
         bool $includeCsrf = true,
         ?string $id = null,
@@ -184,6 +186,7 @@ final class ButtonBuilder implements StandAloneComponentInterface
     ): self {
         $this->formWrapEnabled = true;
         $this->formAction = $action;
+        $this->formName = $name;
         $this->formMethod = strtoupper($method);
         $this->formIncludeCsrf = $includeCsrf;
         $this->formId = $id;
@@ -373,6 +376,7 @@ final class ButtonBuilder implements StandAloneComponentInterface
         $html = $this->htmlBuilder;
 
         $form = $html->form($this->formIncludeCsrf)
+            ->name($this->formName)
             ->action($this->formAction)
             ->method($this->formMethod)
             ->class(...$this->formClasses);

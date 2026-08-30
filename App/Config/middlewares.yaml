@@ -13,4 +13,4 @@ auth: AuthMiddleware
 admin: AdminGroupMiddleware
 cacheGarbageCollector: CacheGarbageCollectionMiddleware
 mergeFlash: MergeFlashIntoAjaxResponseMiddleware
-new_order: CreateNewOrderMiddleware
+validate_cart: ValidateUserCartMiddleware

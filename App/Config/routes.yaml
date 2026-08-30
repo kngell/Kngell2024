@@ -190,15 +190,18 @@ admin_api:
   controller: user-cart
   method: get-cart
   httpMethod: get
+
+/create-order:
+  controller: orders
+  method: create-new-order
+  httpMethod: post
+  middleware: validate_cart
+
 /checkout:
   controller: checkout
   method: index
   httpMethod: get
-/orders/create-new-order:
-  controller: orders
-  method: create-new-order
-  httpMethod: post
-  middleware: new_order
+
 /csrf-token:
   controller: token-resource
   method: provide-token
