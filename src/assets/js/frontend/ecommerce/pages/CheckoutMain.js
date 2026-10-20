@@ -1,111 +1,135 @@
-import BaseFormManager from "js/components/Managers/BaseFormManager";
+import EntityFormManager from "js/components/Managers/EntityFormManager";
+import { initEntityFormManager } from "js/components/Managers/Initialization/initEntityFormManager";
 import CheckoutStepPlugin from "js/Plugins/CheckoutStepPlugin";
 import ContentHandler from "js/core/handlers/ContentHandler";
-class CheckoutMain extends BaseFormManager {
-  constructor(options = {}) {
-    super({
-      resetOnSuccess: options.resetOnSuccess !== undefined ? options.resetOnSuccess : false,
-      resetCustomSelectsOnSuccess: false,
-      notificationConfig: {
-        error: { permanent: true, duration: 8000 },
-        success: { permanent: false, duration: 3000 }
-      },
-      processors: {
+
+const config = {
+  entityKey: "checkout",
+  entityLabel: "Checkout",
+  validationRulesMatch: "checkoutRules",
+  formIdSelector: "#checkoutForm",
+  validationRules: "checkoutRules",
+
+  flash: {
+    selector: ".checkout-form",
+    containerClass: "flash-container checkout-flash",
+    durations: { success: 3000, error: 0, warning: 5000, info: 4000 }
+  },
+
+  baseOptions: {
+    resetOnSuccess: false,
+    resetCustomSelectsOnSuccess: false,
+    processors: {
+      enabled: true,
+      notification: { enabled: true, config: { permanentErrors: true } },
+      redirect: {
         enabled: true,
-        notification: {
-          enabled: true,
-          config: { permanentErrors: true }
-        },
-        redirect: {
-          enabled: true,
-          config: {
-            redirectOnInsert: true,
-            redirectOnUpdate: false,
-            redirectOnDelete: true,
-            operationDelays: {
-              insert: 2000,
-              update: 0,
-              delete: 1500
-            }
-          }
+        config: {
+          redirectOnInsert: true,
+          redirectOnUpdate: false,
+          redirectOnDelete: true,
+          operationDelays: { insert: 2000, update: 0, delete: 1500 }
         }
-      },
-      ...options
-    });
+      }
+    }
+  },
 
-    this.contentHandler = new ContentHandler({
-      feedbackChannel: this.flash,
-      processors: {
-        enabled: true,
-        notification: {
+  hooks: {
+    afterConstruct(manager) {
+      // Build the shared feedback service for BOTH the main form handler
+      // and the secondary step-autosave ContentHandler. Runs before the
+      // plugin chain so the ContentHandler is ready when the plugin init
+      // needs it.
+      const TransportRegistry = require("js/core/feedback/TransportRegistry").default;
+      const FeedbackService = require("js/core/feedback/FeedbackService").default;
+      const InlineFlashTransport =
+        require("js/core/feedback/transports/InlineFlashTransport").default;
+      const ToastTransport = require("js/core/feedback/transports/ToastTransport").default;
+      const SilentTransport = require("js/core/feedback/transports/SilentTransport").default;
+
+      const registry = new TransportRegistry();
+      registry
+        .register(
+          new InlineFlashTransport({
+            selector: config.flash.selector,
+            containerClass: config.flash.containerClass,
+            durations: config.flash.durations
+          })
+        )
+        .register(new ToastTransport({}))
+        .register(new SilentTransport({ logger: manager.logger }));
+
+      manager.feedbackService = new FeedbackService(
+        manager.options.feedbackPolicy || {},
+        null,
+        registry
+      );
+
+      manager.contentHandler = new ContentHandler({
+        feedbackService: manager.feedbackService,
+        processors: {
           enabled: true,
-          config: { permanentErrors: true }
+          redirect: { enabled: false } // steps never redirect
         },
-        redirect: {
-          enabled: false // Steps should not redirect
-        }
-      },
-      enableRedirectProcessor: false
-    });
-
-    // Register checkout step plugin with contentHandler
-    this.registerPlugin(CheckoutStepPlugin, {
-      contentHandler: this.contentHandler,
-      autoSave: options.autoSave !== false,
-      saveDelay: options.saveDelay || 500
-    });
-
-    this.isSubmitting = false;
-  }
-  async _init() {
-    await this.contentHandler.initialize();
-    await super._init();
-
-    if (this.formHandler) {
-      this.logger.debug("CheckoutMain ready with step management");
-    }
-  }
-  getFormSelector() {
-    return 'form#checkoutForm, form[data-validate="true"][data-validation-rules*="checkoutRules"]';
-  }
-
-  getValidationRules() {
-    return "checkoutRules";
-  }
-
-  getDeletionModalConfig() {
-    return {
-      title: "Cancel Checkout",
-      message: "Are you sure you want to cancel your order?",
-      confirmText: "Yes, Cancel Order",
-      cancelText: "No, Continue"
-    };
-  }
-
-  onSuccess(result, context) {
-    this.logger.success("Checkout completed successfully", result);
-
-    if (result.operation === "insert" && result.data?.order_id) {
-      this.logger.info(`Order #${result.data.order_id} created`);
-    }
-
-    super.onSuccess(result, context);
-  }
-
-  onError(error) {
-    this.logger.error("Checkout failed:", error);
-
-    const errorMessage = error.message || JSON.stringify(error);
-    if (errorMessage.includes("payment") || errorMessage.includes("card")) {
-      document.querySelectorAll(".payment-field").forEach((field) => {
-        field.classList.add("error");
+        enableRedirectProcessor: false
       });
+
+      manager.registerPlugin(CheckoutStepPlugin, {
+        contentHandler: manager.contentHandler,
+        autoSave: manager.options.autoSave !== false,
+        saveDelay: manager.options.saveDelay || 500
+      });
+
+      manager.isSubmitting = false;
+    },
+
+    // Async — must finish before super._init() builds the FormHandler
+    // and runs the plugin chain, matching the original ordering.
+    async onInit(manager) {
+      await manager.contentHandler.initialize();
+    },
+
+    afterInit(manager) {
+      if (manager.formHandler) {
+        manager.logger.debug("CheckoutMain ready with step management");
+      }
+    },
+
+    onSuccess(result, manager) {
+      if (result.operation === "insert" && result.data?.order_id) {
+        manager.logger.info(`Order #${result.data.order_id} created`);
+      }
+    },
+
+    onError(error, manager) {
+      const errorMessage = error.message || JSON.stringify(error);
+      if (errorMessage.includes("payment") || errorMessage.includes("card")) {
+        document
+          .querySelectorAll(".payment-field")
+          .forEach((field) => field.classList.add("error"));
+      }
+    },
+
+    getDeletionModalConfig() {
+      return {
+        title: "Cancel Checkout",
+        message: "Are you sure you want to cancel your order?",
+        confirmText: "Yes, Cancel Order",
+        cancelText: "No, Continue"
+      };
+    },
+
+    onDestroy(manager) {
+      manager.contentHandler?.destroy();
+      manager.contentHandler = null;
     }
-
-    super.onError(error);
   }
+};
 
-  // ─── Public API ─────────────────────────────────────────────
+class CheckoutMain extends EntityFormManager {
+  constructor(options = {}) {
+    super(config, options);
+  }
 
   getStepService() {
     const plugin = this.getPlugin("CheckoutStepPlugin");
@@ -115,29 +139,8 @@ class CheckoutMain extends BaseFormManager {
   getContentHandler() {
     return this.contentHandler;
   }
-
-  destroy() {
-    if (this.contentHandler) {
-      this.contentHandler.destroy();
-      this.contentHandler = null;
-    }
-    super.destroy();
-  }
 }
 
-function initCheckout() {
-  try {
-    const checkout = new CheckoutMain();
-    checkout._init().catch((error) => {
-      console.error("Failed to initialize CheckoutMain:", error);
-    });
-  } catch (error) {
-    console.error("Failed to create CheckoutMain instance:", error);
-  }
-}
+initEntityFormManager(CheckoutMain, {}, "checkoutMainInstance");
 
-if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", initCheckout);
-} else {
-  initCheckout();
-}
+export default CheckoutMain;

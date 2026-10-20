@@ -43,6 +43,7 @@ abstract class AbstractFooterRepository extends Repository
         }
 
         $queryBuilder->build();
+        // $this->debugSql($qb);
     }
 
     public function count(array $conditions): void

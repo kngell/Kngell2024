@@ -11,6 +11,8 @@ interface SqlSelectQueryBuilderInterface extends SqlQueryBuilderInterface, SqlCo
     // =============================================
     public function select(string ...$columns): static;
 
+    public function forUpdate(): static;
+
     public function distinct(bool $enable = true): static;
 
     public function distinctCount(bool $enable = true): static;

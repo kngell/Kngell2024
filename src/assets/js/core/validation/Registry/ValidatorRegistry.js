@@ -27,6 +27,9 @@ import AcceptedValidator from "js/core/validation/Validators/AcceptedValidator";
 import InValidator from "js/core/validation/Validators/InValidator";
 import SizeValidator from "js/core/validation/Validators/SizeValidator";
 import EmailValidator from "js/core/validation/Validators/EmailValidator";
+import ListValidator from "js/core/validation/Validators/ListValidator";
+import MapValidator from "js/core/validation/Validators/MapValidator";
+import MinItemsValidator from "js/core/validation/Validators/MinItemsValidator";
 
 export default class ValidatorRegistry {
   static validators = {
@@ -43,6 +46,7 @@ export default class ValidatorRegistry {
     gte: GteValidator,
     array: ArrayValidator,
     max_items: MaxItemsValidator,
+    min_items: MinItemsValidator,
     items: ItemsValidator,
     file_size: FileSizeValidator,
     upload_limit: UploadLimitValidator,
@@ -59,7 +63,9 @@ export default class ValidatorRegistry {
     accepted: AcceptedValidator,
     in: InValidator,
     size: SizeValidator,
-    email: EmailValidator
+    email: EmailValidator,
+    map: MapValidator,
+    list: ListValidator
   };
 
   static getValidator(ruleName) {

@@ -19,10 +19,6 @@ class ContentBlockPageController extends Controller
 
         $this->pageTitle($blockType->getPageTitle() ?? 'Add Content Block');
 
-        // Store in session for consistency across requests
-        $this->session->set('current_block_type', $type);
-        $this->session->set('current_block_id', null);
-
         $decorator = $this->decorate(
             FormDecorator::class,
             $this,
@@ -51,7 +47,7 @@ class ContentBlockPageController extends Controller
         }
 
         if (empty($values)) {
-            $this->flash->add('Content block no longer available', FlashType::WARNING);
+            $this->flash->add('Content block no longer available', MessageType::WARNING);
             return $this->redirect(ContentBlockLinks::getListRoute($blockType));
         }
 

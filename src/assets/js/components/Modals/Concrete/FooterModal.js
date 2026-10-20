@@ -48,8 +48,8 @@ export default class FooterModal extends BaseFormModal {
       );
     }
 
-    // Extract callbacks
-    const { onSuccess, onError, ...restOptions } = options;
+    // Extract callbacks and feedbackChannel (centralized, per-component override allowed)
+    const { onSuccess, onError, feedbackChannel, ...restOptions } = options;
 
     super(`Footer${capitalize(type)}Modal`, {
       ...restOptions,
@@ -64,6 +64,7 @@ export default class FooterModal extends BaseFormModal {
       autoBindTriggers: false,
       lazyInit: true,
       cacheModalContent: true,
+
       onSuccess: onSuccess || null,
       onError: onError || null,
       enableRedirectProcessor: false
@@ -75,6 +76,8 @@ export default class FooterModal extends BaseFormModal {
     this._modalContentCache = null;
     this._isInitialized = false;
     this._openPromise = null;
+    // Keep reference for direct fallback (BaseFormModal stores _parentFeedbackChannel)
+    this._footerFeedbackChannel = feedbackChannel || this._parentFeedbackChannel || null;
   }
 
   async initialize() {
@@ -144,12 +147,15 @@ export default class FooterModal extends BaseFormModal {
 
       if (!result) {
         result = await this._fetchModalContent(modalUrl);
-        this._cacheModalContent(modalUrl, result);
+        // Only cache successful modal HTML, never cache error responses (e.g. column-filter=all)
+        if (result && result.success !== false) {
+          this._cacheModalContent(modalUrl, result);
+        }
       }
 
       if (result.success === false) {
         this.logger.warn(`Failed to load ${this.type} modal:`, result.error);
-        this._handleError(result.error);
+        this._handleError(result.error, result);
         return;
       }
 
@@ -258,7 +264,8 @@ export default class FooterModal extends BaseFormModal {
   }
 
   _getCacheKey(url) {
-    return url.split("?")[0];
+    // Include query string - modal content varies by column-filter etc.
+    return url;
   }
 
   clearCache() {
@@ -266,21 +273,19 @@ export default class FooterModal extends BaseFormModal {
     this.logger.debug(`Cache cleared for ${this.type} modal`);
   }
 
-  _handleError(message) {
-    document.dispatchEvent(
-      new CustomEvent("entity:save-error", {
-        detail: {
-          error: {
-            message: `Failed to load ${this.type} form: ${message}`,
-            original: { error: message, modalType: this.type }
-          },
-          operation: "load",
-          context: { modalType: this.type }
-        }
-      })
-    );
+  _handleError(message, result = null) {
+    const flash = result?.flash || null; // legacy server field — safe to read, becomes extra payload
+    const serverMessage = flash?.message || message || "An error occurred";
+    const detailMessage = flash ? serverMessage : `Failed to load ${this.type} form: ${message}`;
 
-    this.logger.error(`Modal error [${this.type}]:`, message);
+    this.feedbackOrchestrator.handleError({
+      scenario: "open",
+      modal: this,
+      error: new Error(detailMessage),
+      result: result || { error: detailMessage }
+    });
+
+    this.logger.error(`Modal error [${this.type}]:`, detailMessage);
   }
   async openModalWithUrl(url) {
     await this.initialize();
@@ -377,17 +382,19 @@ export default class FooterModal extends BaseFormModal {
           if (result?.success === true && result?.data) {
             try {
               document.dispatchEvent(
-                new CustomEvent(this.entityEventName, {
+                new CustomEvent("modal:save", {
                   detail: {
+                    modalType: this.modalType || this.type,
+                    entityType: this.entityType,
                     [this.entityType]: result.data,
                     result: result,
-                    modalType: this.type
+                    operation: "save"
                   },
                   bubbles: true
                 })
               );
             } catch (error) {
-              this.logger.error(`Failed to dispatch ${this.entityEventName}:`, error);
+              this.logger.error(`Failed to dispatch modal:save:`, error);
             }
           }
         }

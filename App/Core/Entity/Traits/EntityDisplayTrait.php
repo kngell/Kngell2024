@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 trait EntityDisplayTrait
 {
-    private function getEntityId(Entity $entity): string
+    private function getEntityId(Object $entity): string
     {
         if (method_exists($entity, 'getPublicId')) {
             return $entity->getPublicId()->toString();

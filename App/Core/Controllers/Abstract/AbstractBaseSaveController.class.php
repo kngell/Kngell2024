@@ -4,25 +4,25 @@ declare(strict_types=1);
 
 abstract class AbstractBaseSaveController extends Controller
 {
-    use ResolveBlockTypeTrait;
-
     public function __construct(
-        protected SaveServiceInterface $saveService,
-        protected SaveWorflowService $saveWorkflow,
+        protected ?SaveServiceInterface $saveService,
+        protected SaveWorkflowService $saveWorkflow,
         FormCreatorService $frm,
     ) {
         $this->layout(NavbarType::ADMIN);
         $this->frm = $frm;
     }
 
-    final public function index(): Response
+    public function index(?string $type = null, array $data = []): Response
     {
-        $this->resolveBlockType();
-        $this->saveService->setBlockType($this->blockType);
+        if ($this->saveService === null) {
+            throw new RuntimeException('SaveService not resolved — ensure entity config provides save_service.');
+        }
 
         $result = $this->saveWorkflow->handle(
             request: $this->request,
             saveService: $this->saveService,
+            data: $data,
         );
 
         return $this->respondFromWorkflowResult($result);
@@ -42,36 +42,38 @@ abstract class AbstractBaseSaveController extends Controller
             OperationStatus::SUCCESS => $this->respondToSuccessfulSave($result, $isAjax),
 
             OperationStatus::VALIDATION_ERROR => $this->respondError(
-                isAjax: $isAjax,
-                message: $result->message,
-                redirect: $result->redirectUrl,
-                flashType: FlashType::DANGER,
-                statusCode: $result->statusCode,
-                extraData: [
-                    'errors' => $result->errors,
-                ],
+                isAjax:       $isAjax,
+                message:      $result->message,
+                redirect:     $result->redirectUrl,
+                messageType:  MessageType::ERROR,
+                statusCode:   $result->statusCode,
+                extraData:    ['errors' => $result->errors],
+                operation:    $result->operationType,
             ),
 
             OperationStatus::FILE_STORAGE_ERROR,
             OperationStatus::DATABASE_ERROR => $this->respondError(
-                isAjax: $isAjax,
-                message: $result->message,
-                redirect: $result->redirectUrl,
-                statusCode: $result->statusCode,
-                extraData: $result->extraData,
+                isAjax:      $isAjax,
+                message:     $this->buildDatabaseErrorMessage($result),
+                redirect:    $result->redirectUrl,
+                statusCode:  $result->statusCode,
+                extraData:   $result->extraData,
+                operation:   $result->operationType,
             ),
 
             OperationStatus::NO_DATA => $this->respondError(
-                isAjax: $isAjax,
-                message: $result->message,
-                redirect: $result->redirectUrl,
+                isAjax:    $isAjax,
+                message:   $result->message,
+                redirect:  $result->redirectUrl,
+                operation: $result->operationType,
             ),
 
             default => $this->respondError(
-                isAjax: $isAjax,
-                message: 'Unexpected save result.',
-                redirect: $this->navigationHistory->getRedirectUrl() ?? '/',
-                statusCode: HttpStatusCode::HTTP_INTERNAL_SERVER_ERROR,
+                isAjax:      $isAjax,
+                message:     'Unexpected save result.',
+                redirect:    $this->navigationHistory->getRedirectUrl() ?? '/',
+                statusCode:  HttpStatusCode::HTTP_INTERNAL_SERVER_ERROR,
+                operation:   $result->operationType,
             ),
         };
     }
@@ -80,22 +82,34 @@ abstract class AbstractBaseSaveController extends Controller
         SaveResult $result,
         bool $isAjax,
     ): Response {
-        $flashType = $result->anythingChanged
-            ? FlashType::SUCCESS
-            : FlashType::INFO;
+        $messageType = $result->anythingChanged
+            ? MessageType::SUCCESS
+            : MessageType::INFO;
 
         $redirectUrl = $result->redirectUrl
             ?: $this->navigationHistory->getRedirectUrl();
 
+        return $this->respondSuccess(
+            isAjax:          $isAjax,
+            message:         $result->message,
+            redirect:        $redirectUrl,
+            messageType:     $messageType,
+            extraData:       $result->extraData,
+            feedbackOptions: FeedbackOptions::persistent(10000),
+            operation:       $result->operationType,
+        );
+    }
+
+    private function buildDatabaseErrorMessage(SaveResult $result): string
+    {
         $message = $result->message;
 
-        return $this->respondSuccess(
-            isAjax: $isAjax,
-            message: $message,
-            redirect: $redirectUrl,
-            flashType: $flashType,
-            extraData: $result->extraData,
-            flashOptions: ['duration' => 10000],
-        );
+        // In development, surface the actual listener/DB exception so /admin/category-page/add shows why rollback happened
+        $debug = $result->extraData['debug_message'] ?? $result->exception?->getMessage();
+        if ($debug && (($_ENV['APP_ENV'] ?? '') === 'development')) {
+            $message .= ' ' . $debug;
+        }
+
+        return $message;
     }
 }

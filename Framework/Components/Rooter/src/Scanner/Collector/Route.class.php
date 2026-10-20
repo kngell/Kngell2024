@@ -45,27 +45,44 @@ final class Route
         return strtolower($this->httpMethod) === strtolower((string) $httpMethod);
     }
 
-    /**
-     * Check if route has middleware.
-     */
     public function hasMiddleware(): bool
     {
         return !empty($this->middleware);
     }
 
-    /**
-     * Check if route has response body configuration.
-     */
     public function hasResponseBody(): bool
     {
         return $this->responseBody !== null;
     }
 
-    /**
-     * Check if route has response status configuration.
-     */
     public function hasResponseStatus(): bool
     {
         return $this->responseStatus !== null;
+    }
+
+    public function withController(?string $controller): self
+    {
+        return new self(
+            path: $this->path,
+            controller: $controller,
+            method: $this->method,
+            httpMethod: $this->httpMethod,
+            middleware: $this->middleware,
+            responseBody: $this->responseBody,
+            responseStatus: $this->responseStatus,
+        );
+    }
+
+    public function withMethod(?string $method): self
+    {
+        return new self(
+            path: $this->path,
+            controller: $this->controller,
+            method: $method,
+            httpMethod: $this->httpMethod,
+            middleware: $this->middleware,
+            responseBody: $this->responseBody,
+            responseStatus: $this->responseStatus,
+        );
     }
 }

@@ -39,9 +39,7 @@ class ProductShowModel extends Model
 
     public function getAllProductKeys(int $page, int $perPage): array
     {
-        $ids = $this->ids($page, $perPage, ['deleted_at IS NULL']);
-        $this->entiKeyField = $ids->getEntityKeyField();
-        return $ids->asArray();
+        return $this->getAllAdminKeys($page, $perPage, ['deleted_at' => 'IS NULL']);
     }
 
     public function count(array $conditions = []): int

@@ -38,24 +38,39 @@ class DependencyResolver
         $this->autoWiring = $enabled;
     }
 
-    /**
-     * Resolve constructor dependencies for a class.
-     */
     public function resolveConstructorDependencies(
         ReflectionMethod $constructor,
         array $parameters = [],
         ?BindingDefinition $binding = null,
     ): array {
-        $dependencies = [];
         $bindingParameters = $binding?->parameters ?? [];
-        $allParameters = array_merge($this->globalParameters, $bindingParameters, $parameters);
 
+        $dependencies = [];
         foreach ($constructor->getParameters() as $parameter) {
-            $dependencies[] = $this->resolveDependency($parameter, $allParameters);
+            $dependencies[] = $this->resolveDependency(
+                parameter:         $parameter,
+                bindingParameters: $bindingParameters,
+                globalParameters:  $this->globalParameters,
+                explicitOverrides: $parameters,
+            );
         }
-
         return $dependencies;
     }
+    // public function resolveConstructorDependencies(
+    //     ReflectionMethod $constructor,
+    //     array $parameters = [],
+    //     ?BindingDefinition $binding = null,
+    // ): array {
+    //     $dependencies = [];
+    //     $bindingParameters = $binding?->parameters ?? [];
+    //     $allParameters = array_merge($this->globalParameters, $bindingParameters, $parameters);
+
+    //     foreach ($constructor->getParameters() as $parameter) {
+    //         $dependencies[] = $this->resolveDependency($parameter, $allParameters);
+    //     }
+
+    //     return $dependencies;
+    // }
 
     /**
      * Resolve method dependencies for a callable.
@@ -73,48 +88,86 @@ class DependencyResolver
         return $dependencies;
     }
 
-    /**
-     * Resolve a single dependency parameter.
-     */
-    private function resolveDependency(ReflectionParameter $parameter, array $parameters = []): mixed
-    {
+    private function resolveDependency(
+        ReflectionParameter $parameter,
+        array $bindingParameters = [],
+        array $globalParameters = [],
+        array $explicitOverrides = [],
+    ): mixed {
         $name = $parameter->getName();
+        $pos = $parameter->getPosition();
         $type = $parameter->getType();
 
-        // Check if parameter is provided explicitly
-        if (array_key_exists($name, $parameters)) {
-            return $parameters[$name];
+        // 1. Explicit override by name
+        if (array_key_exists($name, $explicitOverrides)) {
+            return $explicitOverrides[$name];
         }
 
-        // Check positional parameters
-        if (isset($parameters[$parameter->getPosition()])) {
-            return $parameters[$parameter->getPosition()];
+        // 2. Explicit override by position
+        if (array_key_exists($pos, $explicitOverrides)) {
+            return $explicitOverrides[$pos];
         }
 
-        // Handle typed parameters
-        if ($type instanceof ReflectionNamedType) {
-            if ($parameter->isVariadic()) {
-                return $this->resolveVariadicDependency($type->getName());
+        // 3. Binding parameter by name
+        if (array_key_exists($name, $bindingParameters)) {
+            return $bindingParameters[$name];
+        }
+
+        // 4. Binding parameter by position
+        if (array_key_exists($pos, $bindingParameters)) {
+            return $bindingParameters[$pos];
+        }
+
+        // 5. Variadic class-typed parameter → use tags
+        if ($type instanceof ReflectionNamedType
+            && !$type->isBuiltin()
+            && $parameter->isVariadic()
+        ) {
+            return $this->resolveVariadicDependency($type->getName());
+        }
+
+        // 6. Class-typed parameter → resolve by type
+        if ($type instanceof ReflectionNamedType && !$type->isBuiltin()) {
+            $class = $type->getName();
+
+            if (class_exists($class) || interface_exists($class) || $this->container->has($class)) {
+                try {
+                    return $this->container->resolve($class);
+                } catch (Throwable $e) {
+                    if ($parameter->isDefaultValueAvailable()) {
+                        return $parameter->getDefaultValue();
+                    }
+                    if ($parameter->allowsNull()) {
+                        return null;
+                    }
+                    throw $e;
+                }
             }
-            return $this->resolveTypedDependency($parameter, $type);
         }
 
-        // Handle union types
+        // 7. Global parameter by name (scalar / untyped fallback)
+        if (array_key_exists($name, $globalParameters)) {
+            $typeName = $type instanceof ReflectionNamedType ? $type->getName() : 'mixed';
+            return $this->castToType($globalParameters[$name], $typeName);
+        }
+
+        // 8. Builtin typed resolution
+        if ($type instanceof ReflectionNamedType && $type->isBuiltin()) {
+            return $this->resolveBuiltinType($parameter, $type->getName());
+        }
+
+        // 9. Union / intersection
         if ($type instanceof ReflectionUnionType) {
             return $this->resolveUnionTypeDependency($parameter, $type);
         }
-
-        // Handle intersection types (PHP 8.1+)
         if ($type instanceof ReflectionIntersectionType) {
             return $this->resolveIntersectionTypeDependency($parameter, $type);
         }
 
-        // Try default value
+        // 10. Defaults / nullable
         if ($parameter->isDefaultValueAvailable()) {
             return $parameter->getDefaultValue();
         }
-
-        // Allow null if nullable
         if ($parameter->allowsNull()) {
             return null;
         }
@@ -124,6 +177,55 @@ class DependencyResolver
             "Cannot resolve parameter [{$name}]",
         );
     }
+
+    // private function resolveDependency(ReflectionParameter $parameter, array $parameters = []): mixed
+    // {
+    //     $name = $parameter->getName();
+    //     $type = $parameter->getType();
+
+    //     // Check if parameter is provided explicitly
+    //     if (array_key_exists($name, $parameters)) {
+    //         return $parameters[$name];
+    //     }
+
+    //     // Check positional parameters
+    //     if (isset($parameters[$parameter->getPosition()])) {
+    //         return $parameters[$parameter->getPosition()];
+    //     }
+
+    //     // Handle typed parameters
+    //     if ($type instanceof ReflectionNamedType) {
+    //         if ($parameter->isVariadic()) {
+    //             return $this->resolveVariadicDependency($type->getName());
+    //         }
+    //         return $this->resolveTypedDependency($parameter, $type);
+    //     }
+
+    //     // Handle union types
+    //     if ($type instanceof ReflectionUnionType) {
+    //         return $this->resolveUnionTypeDependency($parameter, $type);
+    //     }
+
+    //     // Handle intersection types (PHP 8.1+)
+    //     if ($type instanceof ReflectionIntersectionType) {
+    //         return $this->resolveIntersectionTypeDependency($parameter, $type);
+    //     }
+
+    //     // Try default value
+    //     if ($parameter->isDefaultValueAvailable()) {
+    //         return $parameter->getDefaultValue();
+    //     }
+
+    //     // Allow null if nullable
+    //     if ($parameter->allowsNull()) {
+    //         return null;
+    //     }
+
+    //     throw ContainerException::cannotResolve(
+    //         $parameter->getDeclaringClass()?->getName() ?? 'unknown',
+    //         "Cannot resolve parameter [{$name}]",
+    //     );
+    // }
 
     private function resolveVariadicDependency(string $typeName): LazyTagCollection
     {

@@ -1,4 +1,6 @@
-@use "src/assets/css/globals/mixins" as *;
+@use "css/globals/variables" as *;
+@use "css/globals/functions" as *;
+@use "css/globals/mixins" as *;
 
 @include flash-message();
 form {
@@ -7,23 +9,37 @@ form {
     display: flex;
     flex-direction: column;
     justify-content: flex-start;
-    align-items: center;
+    align-items: stretch;
     gap: 1.6rem;
     width: 100%;
 
     &__header {
       @include form-section-header();
     }
+
     &__body {
       display: flex;
       padding: 1.6rem 2.4rem;
       flex-direction: column;
       justify-content: flex-start;
-      align-items: flex-start;
+      align-items: stretch;
       gap: 1.6rem;
+      width: 100%;
+      // background: $color-white;
+      // border-radius: $radius-m;
+      // box-shadow: $shadow-s;
+      // border: 1px solid $gray-100;
+    }
+
+    &__footer {
+      display: flex;
+      padding: 1rem 2.4rem;
+      justify-content: flex-end;
+      gap: 1rem;
       width: 100%;
     }
   }
+
   .column {
     display: flex;
     flex-direction: column;
@@ -46,6 +62,36 @@ form {
       flex-direction: row;
       justify-content: center;
       align-items: flex-start;
+    }
+  }
+  .form-grid {
+    display: grid;
+    gap: 1.24rem;
+
+    &--two-columns {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    &--three-columns {
+      grid-template-columns: 1fr 1fr 1fr;
+    }
+
+    &--four-columns {
+      grid-template-columns: 2fr 1fr 1fr auto;
+      align-items: end;
+    }
+    @include respond-below(lg) {
+      &--three-columns,
+      &--four-columns {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+    @include respond-below(md) {
+      &--two-columns,
+      &--three-columns,
+      &--four-columns {
+        grid-template-columns: 1fr;
+      }
     }
   }
 }

@@ -39,7 +39,7 @@ class RequireLoginMiddleware extends AbstractMiddleware implements MiddlewareInt
         $session = $this->flash->getSession();
         $currentUri = $request->get('request_uri');
 
-        $this->flash->add('Please Login to access that page', FlashType::INFO);
+        $this->flash->add('Please Login to access that page', MessageType::INFO);
 
         // Save current URL for redirection after login (only for GET requests)
         if ($request->getMethod() !== HttpMethod::POST) {

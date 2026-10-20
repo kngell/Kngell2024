@@ -21,10 +21,10 @@
 ) {
   width: $size;
   height: $size;
-  flex-shrink: $flex-shrink;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: $flex-shrink;
 
   @if $padding != false {
     padding: $padding;

@@ -1,0 +1,64 @@
+# User Address entity — generic-safe (simple shape).
+plural: user_addresses
+displayName: User Address
+basePath: /admin/user-address-page
+
+cache:
+  folder: user_address
+  subFolder: user_address_section
+  pageTtl: 3600
+  entityTtl: 3600
+
+crud:
+  validator: UserAddressDeleteValidator
+  linksEnum: FooterLinks
+  eventClass: NullEvent
+  validationRules: userAddressRules
+  modelClass: UserAddressModel
+  # omitted saveService/deleteService/tableFactory/adapterClass => generic fallback
+
+form:
+  title: User Address Manager
+  breadcrumbs: [Dashboard, Users, Addresses]
+  formId: user-address-form__id
+  formName: user-address-frm
+  formClass: [user-address-frm]
+  formContainerClass: [user-address__body]
+  footerClass: [user-address__footer]
+  template: /main_form
+  submitText: Save Address
+  submitIcon: icon-save
+  showProgressBar: false
+  displayKey: mainForm
+  defaultInputLayoutName: input
+  defaultSectionIcon: icon-location
+  customAttributes:
+    data-validate: "true"
+    data-validation-rules: userAddressRules
+    data-form-type: user_address
+  assets:
+    js:
+      - js/librairies/librairy
+      - js/backend/main/main
+    css:
+      - css/librairies/librairy
+      - css/backend/admin/admin
+    sectionClass: user_address
+
+table:
+  caption: User addresses — street, city and actions.
+  assets:
+    js:
+      - js/librairies/librairy
+      - js/backend/main/main
+      - js/backend/pages/table-list
+    css:
+      - css/librairies/librairy
+      - css/backend/admin/admin
+      - css/backend/admin/pages/table-list
+    sectionClass: user_address
+
+adapter:
+  sort:
+    created_at: DESC
+  searchFields: [street, city, postcode]

@@ -4,54 +4,25 @@ declare(strict_types=1);
 
 class EntityDependenciesFactory implements EntityDependenciesFactoryInterface
 {
-    private const CACHE_TTL = 3600;
-
     private array $instances = [];
     private ?EntityFactoryInterface $entityFactory = null;
-    private ?TypePresenterFactoryInterface $typePresenterFactory = null;
 
     public function __construct(
         private TypeNormalizerInterface $normalizer,
-        ?TypePresenterFactoryInterface $typePresenterFactory,
-        private ?Closure $typePresenterFactoryCreator,
+        private TypePresenterFactoryProviderInterface $presenterProvider,
         private EntityIdentityMap $identityMap,
+        private RegionContextProviderInterface $provider,
     ) {
-        if ($typePresenterFactory !== null) {
-            $this->typePresenterFactory = $typePresenterFactory;
-        }
     }
 
-    public function getTypePresenterFactory(): TypePresenterFactoryInterface
+    public function getTypePresenterFactory(): ?TypePresenterFactoryInterface
     {
-        if ($this->typePresenterFactory === null) {
-            // Try to create it using the creator closure
-            if ($this->typePresenterFactoryCreator !== null) {
-                try {
-                    $this->typePresenterFactory = ($this->typePresenterFactoryCreator)();
-                } catch (Throwable $e) {
-                    throw new RuntimeException(
-                        'Failed to create TypePresenterFactory: ' . $e->getMessage(),
-                        0,
-                        $e,
-                    );
-                }
-            }
-
-            if ($this->typePresenterFactory === null) {
-                // If still null, create a stub factory
-            }
-        }
-
-        return $this->typePresenterFactory;
+        return $this->instances[TypePresenterFactory::class] ??= $this->presenterProvider->getPresenterFactory();
     }
 
     public function getTransformer(): EntityToArrayTransformerInterface
     {
-        return $this->instances[EntityToArrayTransformerInterface::class] ??=
-            new EntityToArrayTransformer(
-                $this->getTypePresenterFactory(),
-                $this->normalizer,
-            );
+        return $this->instances[EntityToArrayTransformerInterface::class] ??= $this->createTransformer();
     }
 
     public function getMapper(): EntityMapperInterface
@@ -94,19 +65,12 @@ class EntityDependenciesFactory implements EntityDependenciesFactoryInterface
         return $this->entityFactory;
     }
 
-    public function setTypePresenterFactory(TypePresenterFactoryInterface $factory): void
+    private function createTransformer(): EntityToArrayTransformerInterface
     {
-        $this->typePresenterFactory = $factory;
-
-        // Recreate transformer if it already exists
-        if (isset($this->instances[EntityToArrayTransformerInterface::class])) {
-            unset($this->instances[EntityToArrayTransformerInterface::class]);
-        }
-    }
-
-    public function setTypePresenterFactoryCreator(Closure $creator): void
-    {
-        $this->typePresenterFactoryCreator = $creator;
-        $this->typePresenterFactory = null; // Reset so it will be created with new creator
+        return new EntityToArrayTransformer(
+            $this->getTypePresenterFactory(),
+            $this->normalizer,
+            $this->provider->getRegionContext(),
+        );
     }
 }

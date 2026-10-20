@@ -177,6 +177,35 @@ class Repository implements RepositoryInterface
         }
     }
 
+    public function findLockForUpdate(array $conditions = [], ?int $limit = null, ?int $offset = null, array $columns = []): void
+    {
+        if (empty($conditions)) {
+            throw new RepositoryInvalidArgumentException(
+                'findLockForUpdate refuses to run without conditions.',
+            );
+        }
+
+        try {
+            $qb = $this->em->createQueryBuilder();
+            $select = $qb->select($columns);
+            $this->applyMixedConditions($select, $conditions);
+
+            $select->forUpdate();
+
+            if ($limit !== null) {
+                $select->limit($limit);
+            }
+
+            $select->build();
+        } catch (Throwable $th) {
+            throw new RepositoryException(
+                'Failed to lock row(s): ' . $th->getMessage(),
+                0,
+                $th,
+            );
+        }
+    }
+
     public function showColumns(string $tableName): void
     {
         try {

@@ -2,55 +2,53 @@
 
 declare(strict_types=1);
 
-use Dom\Entity;
 use Psr\Log\LoggerInterface;
 
-final readonly class ContainerClassRegistrator
+final class ContainerClassRegistrator
 {
-    private function __construct()
-    {
+    public function __construct(
+        private readonly App $app,
+    ) {
     }
 
-    public static function register(App &$app): void
+    public function register(): void
     {
         // Register regular bindings
-        foreach (self::bindClasses() as $abstract => $concrete) {
-            self::registerClass($abstract, $concrete, 'bind', $app);
+        foreach ($this->bindClasses() as $abstract => $concrete) {
+            $this->registerClass($abstract, $concrete, 'bind');
         }
 
         // Register singleton bindings
-        foreach (self::singletonClasses($app) as $abstract => $concrete) {
-            self::registerClass($abstract, $concrete, 'singleton', $app);
+        foreach ($this->singletonClasses() as $abstract => $concrete) {
+            $this->registerClass($abstract, $concrete, 'singleton');
         }
 
-        // Register tagged services for better organization
-        self::registerTaggedServices($app);
+        // Register tagged services
+        $this->registerTaggedServices();
 
-        // Set up aliases for commonly used services
-        self::registerAliases($app);
+        // Set up aliases
+        $this->registerAliases();
 
         // Set up global parameters
-        self::registerGlobalParameters($app);
+        $this->registerGlobalParameters();
     }
 
-    private static function registerClass(string $abstract, mixed $concrete, string $function, App $app): void
+    private function registerClass(string $abstract, mixed $concrete, string $function): void
     {
         if (is_array($concrete) || $concrete instanceof Closure) {
-            list($class, $args) = self::params($concrete, $abstract);
+            [$class, $args] = $this->params($concrete, $abstract);
 
             if ($concrete instanceof Closure) {
-                // Use factory binding for closures
-                $app->factory($abstract, $concrete);
+                $this->app->factory($abstract, $concrete);
             } else {
-                // Use parameter binding for arrays
-                $app->$function($abstract, $class, $function === 'singleton', $args);
+                $this->app->$function($abstract, $class, $function === 'singleton', $args);
             }
         } else {
-            $app->$function($abstract, $concrete);
+            $this->app->$function($abstract, $concrete);
         }
     }
 
-    private static function params(array|Closure $concrete, string $abstract): array
+    private function params(array|Closure $concrete, string $abstract): array
     {
         if ($concrete instanceof Closure) {
             return [$abstract, $concrete];
@@ -70,9 +68,14 @@ final readonly class ContainerClassRegistrator
         return [$class, $concrete];
     }
 
-    private static function bindClasses(): array
+    private function bindClasses(): array
     {
         return [
+            // ========================================
+            // APP GLOBAL FEATURES
+            // ========================================
+            FormValueIdExtractorInterface::class => FormValueIdExtractor::class,
+            RulesFileLoaderInterface::class => RulesFileLoader::class,
             // ========================================
             // API & HTTP CLIENTS
             // ========================================
@@ -137,12 +140,27 @@ final readonly class ContainerClassRegistrator
             ModelUtilityInterface::class => ModelUtility::class,
             ModelFactoryInterface::class => DefaultModelFactory::class,
             ModelContextInterface::class => ModelContext::class,
-            UserModel::class => UserModel::class,
+
+            // ========================================
+            // DATA PERSISTENCE
+            // ========================================
+            DataPersistenceServiceInterface::class => DataPersistenceService::class,
+            SaveWorkflowServiceInterface::class => SaveWorkflowService::class,
+
+            // ========================================
+            // ORDERS
+            // ========================================
+            OrderServiceInterface::class => OrderService::class,
+            // ========================================
+            // INVENTORY
+            // ========================================
+            InventoryServiceInterface::class => InventoryService::class,
         ];
     }
 
-    private static function singletonClasses(App $app): array
+    private function singletonClasses(): array
     {
+        $app = $this->app;
         return [
             // ========================================
             // 1. CACHE SYSTEMS
@@ -189,25 +207,25 @@ final readonly class ContainerClassRegistrator
             EntityFactoryInterface::class => EntityFactory::class,
             EntityDataSerializerInterface::class => EntityCacheDataSerializer::class,
             EntityCacheKeyGeneratorInterface::class => EntityCacheKeyGenerator::class,
-            EntityDependenciesFactoryInterface::class => function () use ($app) {
-                return new EntityDependenciesFactory(
-                    $app->get(TypeNormalizerInterface::class),
-                    null,
-                    function () use ($app) {
-                        return new TypePresenterFactory(
-                            $app->get(TranslatorServiceInterface::class),
-                            $app->get(ObfuscatorManager::class),
-                            $app->get(RegionContextInterface::class),
-                            $app->get(MoneyPresenter::class),
-                        );
-                    },
-                    $app->get(EntityIdentityMap::class),
+
+            TypePresenterFactoryProviderInterface::class => function () use ($app) {
+                return new LazyTypePresenterFactoryProvider(
+                    fn () => $app->get(TypePresenterFactoryResolver::class),
                 );
             },
+
+            RegionContextProviderInterface::class => function () use ($app) {
+                return new LazyRegionContextProvider(
+                    fn () => $app->get(RegionContextFactory::class),
+                );
+            },
+
+            EntityDependenciesFactoryInterface::class => EntityDependenciesFactory::class,
 
             // ========================================
             // 5. DATA PROVIDERS & RESOLVERS
             // ========================================
+
             RegionDataProviderInterface::class => RegionDataProvider::class,
             CurrencyResolverInterface::class => CurrencyResolver::class,
             CurrencyCodeProviderInterface::class => CurrencyCodeProvider::class,
@@ -216,8 +234,8 @@ final readonly class ContainerClassRegistrator
                     localeModel: $app->get(RegionLocaleModel::class),
                     regionLocaleModel: $app->get(RegionLocaleMappingModel::class),
                     regionModel: $app->get(RegionModel::class),
-                    defaultLocale: $app->getAppConfig()->getConfig()['default_locale'],
-                    builtinLocaleData: $app->getAppConfig()->getConfig()['builtin_locale_data'],
+                    defaultLocale: $app->getAppConfig()->getDefaultLocale(),   // ← typed accessor
+                    builtinLocaleData: $app->getAppConfig()->getBuiltinLocaleData(), // ← typed accessor
                     cache: $app->get('locale.cache'),
                 );
             },
@@ -225,6 +243,19 @@ final readonly class ContainerClassRegistrator
             // ========================================
             // 6. REGION CONTEXT
             // ========================================
+            RegionResolver::class => function () use ($app): RegionResolver {
+                $contexts = $app->isCli() ? [] : $app->tagged('contexts');
+
+                return new RegionResolver(
+                    $app->get(CacheInterface::class),
+                    ...$contexts,
+                );
+            },
+            RegionContextConfig::class => function () use ($app): RegionContextConfig {
+                return $app->getAppConfig()->getRegionContextConfig();
+            },
+
+            TaxPolicyInterface::class => DefaultTaxPolicy::class,
             RegionContextInterface::class => RegionContext::class,
 
             // ========================================
@@ -232,7 +263,7 @@ final readonly class ContainerClassRegistrator
             // ========================================
             ValidatorInterface::class => Validator::class,
             HashInterface::class => [Hash::class, function () use ($app) {
-                return $app->getAppConfig()->getConfig()['security'];
+                return $app->getAppConfig()->getSecurityConfig();
             }],
             TokenInterface::class => Token::class,
             ListenerResolverInterface::class => ListenerResolver::class,
@@ -321,11 +352,9 @@ final readonly class ContainerClassRegistrator
         ];
     }
 
-    /**
-     * Register tagged services for better organization.
-     */
-    private static function registerTaggedServices(App $app): void
+    private function registerTaggedServices(): void
     {
+        $app = $this->app;
         // Core services
         $coreServices = [
             Request::class,
@@ -400,8 +429,9 @@ final readonly class ContainerClassRegistrator
         }
     }
 
-    private static function registerAliases(App $app): void
+    private function registerAliases(): void
     {
+        $app = $this->app;
         $aliases = [
             // Core aliases
             Request::class => 'request',
@@ -437,8 +467,9 @@ final readonly class ContainerClassRegistrator
         }
     }
 
-    private static function registerGlobalParameters(App $app): void
+    private function registerGlobalParameters(): void
     {
+        $app = $this->app;
         $app->setGlobalParameters([
             'container.version' => '2.0.0',
             'container.features' => [

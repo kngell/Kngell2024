@@ -9,6 +9,7 @@ export default class ArrayValidator extends BaseValidator {
     if (this.ruleValue === true && !Array.isArray(this.value)) {
       return this.errorMessage(this.errorParams.message, this.display);
     }
+
     return null;
   }
 }

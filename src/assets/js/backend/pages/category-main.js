@@ -1,158 +1,69 @@
-import BaseFormManager from "js/components/Managers/BaseFormManager";
-import DropzonePlugin from "js/Plugins/DropzonePlugin";
+import EntityFormManager from "js/components/Managers/EntityFormManager";
+import { initEntityFormManager } from "js/components/Managers/Initialization/initEntityFormManager";
+import ActionPlugin from "js/Plugins/ActionPlugin";
 import CustomSelectPlugin from "js/Plugins/CustomSelectPlugin";
 
-export default class CategoryMain extends BaseFormManager {
-  constructor(options = {}) {
-    super({
-      resetOnSuccess: options.resetOnSuccess !== undefined ? options.resetOnSuccess : true,
-      resetCustomSelectsOnSuccess: true,
-      notificationConfig: {
-        error: { permanent: true, duration: 8000 },
-        success: { permanent: false, duration: 3000 }
-      },
-      processors: {
-        enabled: true,
-        notification: {
-          enabled: true,
-          config: { permanentErrors: true }
-        },
-        redirect: {
-          enabled: true,
-          config: {
-            redirectOnInsert: true,
-            redirectOnUpdate: false,
-            redirectOnDelete: true,
-            operationDelays: {
-              insert: 1500,
-              update: 0,
-              delete: 1500
-            }
-          }
-        }
-      },
-      ...options
-    });
+let priceRangeBrackets = null;
 
-    // Register plugins with their configs
-    this.registerPlugin(DropzonePlugin, {
-      dropzoneConfig: options.dropzoneConfig || {},
-      resetOnSuccess: options.resetOnSuccess !== undefined ? options.resetOnSuccess : true
-    });
+const config = {
+  entityKey: "category",
+  entityLabel: "Category",
+  validationRulesMatch: "categoryRules",
+  formIdSelector: "#category-frm",
+  validationRules: "categoryRules",
+  flash: { selector: ".category-frm" },
 
-    this.registerPlugin(CustomSelectPlugin, {
-      initDelay: options.customSelectInitDelay || 50,
-      resetOnSuccess: true,
-      getCustomSelectConfigs: () => this.getCustomSelectConfigs()
-    });
+  baseOptions: {
+    enableCustomSelect: true,
+    resetCustomSelectsOnSuccess: true
+  },
 
-    this.priceRangeBrackets = null;
-  }
+  hooks: {
+    afterConstruct: (manager) => {
+      // Single ActionPlugin – owns DeletionModal + ModalFeedbackOrchestrator for all surfaces
+      manager.registerPlugin(ActionPlugin, {});
+      manager.registerPlugin(CustomSelectPlugin, {
+        getCustomSelectConfigs: () => manager.getCustomSelectConfigs(),
+        resetOnSuccess: manager.options.resetCustomSelectsOnSuccess ?? true
+      });
+    },
 
-  getFormSelector() {
-    return 'form[data-validate="true"][data-validation-rules*="categoryRules"], form#category-frm';
-  }
-
-  getValidationRules() {
-    return "categoryRules";
-  }
-
-  getCustomSelectConfigs() {
-    return [
+    getCustomSelectConfigs: (manager) => [
       {
         selector: ".input-field.custom-select",
         placeholder: "Select parent category...",
         fieldName: "parent_id",
-        onSelect: (value, text, item) => {
-          this.logger.debug("Parent category selected:", { value, text });
-          if (this.formHandler) {
-            this.formHandler.validateField("parent_id", value);
-          }
+        onSelect: (value, text) => {
+          manager.logger.debug("Parent category selected:", { value, text });
+          manager.formHandler?.validateField("parent_id", value);
         }
       }
-    ];
-  }
+    ],
 
-  getDeletionModalConfig() {
-    return {
-      // Any deletion modal overrides
-    };
-  }
+    afterInit: async (manager) => {
+      try {
+        const { default: PriceRangeBrackets } = await import(
+          /* webpackChunkName: "price-range" */ "js/components/PriceRange/priceRangeBrackets"
+        );
+        priceRangeBrackets = new PriceRangeBrackets();
+        manager.logger.debug("PriceRangeBrackets initialized successfully");
+      } catch (error) {
+        manager.logger.warn("Failed to initialize PriceRangeBrackets:", error);
+      }
+    },
 
-  onSuccess(result, context) {
-    this.logger.success("Category form submitted successfully", result);
-
-    // Call parent onSuccess (handles form reset if enabled)
-    super.onSuccess(result, context);
-  }
-
-  async _init() {
-    await super._init();
-    await this.initPriceRangeBrackets();
-  }
-
-  async initPriceRangeBrackets() {
-    try {
-      const { default: PriceRangeBrackets } = await import(
-        /* webpackChunkName: "price-range" */
-        "js/components/PriceRange/priceRangeBrackets"
-      );
-      this.priceRangeBrackets = new PriceRangeBrackets();
-      this.logger.debug("PriceRangeBrackets initialized successfully");
-    } catch (error) {
-      this.logger.warn("Failed to initialize PriceRangeBrackets:", error);
+    onDestroy: () => {
+      priceRangeBrackets?.destroy();
+      priceRangeBrackets = null;
     }
   }
+};
 
-  // Public API for backward compatibility
-  getDropzones() {
-    const plugin = this.getPlugin("DropzonePlugin");
-    return plugin ? plugin.instances : [];
-  }
-
-  getCustomSelects() {
-    const plugin = this.getPlugin("CustomSelectPlugin");
-    return plugin ? plugin.instances : [];
-  }
-
-  getCustomSelect(selector) {
-    const plugin = this.getPlugin("CustomSelectPlugin");
-    if (!plugin) return null;
-    return plugin.instances.find((cs) => cs.selector === selector);
-  }
-
-  resetAllCustomSelects() {
-    const plugin = this.getPlugin("CustomSelectPlugin");
-    if (plugin) {
-      plugin.resetAll();
-    }
-  }
-
-  destroy() {
-    if (this.priceRangeBrackets) {
-      this.priceRangeBrackets.destroy();
-      this.priceRangeBrackets = null;
-    }
-    super.destroy();
+class CategoryMain extends EntityFormManager {
+  constructor(options = {}) {
+    super(config, options);
   }
 }
 
-// Initialize only for Category form
-function initCategoryMain() {
-  const categoryForm = document.querySelector(
-    'form[data-validation-rules*="categoryRules"], form#category-frm'
-  );
-
-  if (categoryForm && !window._categoryMainInitialized) {
-    window._categoryMainInitialized = true;
-    const instance = new CategoryMain();
-    instance._init();
-    window.CategoryMain = instance;
-  }
-}
-
-if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", initCategoryMain);
-} else {
-  initCategoryMain();
-}
+initEntityFormManager(CategoryMain, {}, "categoryMainInstance");
+export default CategoryMain;

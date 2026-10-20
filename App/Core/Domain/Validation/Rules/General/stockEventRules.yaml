@@ -1,0 +1,88 @@
+# ─── Event header ───
+stock_reference_type:
+  display: "Reference Type"
+  required: true
+  in:
+    [
+      "order",
+      "return",
+      "rma",
+      "exchange",
+      "purchase_order",
+      "supplier_return",
+      "supplier_credit",
+      "transfer",
+      "adjustment",
+      "cycle_count",
+      "physical_inventory",
+      "api_sync",
+      "csv_import",
+      "system_auto",
+      "shopify_order",
+      "amazon_order",
+      "damage",
+      "theft",
+      "write_off",
+      "other"
+    ]
+
+reference_number:
+  display: "Reference Number"
+  required: true
+  string: true
+  min_length: 1
+  max_length: 100
+
+warehouse_id:
+  display: "Warehouse"
+  required: true
+
+occurred_at:
+  display: "Occurred At"
+  required: true
+  string: true
+
+notes:
+  display: "Notes"
+  string: true
+  max_length: 500
+
+# ─── Receipt subtype (required only when event_type=receipt) ───
+quality_status:
+  display: "Quality Status"
+  required_if: "event_type:receipt"
+  in: ["passed", "partial", "failed", "pending"]
+
+inspection_date:
+  display: "Inspection Date"
+  required_if: "event_type:receipt"
+  string: true
+
+quality_notes:
+  display: "Quality Notes"
+  string: true
+  max_length: 500
+
+# ─── Movements (nested array) ───
+movements:
+  display: "Movements"
+  min_items:
+    ruleValue: 1
+    custom_message: "Add at least one movement before saving."
+  items:
+    type: object
+    rules:
+      product_id:
+        display: "Product"
+        required_if: "quantity|item_condition"
+
+      quantity:
+        display: "Quantity"
+        required_if: "product_id|item_condition"
+        numeric: true
+        min_value: 1
+
+      item_condition:
+        display: "Condition"
+        required_if: "product_id|quantity"
+        in: ["new", "refurbished", "used", "damaged"]

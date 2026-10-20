@@ -28,7 +28,7 @@ controller
             // Multiple flash messages can stack in one request
             $this->flash->add(
                 'Category updated successfully.',
-                FlashType::SUCCESS,
+                MessageType::SUCCESS,
                 [
                     'title'    => 'Saved',
                     'duration' => 4000,
@@ -39,7 +39,7 @@ controller
             if ($category->hasOrphanedProducts()) {
                 $this->flash->add(
                     sprintf('%d products are now uncategorized.', $category->orphanedCount()),
-                    FlashType::WARNING,
+                    MessageType::WARNING,
                     [
                         'title'       => 'Action needed',
                         'duration'    => 8000,
@@ -62,9 +62,9 @@ controller
                 $isAjax,
                 'Please fix the errors below.',
                 '/admin/categories/edit/' . $dto->id,
-                FlashType::WARNING,
+                MessageType::WARNING,
                 HttpStatusCode::HTTP_UNPROCESSABLE_ENTITY,
-                flashOptions: [
+                feedbackOptions: [
                     'title' => 'Validation Failed',
                 ],
             );
@@ -76,9 +76,9 @@ controller
                 $isAjax,
                 'An unexpected error occurred.',
                 '/admin/categories',
-                FlashType::DANGER,
+                MessageType::ERROR,
                 HttpStatusCode::HTTP_INTERNAL_SERVER_ERROR,
-                flashOptions: [
+                feedbackOptions: [
                     'title'    => 'Error',
                     'duration' => null, // sticky
                 ],
@@ -98,7 +98,7 @@ controller
 
             // Build flash DTO directly — no session involvement
             $flashDto = FlashMessageDTO::from(
-                type:     FlashType::SUCCESS,
+                type:     MessageType::SUCCESS,
                 message:  'Category status toggled.',
                 duration: 3000,
             );
@@ -110,7 +110,7 @@ controller
 
         } catch (Exception $e) {
             $flashDto = FlashMessageDTO::from(
-                type:     FlashType::DANGER,
+                type:     MessageType::ERROR,
                 message:  'Failed to toggle category.',
                 title:    'Error',
                 duration: null,
@@ -134,7 +134,7 @@ controller
         // Use FlashRenderer to produce ready-to-inject HTML
         $flashHtml = $this->flashRenderer->renderMessages([
             FlashMessageDTO::from(
-                type:     FlashType::SUCCESS,
+                type:     MessageType::SUCCESS,
                 message:  sprintf('%d categories archived.', $count),
                 title:    'Bulk Archive Complete',
                 duration: 5000,

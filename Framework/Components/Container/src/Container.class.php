@@ -154,9 +154,6 @@ class Container implements ContainerInterface
         return $this;
     }
 
-    /**
-     * Resolve an instance from the container.
-     */
     public function get(string $id, mixed $args = []): mixed
     {
         return $this->resolve($id, $args);
@@ -170,39 +167,6 @@ class Container implements ContainerInterface
         return $this->resolve($abstract, $parameters);
     }
 
-    /**
-     * Resolve an instance with full dependency injection.
-     */
-    // public function resolve(string $abstract, array $parameters = []): mixed
-    // {
-    //     $abstract = $this->bindingRegistry->resolveAlias($abstract);
-
-    //     // Return existing singleton instance
-    //     if ($this->instanceManager->has($abstract)) {
-    //         return $this->instanceManager->get($abstract);
-    //     }
-
-    //     try {
-    //         $this->resolutionContext->startResolving($abstract);
-
-    //         $instance = $this->build($abstract, $parameters);
-
-    //         // Store singleton instances
-    //         if ($this->bindingRegistry->isShared($abstract)) {
-    //             $this->instanceManager->set($abstract, $instance);
-    //         }
-
-    //         $this->resolutionContext->finishResolving($abstract);
-
-    //         // Fire rebound callbacks for ALL instances
-    //         $this->instanceManager->fireReboundCallbacks($abstract, $instance);
-
-    //         return $instance;
-    //     } catch (Throwable $e) {
-    //         $this->resolutionContext->finishResolving($abstract);
-    //         throw $e;
-    //     }
-    // }
     public function resolve(string $abstract, array $parameters = []): mixed
     {
         $abstract = $this->bindingRegistry->resolveAlias($abstract);    // ✅ exists
@@ -510,38 +474,6 @@ class Container implements ContainerInterface
         $this->instance(self::class, $this);
     }
 
-    /**
-     * Build an instance of the given type.
-     */
-    // protected function build(string $abstract, array $parameters = []): mixed
-    // {
-    //     // Handle factory bindings
-    //     if ($this->bindingRegistry->hasFactory($abstract)) {
-    //         $factory = $this->bindingRegistry->getFactory($abstract);
-    //         return $factory->call($this, $this, $parameters);
-    //     }
-
-    //     // Handle closure bindings
-    //     if ($this->bindingRegistry->isClosure($abstract)) {
-    //         $concrete = $this->bindingRegistry->getConcrete($abstract);
-    //         return $concrete->call($this, $this, $parameters);
-    //     }
-
-    //     // Get concrete class to instantiate
-    //     $concrete = $this->bindingRegistry->getConcrete($abstract);
-
-    //     // Handle string/primitive values or already instantiated objects
-    //     if (!is_string($concrete) || !class_exists($concrete)) {
-    //         $parameters = $this->bindingRegistry->getParameters($abstract);
-    //         if (!empty($parameters)) {
-    //             return $parameters[0] ?? $concrete;
-    //         }
-    //         return $concrete;
-    //     }
-
-    //     // Delegate class instantiation to ClassBuilder
-    //     return $this->classBuilder->build($concrete, $parameters, $this->bindingRegistry->get($abstract));
-    // }
     protected function build(string $abstract, array $parameters = []): mixed
     {
         // Handle factory bindings

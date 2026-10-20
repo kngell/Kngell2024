@@ -63,7 +63,7 @@ class SignupController extends Controller
             return $this->redirect(DS . 'signup' . DS . 'success-singup');
         }
 
-        $this->flash->add('An error occurred when saving data. Please try again', FlashType::DANGER);
+        $this->flash->add('An error occurred when saving data. Please try again', MessageType::ERROR);
         return $this->redirect(DS . 'signup');
     }
 

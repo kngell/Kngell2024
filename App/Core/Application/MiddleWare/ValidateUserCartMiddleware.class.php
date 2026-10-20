@@ -15,7 +15,7 @@ class ValidateUserCartMiddleware extends AbstractMiddleware implements Middlewar
     {
         $cartData = $this->userCart->getCartData();
         if (empty($cartData->items)) {
-            $this->flash->add('Your cart is empty', FlashType::WARNING);
+            $this->flash->add('Your cart is empty', MessageType::WARNING);
             return new RedirectResponse($this->navigationHistory->getRedirectUrl());
         }
 

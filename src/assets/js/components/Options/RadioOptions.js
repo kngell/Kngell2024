@@ -1,8 +1,5 @@
 import BrowserLogger from "js/core/utils/BrowserLogger";
 
-/**
- * RadioOptions - A reusable component for radio-based option selection
- */
 export default class RadioOptions {
   constructor(container, options = {}) {
     this.container = container;
@@ -40,7 +37,7 @@ export default class RadioOptions {
   }
 
   scanOptions() {
-    const optionElements = this.container.querySelectorAll(".options-box");
+    const optionElements = this.container.querySelectorAll(".option-box");
 
     // First, remove all selected classes to start fresh
     optionElements.forEach((el) => el.classList.remove("selected"));

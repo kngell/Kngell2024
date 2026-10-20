@@ -39,7 +39,7 @@ class ShoppingCartController extends Controller
                     isAjax: true,
                     message: 'Cart is now empty',
                     redirect: $this->getRedirectUrl(),
-                    flashType: FlashType::SUCCESS,
+                    messageType: MessageType::SUCCESS,
                     extraData: [
                         'empty' => true,
                         'content' => $this->cartEmpty->build()->generate(),
@@ -48,7 +48,7 @@ class ShoppingCartController extends Controller
                 );
             }
 
-            $this->getFlash()->add('Your cart is empty', FlashType::INFO);
+            $this->getFlash()->add('Your cart is empty', MessageType::INFO);
             return $this->displayFullPage(null, true);
         }
         return $this->displayFullPage($cartData, false);

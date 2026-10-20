@@ -1,0 +1,16 @@
+// =====================================================
+// TABS CONTENT VISIBILITY — shows the panel for the checked tab
+// =====================================================
+
+@mixin tabs-content-visibility($ids, $display: block) {
+  @each $id in $ids {
+    ##{$id}:checked {
+      ~ .tabs__content {
+        ##{$id}-content {
+          display: $display;
+          animation: tabFade 0.25s ease;
+        }
+      }
+    }
+  }
+}

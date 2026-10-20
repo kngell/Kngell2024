@@ -11,14 +11,14 @@ trait HtmlAttributesTrait
     protected string $dir;
     protected string $draggable;
     protected string $enterkeyhint;
-    protected bool $hidden;
+    protected ?Presence $hidden;
     protected string $id;
     protected string $inert;
     protected string $inputmode;
     protected string $lang;
     protected string $popover;
     protected string $spellcheck;
-    protected array $style = [];
+    protected array $style;
     protected int $tabindex;
     protected string $title;
     protected string $translate;
@@ -28,11 +28,11 @@ trait HtmlAttributesTrait
     protected string $alt;
     protected string $script;
     protected string $text;
-    protected bool $controls;
+    protected ?Presence $controls;
     protected string $dataBsToggle;
-    protected array $custom = [];
+    protected array $custom;
     protected string $loading; //"lazy", "eager","auto"
-    protected bool $defer;
+    protected ?Presence $defer;
 
     public function accesskey(string $accesskey): static
     {
@@ -50,16 +50,6 @@ trait HtmlAttributesTrait
     {
         $this->data = $data;
         return $this;
-    }
-
-    public function hasInputBoxContainer(): bool
-    {
-        foreach ($this->class as $className) {
-            if (str_starts_with(trim($className), 'input-box')) {
-                return true;
-            }
-        }
-        return false;
     }
 
     public function dir(string $dir): static
@@ -82,7 +72,7 @@ trait HtmlAttributesTrait
 
     public function hidden(bool $hidden = true): static
     {
-        $this->hidden = $hidden;
+        $this->hidden = $hidden ? Presence::of('hidden') : null;
         return $this;
     }
 
@@ -172,7 +162,7 @@ trait HtmlAttributesTrait
 
     public function controls(bool $controls = true): static
     {
-        $this->controls = $controls;
+        $this->controls = $controls ? Presence::of('controls') : null;
         return $this;
     }
 
@@ -205,7 +195,10 @@ trait HtmlAttributesTrait
 
     public function style(array $style): static
     {
-        $this->style = $style;
+        if (!isset($this->style)) {
+            $this->style = [];
+        }
+        $this->style = array_merge($this->style, $style);
         return $this;
     }
 
@@ -230,7 +223,7 @@ trait HtmlAttributesTrait
 
     public function defer(bool $defer = true): static
     {
-        $this->defer = $defer;
+        $this->defer = $defer ? Presence::of('defer') : null;
         return $this;
     }
 
@@ -263,5 +256,49 @@ trait HtmlAttributesTrait
         $this->loading = $loading;
 
         return $this;
+    }
+
+    public function hasInputBoxContainer(): bool
+    {
+        foreach ($this->class as $className) {
+            if (str_starts_with(trim($className), 'input-box')) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public function hasInputFieldContainer(): bool
+    {
+        return $this->hasClassToken('input-field');
+    }
+
+    public function hasClassToken(string $token): bool
+    {
+        foreach ($this->class as $className) {
+            foreach (explode(' ', (string) $className) as $part) {
+                if (trim($part) === $token) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    public function hasClassPrefix(string $prefix): bool
+    {
+        foreach ($this->class as $className) {
+            foreach (explode(' ', (string) $className) as $part) {
+                if (str_starts_with(trim($part), $prefix)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    public function isRequired(): bool
+    {
+        return in_array('is-required', $this->class);
     }
 }

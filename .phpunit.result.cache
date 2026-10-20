@@ -1,0 +1,1 @@
+{"version":2,"defects":{"CategoryFormConfigTest::testSubmitTextIsFromYaml":8,"CategoryFormConfigTest::testCategoryFormConfigMatchesPreRefactorOutput":8},"times":{"CategoryFormConfigTest::testSubmitTextIsFromYaml":0.039,"CategoryFormConfigTest::testCategoryFormConfigMatchesPreRefactorOutput":0.113}}

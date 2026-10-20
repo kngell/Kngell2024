@@ -1,32 +1,31 @@
 <?php declare(strict_types=1);
 $this->start('head'); ?>
 <!-------Costum-------->
-<?= $this->css('css/backend/admin/pages/table-list') ?>
-<?= $this->css('css/backend/admin/pages/confirm-deletion') ?>
-<?= $this->js('js/backend/pages/table-list') ?>
+<?= $this->entryCss($assets['assets'] ?? []); ?>
 <?php $this->end(); ?>
 <?php $this->start('body'); ?>
 <main class="dashboard__main main list" id="main">
     <!-- Content -->
     <div class="table-list span-all">
-        <div class="table-list__header">
-            <div class="table-list__title">
-                <?= $adminMainHeader ?? '' ?>
-            </div>
-            <?= $headerSearchAndFilter ?? '' ?>
-        </div>
+
+
+        <?= $adminMainHeader ?? ''; ?>
+
+        <?= $headerSearchAndFilter ?? ''; ?>
+
         <div class="table-list__body">
-            <?= $entityTable ?? '' ?>
+            <?= $entityTable ?? ''; ?>
         </div>
         <div class="table-list__footer">
-            <?= $pagination ?? '' ?>
+            <?= $pagination ?? ''; ?>
         </div>
     </div>
-    <?= $confirmDeletetionModal ?? '' ?>
+    <?= $confirmDeletetionModal ?? ''; ?>
     <!-- Fin Content -->
 </main>
 <?php $this->end(); ?>
-<?php $this->start('footer') ?>
+<?php $this->start('footer'); ?>
+<?= $this->entryJs($assets['assets'] ?? []); ?>
 <!----------custom--------->
 
 <?php $this->end();

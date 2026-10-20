@@ -47,7 +47,7 @@ class QueryResultFormatter
             $rows = $this->queryResult->asArray();
 
             if (empty($rows)) {
-                return $this->handleEmptyResult();
+                return $this->handleEmptyResult($originalOperation);
             }
 
             if ($originalOperation === 'all') {
@@ -165,9 +165,9 @@ class QueryResultFormatter
         }
     }
 
-    private function handleEmptyResult(): mixed
+    private function handleEmptyResult(string $operation): mixed
     {
-        $operation = $this->queryResult->getOperation();
+        // $operation = $this->queryResult->getOperation();
         $fetchStrategy = $this->queryResult->getFetchStrategy();
         if ($fetchStrategy === FetchStrategy::RELATIONSHIP_AWARE) {
             return null;

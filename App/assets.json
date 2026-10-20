@@ -3,6 +3,8 @@
   "js/frontend/ecommerce/pages/checkout": "/public/assets/js/frontend/ecommerce/pages/checkout.js",
   "js/backend/main/main": "/public/assets/js/backend/main/main.js",
   "js/backend/pages/products-save-main": "/public/assets/js/backend/pages/products-save-main.js",
+  "js/backend/pages/warehouse-main": "/public/assets/js/backend/pages/warehouse-main.js",
+  "js/backend/pages/stock-event-main": "/public/assets/js/backend/pages/stock-event-main.js",
   "js/backend/pages/table-list": "/public/assets/js/backend/pages/table-list.js",
   "js/backend/pages/hero-main": "/public/assets/js/backend/pages/hero-main.js",
   "js/backend/pages/footer-main": "/public/assets/js/backend/pages/footer-main.js",
@@ -17,6 +19,8 @@
   "css/backend/admin/pages/contact": "/public/assets/css/backend/admin/pages/contact.css",
   "css/backend/admin/pages/table-list": "/public/assets/css/backend/admin/pages/table-list.css",
   "css/backend/admin/pages/product": "/public/assets/css/backend/admin/pages/product.css",
+  "css/backend/admin/pages/warehouse": "/public/assets/css/backend/admin/pages/warehouse.css",
+  "css/backend/admin/pages/stock-event": "/public/assets/css/backend/admin/pages/stock-event.css",
   "css/backend/admin/pages/confirm-deletion": "/public/assets/css/backend/admin/pages/confirm-deletion.css",
   "css/backend/admin/pages/hero-section": "/public/assets/css/backend/admin/pages/hero-section.css",
   "css/backend/admin/pages/small-banner-section": "/public/assets/css/backend/admin/pages/small-banner-section.css",
@@ -30,7 +34,6 @@
   "sharedVendor": "/public/assets/js/commons/shared/vendors.js",
   "sharedCustom": "/public/assets/js/commons/shared/custom.js",
   "backendVendor": "/public/assets/js/commons/backend/vendors.js",
-  "frontendVendor": "/public/assets/js/commons/frontend/vendors.js",
   "backendCustom": "/public/assets/js/commons/backend/custom.js",
   "__entrypoints": {
     "js/frontend/main/main": {
@@ -38,7 +41,6 @@
         "/public/assets/runtime.js",
         "/public/assets/js/commons/shared/vendors.js",
         "/public/assets/js/commons/shared/custom.js",
-        "/public/assets/js/commons/frontend/vendors.js",
         "/public/assets/js/frontend/main/main.js"
       ],
       "css": []
@@ -71,6 +73,26 @@
         "/public/assets/js/commons/backend/vendors.js",
         "/public/assets/js/commons/backend/custom.js",
         "/public/assets/js/backend/pages/products-save-main.js"
+      ],
+      "css": []
+    },
+    "js/backend/pages/warehouse-main": {
+      "js": [
+        "/public/assets/runtime.js",
+        "/public/assets/js/commons/shared/vendors.js",
+        "/public/assets/js/commons/shared/custom.js",
+        "/public/assets/js/commons/backend/custom.js",
+        "/public/assets/js/backend/pages/warehouse-main.js"
+      ],
+      "css": []
+    },
+    "js/backend/pages/stock-event-main": {
+      "js": [
+        "/public/assets/runtime.js",
+        "/public/assets/js/commons/shared/vendors.js",
+        "/public/assets/js/commons/shared/custom.js",
+        "/public/assets/js/commons/backend/custom.js",
+        "/public/assets/js/backend/pages/stock-event-main.js"
       ],
       "css": []
     },
@@ -109,6 +131,7 @@
         "/public/assets/runtime.js",
         "/public/assets/js/commons/shared/vendors.js",
         "/public/assets/js/commons/shared/custom.js",
+        "/public/assets/js/commons/backend/custom.js",
         "/public/assets/js/backend/pages/content-block-main.js"
       ],
       "css": []
@@ -118,6 +141,7 @@
         "/public/assets/runtime.js",
         "/public/assets/js/commons/shared/vendors.js",
         "/public/assets/js/commons/shared/custom.js",
+        "/public/assets/js/commons/backend/custom.js",
         "/public/assets/js/backend/pages/category-main.js"
       ],
       "css": []
@@ -201,6 +225,24 @@
       ],
       "css": [
         "/public/assets/css/backend/admin/pages/product.css"
+      ]
+    },
+    "css/backend/admin/pages/warehouse": {
+      "js": [
+        "/public/assets/runtime.js",
+        "/public/assets/js/commons/shared/vendors.js"
+      ],
+      "css": [
+        "/public/assets/css/backend/admin/pages/warehouse.css"
+      ]
+    },
+    "css/backend/admin/pages/stock-event": {
+      "js": [
+        "/public/assets/runtime.js",
+        "/public/assets/js/commons/shared/vendors.js"
+      ],
+      "css": [
+        "/public/assets/css/backend/admin/pages/stock-event.css"
       ]
     },
     "css/backend/admin/pages/confirm-deletion": {

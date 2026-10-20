@@ -382,6 +382,19 @@ class QueryResult implements Countable, IteratorAggregate
         return $this;
     }
 
+    /**
+     * @return array
+     */
+    public function getTableAlias(): array
+    {
+        return $this->tableAlias;
+    }
+
+    public function hasjoins(): bool
+    {
+        return $this->entityFactory->hasRelationships($this->entityClass);
+    }
+
     private function initialize(): void
     {
         if ($this->isInitialized) {
@@ -409,8 +422,6 @@ class QueryResult implements Countable, IteratorAggregate
             $this->fetcher = new QueryResultFetcher(
                 $this->pdoStatement,
                 $this->config,
-                $this->hydrator,
-                $this->entityFactory,
             );
 
             // Initialize formatter

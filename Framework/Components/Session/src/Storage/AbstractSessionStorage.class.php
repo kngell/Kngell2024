@@ -10,7 +10,6 @@ abstract class AbstractSessionStorage
 
     public function __construct(
         protected SessionEnvironment $sessionEnvironment,
-        private SuperGlobalsInterface $globals,
     ) {
         $this->initializeSession();
     }

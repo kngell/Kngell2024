@@ -29,10 +29,10 @@ abstract class AbstractFooterPageController extends Controller
                     isAjax: $isAjax,
                     message: 'Please select a Column',
                     redirect: '/admin/footer-page/index',
-                    flashType: FlashType::INFO,
+                    messageType: MessageType::INFO,
                 );
             }
-            $this->flash->add('Please Select a Column', FlashType::INFO);
+            $this->flash->add('Please Select a Column', MessageType::INFO);
             $redirectUrl = $this->getRedirectUrl();
             return $this->redirect($redirectUrl);
         }
@@ -54,7 +54,7 @@ abstract class AbstractFooterPageController extends Controller
         $entity = $this->getEntityData();
 
         if (empty($entity)) {
-            $this->flash->add($this->getEntityType() . ' not found', FlashType::DANGER);
+            $this->flash->add($this->getEntityType() . ' not found', MessageType::ERROR);
             return new RedirectResponse(self::ROUTE_INDEX);
         }
 
@@ -76,7 +76,7 @@ abstract class AbstractFooterPageController extends Controller
         $result = $this->getFooterModel()->delete($data);
 
         if (!$result->isSuccess()) {
-            $this->flash->add($this->getEntityType() . ' not found', FlashType::DANGER);
+            $this->flash->add($this->getEntityType() . ' not found', MessageType::ERROR);
             return new RedirectResponse(self::ROUTE_INDEX);
         }
 
@@ -94,7 +94,7 @@ abstract class AbstractFooterPageController extends Controller
 
     public function cancel(): Response|string
     {
-        $action = EntityKey::FOOTER_ABOUT->getBasePath() . DS . 'Add';
+        $action = $this->getActionRoute();
         $this->flash->getFormData($action);
 
         if ($this->request->isAjax()) {
@@ -106,6 +106,11 @@ abstract class AbstractFooterPageController extends Controller
         }
 
         return new RedirectResponse(self::ROUTE_INDEX);
+    }
+
+    protected function getActionRoute(): ?string
+    {
+        return null;
     }
 
     abstract protected function getEntityKeyfield(): ?string;

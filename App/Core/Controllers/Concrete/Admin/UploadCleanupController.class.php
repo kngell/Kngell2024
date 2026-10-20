@@ -7,7 +7,7 @@ class UploadCleanupController extends Controller
     public function __construct(
         private OrphanFileCleanupService $cleanupService,
     ) {
-        $this->layout('admin');
+        $this->layout(NavbarType::ADMIN);
     }
 
     public function index(): string
@@ -59,7 +59,7 @@ class UploadCleanupController extends Controller
                     $summary['candidate_count'],
                     $summary['candidate_size_formatted'],
                 ),
-                FlashType::INFO,
+                MessageType::INFO,
             );
 
             // Store candidates in session for display
@@ -71,7 +71,7 @@ class UploadCleanupController extends Controller
                     $summary['deleted_count'],
                     $summary['deleted_size_formatted'],
                 ),
-                FlashType::SUCCESS,
+                MessageType::SUCCESS,
             );
 
             // Show failed deletions if any
@@ -82,7 +82,7 @@ class UploadCleanupController extends Controller
                         '%d files could not be deleted (permission issues)',
                         $failedCount,
                     ),
-                    FlashType::WARNING,
+                    MessageType::WARNING,
                 );
             }
 

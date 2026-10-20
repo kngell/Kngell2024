@@ -101,7 +101,7 @@ class ContentBlockRepository extends Repository
         $this->applyMixedConditions($query, $conditions);
 
         if (!empty($caseConditions)) {
-            $query = $query->orderBy($qb->case()->when($caseConditions)->then(0)->else(1)->end(), 'ASC');
+            $query->orderBy($qb->case()->when($caseConditions)->then(0)->else(1)->end(), 'ASC');
         }
 
         $query->orderBy(

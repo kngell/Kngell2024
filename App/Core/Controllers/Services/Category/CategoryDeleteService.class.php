@@ -6,66 +6,79 @@ final class CategoryDeleteService extends AbstractDeleteService
 {
     public function __construct(
         private readonly CategoryModel $model,
-        private readonly EventDispatcherInterface $dispatcher,
     ) {
     }
 
+    #[Override]
     public function getEntityKeyfield(): ?string
     {
         return $this->model->getEntityKeyfield();
     }
 
-    protected function getEventDispatcher(): ?EventDispatcherInterface
-    {
-        return $this->dispatcher;
-    }
-
-    protected function findRecord(array $id): ?Category
+    #[Override]
+    public function findRecord(array $id): ?Category
     {
         return $this->model->getById($id['value'])?->asClass();
     }
 
-    protected function getLabel(): string
+    #[Override]
+    public function getLabel(): string
     {
         return DeletionLabel::CATEGORY->value;
     }
 
-    protected function getEventName(): string
+    #[Override]
+    public function getEventName(): string
     {
         return 'category.deleted';
     }
 
-    /**
-     * @param Category $record
-     *
-     * @return string
-     */
-    protected function resolveDisplayName(Entity $record): string
+    #[Override]
+    public function resolveDisplayName(Entity $record): ?string
     {
+        if (!$record instanceof Category) {
+            return null;
+        }
         return $record->getName();
     }
 
-    protected function performDelete(Entity $entity, string $deleteOption): QueryResult
+    #[Override]
+    public function performDelete(Entity $entity, string $deleteOption): QueryResult
     {
+        if (!$entity instanceof Category) {
+            throw new InvalidArgumentException('Expected Category entity');
+        }
         return $this->model->deleteWithOptions([
             'key' => $entity->getEntityKeyField(),
             'value' => $entity->getEntityPrimarykeyValue(),
         ], $deleteOption);
     }
 
-    protected function getEntityManager(): mixed
+    #[Override]
+    public function getEntityManager(): mixed
     {
         return $this->model->getEntityManager();
     }
 
-    protected function clearModelState(): void
+    #[Override]
+    public function clearModelState(): void
     {
         $this->model->clearState();
     }
 
-    /** @param Category $record */
+    #[Override]
+    public function buildDeletionEvent(EventDataDTO $dto): AbstractEvent
+    {
+        return new CategoryEvent($dto);
+    }
+
+    #[Override]
     protected function buildEventData(Entity $record): array
     {
+        if (!$record instanceof Category) {
+            return parent::buildEventData($record);
+        }
+
         return [
             'cat_id' => $record->getEntityPrimarykeyValue(),
             'public_id' => $record->getPublicId(),
@@ -76,9 +89,19 @@ final class CategoryDeleteService extends AbstractDeleteService
         ];
     }
 
-    protected function buildDeletionEvent(
-        EventDataDTO $dto,
-    ): AbstractEvent {
-        return new CategoryEvent($dto);
+    #[Override]
+    protected function collectWarnings(Entity $record): array
+    {
+        $warnings = parent::collectWarnings($record);
+
+        if (!$record instanceof Category) {
+            return $warnings;
+        }
+
+        if ($record->getIsActive()) {
+            $warnings[] = 'This category is currently active.';
+        }
+
+        return $warnings;
     }
 }

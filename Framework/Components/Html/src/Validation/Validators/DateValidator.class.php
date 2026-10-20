@@ -2,15 +2,8 @@
 
 declare(strict_types=1);
 
-/**
- * Date validator with multiple format support and range validation.
- */
 class DateValidator extends AbstractValidator
 {
-    private const string ERROR_MESSAGE = 'The %s field must be a valid date';
-    private const string ERROR_MESSAGE_FORMAT = 'The %s field must be in format %s';
-    private const string ERROR_MESSAGE_RANGE = 'The %s field must be between %s and %s';
-
     private const array SUPPORTED_FORMATS = [
         'Y-m-d' => 'YYYY-MM-DD',
         'd/m/Y' => 'DD/MM/YYYY',
@@ -20,6 +13,7 @@ class DateValidator extends AbstractValidator
     ];
 
     public function __construct(
+        private readonly array $errorParams,
         private readonly string $display,
         private readonly mixed $inputValue,
         private readonly mixed $ruleValue,
@@ -28,30 +22,37 @@ class DateValidator extends AbstractValidator
 
     public function validate(): array|string|bool
     {
-        if (empty($this->inputValue)) {
-            return false; // Let RequiredValidator handle empty values
+        if ($this->isEmpty($this->inputValue)) {
+            return false; // RequiredValidator handles empty values
         }
 
-        if (!is_string($this->inputValue)) {
-            return $this->erroMessage(sprintf(self::ERROR_MESSAGE, $this->display));
-        }
-
+        $value = $this->trimString($this->inputValue);
         $config = $this->parseRuleValue();
         $format = $config['format'] ?? 'Y-m-d';
 
-        $date = $this->parseDate($this->inputValue, $format);
+        $date = $this->parseDate($value, $format);
         if (!$date) {
             $formatDisplay = self::SUPPORTED_FORMATS[$format] ?? $format;
-            return $this->erroMessage(sprintf(self::ERROR_MESSAGE_FORMAT, $this->display, $formatDisplay));
+            return $this->errorMessage(
+                sprintf(
+                    $this->errorParams['messages']['format'] ?? 'The %s field must be in format %s',
+                    $this->display,
+                    $formatDisplay,
+                ),
+                $this->errorParams['classes'] ?? [],
+            );
         }
 
         if (!$this->isDateInRange($date, $config)) {
-            return $this->erroMessage(sprintf(
-                self::ERROR_MESSAGE_RANGE,
-                $this->display,
-                $config['min'] ?? 'no limit',
-                $config['max'] ?? 'no limit',
-            ));
+            return $this->errorMessage(
+                sprintf(
+                    $this->errorParams['messages']['range'] ?? 'The %s field must be between %s and %s',
+                    $this->display,
+                    $config['min'] ?? 'no limit',
+                    $config['max'] ?? 'no limit',
+                ),
+                $this->errorParams['classes'] ?? [],
+            );
         }
 
         return false;
@@ -63,11 +64,7 @@ class DateValidator extends AbstractValidator
             return ['format' => $this->ruleValue];
         }
 
-        if (is_array($this->ruleValue)) {
-            return $this->ruleValue;
-        }
-
-        return [];
+        return is_array($this->ruleValue) ? $this->ruleValue : [];
     }
 
     private function parseDate(string $dateString, string $format): ?DateTime
@@ -83,18 +80,12 @@ class DateValidator extends AbstractValidator
 
     private function isDateInRange(DateTime $date, array $config): bool
     {
-        if (isset($config['min'])) {
-            $minDate = new DateTime($config['min']);
-            if ($date < $minDate) {
-                return false;
-            }
+        if (isset($config['min']) && $date < new DateTime($config['min'])) {
+            return false;
         }
 
-        if (isset($config['max'])) {
-            $maxDate = new DateTime($config['max']);
-            if ($date > $maxDate) {
-                return false;
-            }
+        if (isset($config['max']) && $date > new DateTime($config['max'])) {
+            return false;
         }
 
         return true;

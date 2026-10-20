@@ -45,6 +45,19 @@ final class YamlFile
         return $this->parseFile($files[0]->getPathname());
     }
 
+    public function loadWithPath(string $fileName, string $searchDirectory): array
+    {
+        $file = $this->fileSearch->findFile($searchDirectory, $fileName . '.yaml');
+
+        if ($file === null) {
+            throw new RuntimeException(
+                sprintf('YAML file "%s.yaml" not found in "%s"', $fileName, $searchDirectory),
+            );
+        }
+
+        return $this->parseFile($file->getPathname());
+    }
+
     public function loadKey(string $yamlFile, string $keyToReturn): array
     {
         $content = $this->load($yamlFile);

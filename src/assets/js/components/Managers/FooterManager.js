@@ -1,10 +1,15 @@
 import BrowserLogger from "js/core/utils/BrowserLogger";
 import { getModalRegistry } from "js/components/Modals/ModalRegistry";
-import FooterAbout from "js/backend/pages/FooterPage/FooterAbout";
+import FooterAbout from "js/components/Managers/Data/FooterAbout";
 import Sortable from "sortablejs";
 import FilterManager from "js/components/Filters/FilterManager";
 import ContentHandler from "js/core/handlers/ContentHandler";
 import FooterDataManager from "js/components/Managers/Data/FooterDataManager.js";
+import TransportRegistry from "js/core/feedback/TransportRegistry";
+import FeedbackService from "js/core/feedback/FeedbackService";
+import InlineFlashTransport from "js/core/feedback/transports/InlineFlashTransport";
+import ToastTransport from "js/core/feedback/transports/ToastTransport";
+import SilentTransport from "js/core/feedback/transports/SilentTransport";
 
 export default class FooterManager {
   constructor(options = {}) {
@@ -15,44 +20,41 @@ export default class FooterManager {
     this._handleFormSubmit = this._handleFormSubmit.bind(this);
     this._handleEntityDeleted = this._handleEntityDeleted.bind(this); // ✅ Bound for removal
 
+    const defaultProcessors = {
+      enabled: true,
+      notification: { enabled: true, config: { permanentErrors: true } },
+      redirect: {
+        enabled: true,
+        config: {
+          redirectOnInsert: false,
+          redirectOnUpdate: false,
+          redirectOnDelete: false,
+          operationDelays: { insert: 0, update: 0, delete: 0 }
+        }
+      }
+    };
+    const processorsCfg = options.processors || defaultProcessors;
+
+    const registry = new TransportRegistry();
+    registry
+      .register(
+        new InlineFlashTransport({
+          selector: options.flashSelector || ".footer-page__content-bis",
+          containerClass: "flash-container",
+          ...(options.flash || {})
+        })
+      )
+      .register(new ToastTransport(options.notification || {}))
+      .register(new SilentTransport({ logger: this.logger }));
+
+    this.feedbackService = new FeedbackService(options.feedbackPolicy || {}, null, registry);
+
     // ─── ContentHandler ──────────────────────────────────────
     this.contentHandler = new ContentHandler({
       componentId: "FooterManager_" + Date.now(),
-      flashSelector: options.flashSelector || ".footer-page__content-bis",
-      containerClass: "flash-container footer-flash",
-      position: "prepend",
-      durations: {
-        success: 5000,
-        error: 0,
-        warning: 5000,
-        info: 4000
-      },
-      autoHide: true,
-      dismissible: true,
-      showIcon: true,
-      showProgress: true,
-      pauseOnHover: true,
+      feedbackService: this.feedbackService,
       enableRedirectProcessor: false,
-      processors: {
-        enabled: true,
-        notification: {
-          enabled: true,
-          config: { permanentErrors: true }
-        },
-        redirect: {
-          enabled: true,
-          config: {
-            redirectOnInsert: false,
-            redirectOnUpdate: false,
-            redirectOnDelete: false,
-            operationDelays: {
-              insert: 0,
-              update: 0,
-              delete: 0
-            }
-          }
-        }
-      },
+      processors: processorsCfg,
       onSuccess: (response, context) => {
         this.logger.debug("Content response processed successfully", { response, context });
       },
@@ -74,7 +76,15 @@ export default class FooterManager {
       filterContainer,
       aboutContainer,
       reloadDelay,
-      flashSelector,
+      // central keys already handled above - exclude from rest to avoid double declaration
+      flash: _flash,
+      notification: _notification,
+      channelStrategy: _channelStrategy,
+      flashSelector: _flashSelector,
+      containerClass: _containerClass,
+      position: _position,
+      durations: _durations,
+      processors: _processors,
       ...restOptions
     } = options;
 
@@ -90,7 +100,7 @@ export default class FooterManager {
       filterContainer: filterContainer || ".footer-content__links",
       aboutContainer: aboutContainer || ".footer-page__content--about",
       reloadDelay: reloadDelay || 1500,
-      flashSelector: flashSelector || ".footer-page__content-bis",
+      processors: processorsCfg,
       ...restOptions
     };
 
@@ -167,17 +177,14 @@ export default class FooterManager {
     }
 
     try {
+      // Inherit central flash/notification config, allow per-component override via options.aboutOverrides
+      const aboutOverrides = this.options.aboutOverrides || {};
       this.aboutManager = new FooterAbout({
-        notificationContainerId: "footer-notifications",
-        flashSelector: this.options.aboutContainer,
-        channelStrategy: "flash",
-        processors: {
-          enabled: true,
-          redirect: { enabled: false }
-        }
+        processors: { enabled: true, redirect: { enabled: false } },
+        ...aboutOverrides
       });
       this.aboutManager._init();
-      this.logger.debug("FooterAbout initialized");
+      this.logger.debug("FooterAbout initialized with central config");
     } catch (error) {
       this.logger.error("Failed to initialize FooterAbout:", error);
     }
@@ -476,12 +483,11 @@ export default class FooterManager {
     }
   }
 
-  // ─── Events ─────────────────────────────────────────────────
+  // ─── Events – single modal:delete strategy, legacy removed ──
 
   bindEvents() {
-    // ✅ Use bound method that can be properly removed
-    document.removeEventListener("entity:deleted", this._handleEntityDeleted);
-    document.addEventListener("entity:deleted", this._handleEntityDeleted);
+    document.removeEventListener("modal:delete", this._handleEntityDeleted);
+    document.addEventListener("modal:delete", this._handleEntityDeleted);
   }
 
   _handleEntityDeleted(event) {
@@ -551,43 +557,6 @@ export default class FooterManager {
     return "unknown";
   }
 
-  // _resolveEntityType(preferredType, entityId, context = {}) {
-  //   const normalizedType = String(preferredType || "")
-  //     .trim()
-  //     .toLowerCase();
-
-  //   // Add 'about' to valid types
-  //   if (["column", "link", "social", "about"].includes(normalizedType)) {
-  //     return normalizedType;
-  //   }
-
-  //   // Try context-based resolution
-  //   const fallbackType = context?.entityType || context?.form?.dataset?.entityType || null;
-  //   const normalizedFallback = String(fallbackType || "")
-  //     .trim()
-  //     .toLowerCase();
-
-  //   if (["column", "link", "social", "about"].includes(normalizedFallback)) {
-  //     return normalizedFallback;
-  //   }
-
-  //   if (!entityId) return "unknown";
-
-  //   const escapedId = String(entityId).replace(/(["\\])/g, "\\$1");
-
-  //   // Check in order of specificity
-  //   if (document.querySelector(`.social-card[data-id="${escapedId}"]`)) return "social";
-  //   if (document.querySelector(`.grid-item[data-id="${escapedId}"]`)) return "column";
-  //   if (document.querySelector(`.about-item[data-id="${escapedId}"]`)) return "about";
-  //   if (document.querySelector(`button[data-action="edit-link"][data-id="${escapedId}"]`))
-  //     return "link";
-
-  //   return "unknown";
-  // }
-
-  /**
-   * ✅ Post-deletion cleanup only - DOM removal is handled by DataManager
-   */
   _updateAfterDelete() {
     this.filterManager?.refresh();
     this.initSortables();
@@ -648,6 +617,9 @@ export default class FooterManager {
 
     this.container = null;
     this._isInitialized = false;
+
+    this.feedbackService?.registry?.destroy();
+    this.feedbackService = null;
 
     this.logger.debug("FooterManager destroyed");
   }

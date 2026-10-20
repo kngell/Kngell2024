@@ -27,7 +27,7 @@ trait HtmlPageCacheableTrait
      * @param HtmlCacheFactory $htmlCacheFactory The HTML cache factory
      * @param string $type Cache type: 'page', 'section', or 'component'
      */
-    protected function initializeHtmlCache(HtmlCacheFactory $htmlCacheFactory, string $type = 'page'): self
+    public function initializeHtmlCache(HtmlCacheFactory $htmlCacheFactory, string $type = 'page'): self
     {
         if ($this->htmlCacheInitialized) {
             return $this;
@@ -57,12 +57,12 @@ trait HtmlPageCacheableTrait
         return $this->htmlCache;
     }
 
-    protected function hasHtmlCache(): bool
+    public function hasHtmlCache(): bool
     {
         return $this->htmlCacheInitialized && $this->htmlCache !== null;
     }
 
-    protected function getCacheType(): string
+    public function getCacheType(): string
     {
         return $this->cacheType;
     }
@@ -323,7 +323,7 @@ trait HtmlPageCacheableTrait
         return false;
     }
 
-    protected function getCacheKey(string $identifier, array $context = [], ?UserContext $user = null): ?string
+    protected function getPageCacheKey(string $identifier, array $context = [], ?UserContext $user = null): ?string
     {
         if ($this->shouldBypassCache($user)) {
             return null;

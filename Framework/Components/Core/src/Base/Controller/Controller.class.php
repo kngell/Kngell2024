@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-abstract class Controller
+abstract class Controller implements PageComponentInterface
 {
     use ControllerGettersAndSetters;
     use ValidationTrait;
@@ -64,6 +64,20 @@ abstract class Controller
         return App::diget($modelName);
     }
 
+    public function form(string $action, array|Entity &$formValues = [], array &$formErrors = [], array &$files = []): string
+    {
+        $flashedData = $this->flash->getFormData($action);
+        $values = !empty($flashedData['values']) ? $flashedData['values'] : $formValues;
+        $errors = !empty($flashedData['errors']) ? $flashedData['errors'] : $formErrors;
+        $files = !empty($flashedData['files']) ? $flashedData['files'] : $files;
+        return $this->frm->make($action, $values, $errors, $files);
+    }
+
+    public function formatBytes(int $bytes): string
+    {
+        return $this->getView()->formatBytes($bytes);
+    }
+
     protected function logTiming(string $label): void
     {
         static $startTime = null;
@@ -92,15 +106,28 @@ abstract class Controller
 
     protected function decorate(
         string $decoratorClass,
-        self|AbstractHtmlDecorator $target,
+        PageComponentInterface $target,
         array|object $params = [],
     ): AbstractHtmlDecorator {
-        return $this->getDecoratorFactory()->create($decoratorClass, $target, $params);
+        $decorator = $this->app->get($decoratorClass);
+        if (!$decorator instanceof AbstractHtmlDecorator) {
+            throw new InvalidArgumentException(
+                sprintf('%s must extend AbstractHtmlDecorator.', $decoratorClass),
+            );
+        }
+
+        $decorator->target($target);
+
+        if ($decorator instanceof RuntimeConfigurableInterface && !empty($params)) {
+            $decorator->configure($params);
+        }
+
+        return $decorator;
     }
 
     protected function redirectWithError(string $message, ?string $redirectUrl = null): Response
     {
-        $this->getFlash()->add($message, FlashType::DANGER);
+        $this->flash->add($message, MessageType::ERROR);
         $this->getNavigationHistory()->markCurrentUrlAsInvalid();
         $targetUrl = $redirectUrl ?? $this->getNavigationHistory()->getRedirectUrl();
         return $this->redirect($targetUrl);
@@ -113,28 +140,12 @@ abstract class Controller
 
     protected function getFlashData(string $action): array
     {
-        $flash = $this->getFlash();
-        $flashedData = $flash->getFormData($action);
+        $flashedData = $this->flash->getFormData($action);
         return [
             $flashedData['values'] ?? [],
             $flashedData['errors'] ?? [],
             $flashedData['files'] ?? [],
         ];
-    }
-
-    protected function form(string $action, array|Entity &$formValues = [], array &$formErrors = [], array &$files = []): string
-    {
-        $flash = $this->getFlash();
-        $flashedData = $flash->getFormData($action);
-        $values = !empty($flashedData['values']) ? $flashedData['values'] : $formValues;
-        $errors = !empty($flashedData['errors']) ? $flashedData['errors'] : $formErrors;
-        $files = !empty($flashedData['files']) ? $flashedData['files'] : $files;
-        return $this->getForm()->make($action, $values, $errors, $files);
-    }
-
-    protected function formatBytes(int $bytes): string
-    {
-        return $this->getView()->formatBytes($bytes);
     }
 
     protected function before(): bool
@@ -203,7 +214,7 @@ abstract class Controller
         $navbar = $this->getNavBarFactory()->create($view->getLayout(), $this);
         return array_merge(
             $context,
-            ['message' => $this->getFlash()->get()],
+            ['message' => $this->flash->get()],
             !empty($navbar) ? $navbar->page() : [],
         );
     }

@@ -7,12 +7,7 @@
     <?= $this->getPageTitle(); ?>
     <link rel="shortcut icon" href="data:," />
     <?= $this->content('head'); ?>
-    <noscript>
-        <div style="padding: 20px; background-color: #ffe0b2; border: 1px solid #ff9800; text-align: center;">
-            <p>This website requires JavaScript to function properly. Please enable JavaScript in your browser
-                settings.</p>
-        </div>
-    </noscript>
+
 
 </head>
 

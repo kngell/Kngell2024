@@ -22,7 +22,7 @@ class CartController extends Controller
         $data = $this->request->getPost()->getAll();
         $product = $this->cartModel->getProduct($data['product_id']);
         if ($product instanceof NullObjectInterface) {
-            $this->flash->add('This Product does not exist in the database.', FlashType::DANGER);
+            $this->flash->add('This Product does not exist in the database.', MessageType::ERROR);
             return new RedirectResponse('/paypal/product');
         }
         if (!$this->session->exists(CURRENT_USER_SESSION_NAME)) {

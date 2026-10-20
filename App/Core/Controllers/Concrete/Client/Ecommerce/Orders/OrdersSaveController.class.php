@@ -14,6 +14,6 @@ class OrdersSaveController extends AbstractBaseSaveController
 
     protected function getEntitySpecificPageTitle(): string
     {
-        return 'Category Section';
+        return 'Orders';
     }
 }

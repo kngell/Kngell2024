@@ -1,39 +1,39 @@
 <?php declare(strict_types=1);
 $this->start('head'); ?>
-<!-------Custom-------->
-<?= $this->css('path') ?>
+<!-- Custom -->
+<?= $this->entryCss($assets ?? []); ?>
 <?php $this->end(); ?>
 
 <?php $this->start('body'); ?>
 <main id="main-site" class="main">
     <!-- Hero Section -->
     <section class="hero-section">
-        <?= $heroSection ?? '' ?>
+        <?= $heroSection ?? ''; ?>
     </section>
 
     <!-- Small Banner Section -->
     <section class="small-banner-section">
-        <?= $smallBannerSection ?? '' ?>
+        <?= $smallBannerSection ?? ''; ?>
     </section>
 
     <!-- Category Section -->
     <section class="category-section">
-        <?= $categorySection ?? '' ?>
+        <?= $categorySection ?? ''; ?>
     </section>
 
     <!-- New Arrival Section -->
     <section class="product-section">
-        <?= $productSection ?? '' ?>
+        <?= $productSection ?? ''; ?>
     </section>
 
     <!-- Big Banner Section -->
     <section class="big-banner-section">
-        <?= $bigBannerSection ?? '' ?>
+        <?= $bigBannerSection ?? ''; ?>
     </section>
 
     <!-- Discount Section -->
     <section class="discount-section">
-        <?= $discountSection ?? '' ?>
+        <?= $discountSection ?? ''; ?>
     </section>
 
     <!-- Summer Banner Section (Dynamic) -->
@@ -41,10 +41,10 @@ $this->start('head'); ?>
         <?php if (!empty($summerBannerSection)): ?>
         <?php if (is_array($summerBannerSection)): ?>
         <?php foreach ($summerBannerSection as $part): ?>
-        <?= $part ?? '' ?>
+        <?= $part ?? ''; ?>
         <?php endforeach; ?>
         <?php elseif (is_string($summerBannerSection)): ?>
-        <?= $summerBannerSection ?>
+        <?= $summerBannerSection; ?>
         <?php endif; ?>
         <?php endif; ?>
     </section>
@@ -52,6 +52,6 @@ $this->start('head'); ?>
 <?php $this->end(); ?>
 
 <?php $this->start('footer'); ?>
-<!----------Custom--------->
-<?= $this->js('path') ?>
+<!-- Custom -->
+<?= $this->entryJs($assets ?? []); ?>
 <?php $this->end(); ?>

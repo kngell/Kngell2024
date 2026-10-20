@@ -1,0 +1,6 @@
+name:
+  display: Warehouse Name
+  required: true
+code:
+  display: Warehouse Code
+  required: true

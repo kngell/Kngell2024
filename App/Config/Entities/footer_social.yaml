@@ -1,0 +1,64 @@
+# Footer Social entity — generic-safe.
+plural: socials
+displayName: Footer Social
+basePath: /admin/footer-page
+
+cache:
+  folder: footer
+  subFolder: footer_social
+  pageTtl: 3600
+  entityTtl: 3600
+
+crud:
+  validator: FooterSocialDeleteValidator
+  deleteService: FooterSocialDeleteService
+  saveService: FooterSocialSaveService
+  linksEnum: FooterLinks
+  eventClass: FooterSocialEvent
+  validationRules: footerSocialRules
+  modelClass: FooterSocialModel
+
+form:
+  title: Footer Social Manager
+  breadcrumbs: [Dashboard, Footer, Socials]
+  formId: footer-social-form__id
+  formName: footer-social-frm
+  formClass: [footer-social-frm]
+  formContainerClass: [footer-social__body]
+  footerClass: [footer-social__footer]
+  template: /main_form
+  submitText: Save Social
+  submitIcon: icon-save
+  showProgressBar: false
+  displayKey: mainForm
+  defaultInputLayoutName: input
+  defaultSectionIcon: icon-share
+  customAttributes:
+    data-validate: "true"
+    data-form-type: footer_social
+  assets:
+    js:
+      - js/librairies/librairy
+      - js/backend/main/main
+    css:
+      - css/librairies/librairy
+      - css/backend/admin/admin
+    sectionClass: footer_social
+
+table:
+  caption: Footer social links.
+  assets:
+    js:
+      - js/librairies/librairy
+      - js/backend/main/main
+      - js/backend/pages/table-list
+    css:
+      - css/librairies/librairy
+      - css/backend/admin/admin
+      - css/backend/admin/pages/table-list
+    sectionClass: footer_social
+
+adapter:
+  sort:
+    order_index: ASC
+  searchFields: [name, url]

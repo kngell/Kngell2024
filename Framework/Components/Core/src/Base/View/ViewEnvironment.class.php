@@ -42,11 +42,27 @@ class ViewEnvironment
 
     public function getEntryCss(array|string $entryNames): string
     {
+        if (is_array($entryNames)) {
+            $assetsEntries = ArrayUtils::deepGet($entryNames, 'assets', null);
+            if ($assetsEntries === null) {
+                $assetsEntries = $entryNames;
+            }
+            return $this->assets->getEntryCss($assetsEntries);
+        }
         return $this->assets->getEntryCss($entryNames);
     }
 
     public function getEntryJs(array|string $entryNames, bool $flag = true): string
     {
+        if (is_array($entryNames)) {
+            $assetsEntries = ArrayUtils::deepGet($entryNames, 'assets');
+            if ($assetsEntries === null) {
+                $assetsEntries = $entryNames;
+            }
+
+            return $this->assets->getEntryJs($assetsEntries, $flag);
+        }
+
         return $this->assets->getEntryJs($entryNames, $flag);
     }
 

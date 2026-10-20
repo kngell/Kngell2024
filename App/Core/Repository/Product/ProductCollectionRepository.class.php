@@ -5,9 +5,13 @@ declare(strict_types=1);
 class ProductCollectionRepository extends Repository
 {
     protected const array COLUMN_MAPS = [
-        'product' => ['pdt_id', 'public_id', 'name', 'slug', 'sku', 'short_description', 'description', 'main_image', 'average_rating', 'review_count', 'stock_quantity', 'allow_back_orders', 'is_virtual', 'is_downloadable', 'product_weight', 'product_dimension', 'total_sales', 'is_on_sale', 'main_video', 'is_featured', 'base_currency_id', 'created_at', 'updated_at'],
+        'product' => [
+            'pdt_id', 'public_id', 'name', 'slug', 'sku', 'short_description', 'description', 'main_image', 'average_rating', 'review_count', 'stock_quantity', 'allow_back_orders', 'is_virtual', 'is_downloadable', 'product_weight', 'product_dimension', 'total_sales', 'is_on_sale', 'main_video', 'is_featured', 'base_currency_id', 'created_at', 'updated_at',
+        ],
         'product_status' => ['id', 'status_code', 'name', 'is_active'],
-        'stock_status' => ['id', 'stock_status_code', 'label', 'description', 'sort_order'], // Fixed casing
+        'stock_status' => [
+            'id', 'stock_status_code', 'label', 'description', 'sort_order',
+        ], // Fixed casing
         'category' => ['cat_id', 'name'],                                                // Fixed casing
         'brand' => ['br_id', 'name'],                                                 // Fixed casing
         'product_regional_price' => ['price_id', 'region_code', 'currency_id', 'base_price', 'compare_price', 'cost_price', 'sale_price', 'price_includes_tax', 'is_active'], // Fixed casing

@@ -5,6 +5,7 @@ declare(strict_types=1);
 abstract class AbstractCleanupPaginatedCacheListener implements EventListenerInterface
 {
     use BlockTypeTrait;
+    use ResolveOperationTrait;
 
     protected ?BlockType $blockType = null;
 
@@ -22,7 +23,7 @@ abstract class AbstractCleanupPaginatedCacheListener implements EventListenerInt
 
         $cache = $this->cacheFactory->create(
             $this->getPaginatedAdapter(),
-            $this->getCacheFolder(),
+            $this->getCacheFolder($event->getData()->getEntityKey()),
             true,
         );
 
@@ -47,7 +48,7 @@ abstract class AbstractCleanupPaginatedCacheListener implements EventListenerInt
 
     abstract protected function getPaginatedAdapter(): PaginatedEntityAdapterInterface;
 
-    abstract protected function getCacheFolder(): string;
+    abstract protected function getCacheFolder(?EntityKey $entityKey = null): string;
 
     protected function getEntityId(EventInterface $event): ?string
     {
@@ -76,23 +77,6 @@ abstract class AbstractCleanupPaginatedCacheListener implements EventListenerInt
     protected function onDelete(PaginatedCacheService $cache, string $id): void
     {
         $cache->invalidateEntityAndAllPages($id);
-    }
-
-    protected function resolveOperation(array $payload): string
-    {
-        $operation = $payload['operation'] ?? null;
-
-        if (!in_array($operation, [
-            SqlStatement::INSERT->value,
-            SqlStatement::UPDATE->value,
-            SqlStatement::DELETE->value,
-        ], true)) {
-            throw new EventRuntimeException(
-                sprintf('Unsupported or missing operation: "%s"', (string) $operation),
-            );
-        }
-
-        return $operation;
     }
 
     protected function resolveId(EventInterface $event): string

@@ -104,7 +104,9 @@ class SuperGlobals implements SuperGlobalsInterface
             if (is_array($value)) {
                 $result[$key] = $this->sanitizeGetParameters($value);
             } elseif (is_string($value)) {
-                $result[$key] = preg_replace('/[^a-zA-Z0-9\-_\.\/]/', '', $value);
+                // Allow obfuscation prefixes `:` and `#` (e.g. `hash:`, `enc:`, `obf:`, `#`)
+                // without opening up `<>"'` etc. Keep strict whitelist + required punctuation.
+                $result[$key] = preg_replace('/[^a-zA-Z0-9\-_\.\/:#]/', '', $value);
             } else {
                 $result[$key] = $value;
             }

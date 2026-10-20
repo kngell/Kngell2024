@@ -172,7 +172,7 @@
               gap: 0.4rem;
               overflow: hidden;
 
-              .dropdown-list__item {
+                .dropdown-list__item {
                 position: relative;
                 opacity: 0;
                 transform: translateY(-5px);
@@ -199,6 +199,12 @@
                     background-color: map-deep-get($color-primary, primary-50);
                     color: map-deep-get($color-primary, primary-500);
                   }
+
+                  .icon {
+                    width: 2rem;
+                    height: 2rem;
+                    flex-shrink: 0;
+                  }
                 }
 
                 &.active {
@@ -208,33 +214,63 @@
                     transition: none;
                   }
                 }
+
+                // Mixed case: regular inside L1 that also contains L2 dropdowns
+                &--level-2 {
+                  opacity: 1;
+                  transform: none;
+
+                  .dropdown-list__item--link--level-2 {
+                    padding: 0.8rem 1.2rem;
+
+                    .icon {
+                      width: 2.4rem;
+                      height: 2.4rem;
+                    }
+                  }
+
+                  &.active .dropdown-list__item--link--level-2 {
+                    background-color: map-deep-get($color-primary, primary-500);
+                    color: map-deep-get($color-neutral, white);
+                  }
+                }
               }
             }
           }
 
-          // When opened by backend on page load
+          // Click for L1 (user can see where he is) + has-active-child trail
           &.opened,
           &.has-active-child {
-            .menu-list__item--dropdown-menu {
+            > .menu-list__item--dropdown-menu {
               grid-template-rows: 1fr;
-              transition: grid-template-rows 0.3s ease; // Add transition for user interactions
+              transition: grid-template-rows 0.3s ease;
 
-              .dropdown-wrapper {
-                .dropdown-list__item {
+              > .dropdown-wrapper {
+                overflow: visible;
+
+                > .dropdown-list__item {
                   opacity: 1;
                   transform: translateY(0);
 
-                  // Stagger animation for dropdown items
                   @for $i from 1 through 10 {
                     &:nth-child(#{$i}) {
                       transition-delay: #{($i - 1) * 0.05}s;
                     }
                   }
                 }
+
+                > .menu-list__item {
+                  opacity: 1;
+                  transform: none;
+                }
               }
             }
 
-            .menu-list__item--dropdown-button {
+            > .menu-list__item--dropdown-menu {
+              overflow: visible;
+            }
+
+            > .menu-list__item--dropdown-button {
               background-color: map-deep-get($color-primary, primary-50);
               color: map-deep-get($color-primary, primary-500);
 
@@ -248,6 +284,15 @@
             }
           }
 
+          // Ensure L1 wrapper allows popup overflow - always when L1 is open (so flyout not clipped)
+          &.opened > .menu-list__item--dropdown-menu,
+          &.has-active-child > .menu-list__item--dropdown-menu {
+            overflow: visible;
+            > .dropdown-wrapper {
+              overflow: visible;
+            }
+          }
+
           &.js-opened:not(.has-active-child) {
             .menu-list__item--dropdown-menu {
               grid-template-rows: 1fr;
@@ -258,6 +303,137 @@
           &.has-active-child {
             .menu-list__item--dropdown-button {
               cursor: pointer;
+            }
+          }
+
+          // --- Level 2+ popup (flyout) - click only, industry standard ---
+          // Nested dropdowns inside L1's dropdown-wrapper become flyouts to the right
+          .menu-list__item--level-2,
+          .menu-list__item--level-3,
+          .menu-list__item--popup {
+            position: relative; // anchor for absolute popup
+
+            .menu-list__item--dropdown-menu--popup {
+              position: absolute;
+              top: -0.4rem;
+              left: calc(100% + 0.8rem);
+              width: 23rem;
+              background: map-deep-get($color-neutral, white);
+              border: 1px solid map-deep-get($color-neutral, gray, gray-50);
+              border-radius: map-deep-get($radius, s);
+              box-shadow: 0 0.8rem 2.4rem rgba(15, 23, 42, 0.12), 0 0.4rem 1.2rem rgba(15, 23, 42, 0.08);
+              padding: 0.8rem;
+              z-index: 20;
+              display: block;
+              overflow: visible;
+              opacity: 0;
+              visibility: hidden;
+              transform: translateX(-0.4rem);
+              transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s;
+              // reset L1 grid animation
+              grid-template-rows: unset;
+              grid-template-columns: unset;
+
+              .dropdown-wrapper {
+                overflow: visible;
+                gap: 0.4rem;
+
+                .dropdown-list__item,
+                .menu-list__item {
+                  opacity: 1;
+                  transform: none;
+                  transition-delay: 0s;
+                }
+
+                .dropdown-list__item--link {
+                  padding: 1rem 1.2rem;
+                }
+              }
+            }
+
+            &:hover:not(.js-closing) > .menu-list__item--dropdown-menu--popup,
+            &.js-popup-opened:not(.js-closing) > .menu-list__item--dropdown-menu--popup {
+              opacity: 1;
+              visibility: visible;
+              transform: translateX(0);
+            }
+
+            // Force hide when js-closing (after leaf click) even on hover
+            &.js-closing > .menu-list__item--dropdown-menu--popup,
+            &.js-closing:hover > .menu-list__item--dropdown-menu--popup {
+              opacity: 0 !important;
+              visibility: hidden !important;
+              transform: translateX(-0.4rem) !important;
+            }
+
+            &:hover:not(.js-closing) > .menu-list__item--dropdown-button {
+              background-color: map-deep-get($color-primary, primary-50);
+              color: map-deep-get($color-primary, primary-500);
+              .icon { fill: map-deep-get($color-primary, primary-500); }
+            }
+
+            // Persistent visual targeting: left accent + bg (industry standard)
+            &.has-active-child > .menu-list__item--dropdown-button,
+            &.js-popup-opened > .menu-list__item--dropdown-button {
+              background-color: map-deep-get($color-primary, primary-50);
+              color: map-deep-get($color-primary, primary-500);
+              border-left: 3px solid map-deep-get($color-primary, primary-500);
+              padding-left: calc(1.2rem - 3px);
+
+              .icon {
+                fill: map-deep-get($color-primary, primary-500);
+              }
+            }
+
+            .menu-list__item--dropdown-button--level-2 .icon:last-child,
+            .menu-list__item--dropdown-button--level-3 .icon:last-child {
+              transition: transform 0.2s ease;
+            }
+
+            &.js-popup-opened .menu-list__item--dropdown-button--level-2 .icon:last-child,
+            &.has-active-child .menu-list__item--dropdown-button--level-2 .icon:last-child,
+            &.js-popup-opened .menu-list__item--dropdown-button--level-3 .icon:last-child,
+            &.has-active-child .menu-list__item--dropdown-button--level-3 .icon:last-child {
+              transform: rotate(-90deg);
+            }
+          }
+
+          // Keep L1 has-active-child visibly targeted (left accent)
+          .menu-list__item.has-active-child {
+            > .menu-list__item--dropdown-button {
+              border-left: 3px solid map-deep-get($color-primary, primary-500);
+              padding-left: calc(1.2rem - 3px);
+            }
+          }
+
+          // Mobile: popup becomes inline accordion (no overlap)
+          @media (max-width: 62rem) {
+            .menu-list__item--level-2 .menu-list__item--dropdown-menu--popup,
+            .menu-list__item--level-3 .menu-list__item--dropdown-menu--popup,
+            .menu-list__item--popup .menu-list__item--dropdown-menu--popup {
+              position: static;
+              width: 100%;
+              left: auto;
+              top: auto;
+              box-shadow: none;
+              border: none;
+              padding: 0;
+              opacity: 1;
+              visibility: visible;
+              transform: none;
+              display: grid;
+              grid-template-rows: 0fr;
+              overflow: hidden;
+
+              .dropdown-wrapper {
+                overflow: hidden;
+              }
+            }
+
+            .menu-list__item--level-2.js-popup-opened > .menu-list__item--dropdown-menu--popup,
+            .menu-list__item--level-2.has-active-child > .menu-list__item--dropdown-menu--popup,
+            .menu-list__item--level-2.opened > .menu-list__item--dropdown-menu--popup {
+              grid-template-rows: 1fr;
             }
           }
         }
@@ -285,4 +461,16 @@
       }
     }
   }
+}
+
+// Allow L2 flyout to escape aside clipping (industry standard) - must be outside .aside
+.dashboard__aside {
+  overflow-x: visible !important;
+  overflow-y: auto !important;
+  overflow: visible !important; // override grid's hidden
+}
+
+.dashboard__aside .menu-box,
+.dashboard__aside .menu-list {
+  overflow: visible !important;
 }

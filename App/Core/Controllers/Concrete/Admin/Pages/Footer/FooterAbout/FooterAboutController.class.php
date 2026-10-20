@@ -32,6 +32,11 @@ class FooterAboutController extends AbstractFooterPageController
         return $this->model->getById($id['value'])?->asClass();
     }
 
+    protected function getActionRoute(): ?string
+    {
+        return '/admin/footer-about/Add';
+    }
+
     protected function getEntityType(): string
     {
         return FooterAbout::class;

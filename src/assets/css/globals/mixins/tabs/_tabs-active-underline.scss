@@ -1,0 +1,22 @@
+@use "css/globals/variables" as *;
+
+// =====================================================
+// TABS ACTIVE — UNDERLINE
+// Bottom-anchored bar, flush with the tab row's border
+// =====================================================
+
+@mixin tabs-active-underline {
+  background: none;
+  box-shadow: none;
+  position: relative;
+
+  &::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -1px;
+    height: 3px;
+    background: $background-brand-primary;
+  }
+}

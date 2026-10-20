@@ -1,0 +1,65 @@
+# Footer Column entity — generic-safe.
+plural: columns
+displayName: Footer Column
+basePath: /admin/footer-page
+
+cache:
+  folder: footer
+  subFolder: footer_column
+  pageTtl: 3600
+  entityTtl: 3600
+
+crud:
+  validator: FooterColumnDeleteValidator
+  deleteService: FooterColumnDeleteService
+  saveService: FooterColumnSaveService
+  linksEnum: FooterLinks
+  eventClass: FooterMenuColumEvent
+  validationRules: footerColumnRules
+  modelClass: FooterMenuColumnModel
+  # tableFactory/adapterClass omitted => generic fallback (or keep custom if provided)
+
+form:
+  title: Footer Column Manager
+  breadcrumbs: [Dashboard, Footer, Columns]
+  formId: footer-column-form__id
+  formName: footer-column-frm
+  formClass: [footer-column-frm]
+  formContainerClass: [footer-column__body]
+  footerClass: [footer-column__footer]
+  template: /main_form
+  submitText: Save Column
+  submitIcon: icon-save
+  showProgressBar: false
+  displayKey: mainForm
+  defaultInputLayoutName: input
+  defaultSectionIcon: icon-columns
+  customAttributes:
+    data-validate: "true"
+    data-form-type: footer_column
+  assets:
+    js:
+      - js/librairies/librairy
+      - js/backend/main/main
+    css:
+      - css/librairies/librairy
+      - css/backend/admin/admin
+    sectionClass: footer_column
+
+table:
+  caption: Footer columns — title and actions.
+  assets:
+    js:
+      - js/librairies/librairy
+      - js/backend/main/main
+      - js/backend/pages/table-list
+    css:
+      - css/librairies/librairy
+      - css/backend/admin/admin
+      - css/backend/admin/pages/table-list
+    sectionClass: footer_column
+
+adapter:
+  sort:
+    order_index: ASC
+  searchFields: [title]

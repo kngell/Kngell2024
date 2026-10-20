@@ -26,30 +26,30 @@ abstract class AuthController extends Controller
         $user = $this->user->loginAttempts($userData['email']);
         if ($user) {
             if ($user->getLoginAttempts() > MAX_LOGIN_ATTEMPTS) {
-                $this->flash->add('You have reach the maximum login attempts. Please try later', FlashType::WARNING);
+                $this->flash->add('You have reach the maximum login attempts. Please try later', MessageType::WARNING);
                 return false;
             }
             if (!$this->hash->passwordCheck($userData['password'], $user->getPassword())) {
-                $this->flash->add('Incorrect email or password! Please try again or create a new account.', FlashType::WARNING);
+                $this->flash->add('Incorrect email or password! Please try again or create a new account.', MessageType::WARNING);
                 $this->addUserLoginAttempt($user);
                 return false;
             }
             if (!$user->isActive()) {
-                $this->flash->add('Login failed! Please activate your account and try again', FlashType::WARNING);
+                $this->flash->add('Login failed! Please activate your account and try again', MessageType::WARNING);
                 $this->addUserLoginAttempt($user);
                 return false;
             }
             if (!$this->loginUser($user, $userData)) {
-                $this->flash->add('Login failed! Please try again', FlashType::WARNING);
+                $this->flash->add('Login failed! Please try again', MessageType::WARNING);
                 $this->addUserLoginAttempt($user);
                 return false;
             } else {
-                $this->flash->add('Login successful!', FlashType::SUCCESS);
+                $this->flash->add('Login successful!', MessageType::SUCCESS);
                 $this->removeUserLoginAttempt($user);
                 return true;
             }
         } else {
-            $this->flash->add('You do not have an account to login! Please create a new account', FlashType::WARNING);
+            $this->flash->add('You do not have an account to login! Please create a new account', MessageType::WARNING);
             return false;
         }
     }

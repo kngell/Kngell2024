@@ -7,7 +7,7 @@ export default class LteValidator extends BaseValidator {
   }
 
   validate() {
-    const comparisonValue = this.formData[this.ruleValue];
+    const comparisonValue = this.resolveFieldValue(this.ruleValue);
 
     if (!this.isEmpty(this.value) && !this.isEmpty(comparisonValue)) {
       if (Number(this.value) > Number(comparisonValue)) {

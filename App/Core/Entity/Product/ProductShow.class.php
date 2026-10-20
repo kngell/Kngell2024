@@ -46,6 +46,11 @@ class ProductShow extends Entity implements TimestampableInterface
         ],
     ];
 
+    #[DisplayFormat(
+        obfuscate: true,
+        obfuscationStrategy: 'hashid',
+        nullPlaceholder: 'No ID',
+    )]
     #[EntityFieldId(name: 'pdt_id')]
     private int $id;
 

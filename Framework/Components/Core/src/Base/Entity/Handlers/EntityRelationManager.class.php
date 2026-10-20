@@ -231,7 +231,8 @@ class EntityRelationManager implements EntityRelationManagerInterface
             if ($isCollection && isset($data['_is_collection'])) {
                 // Check if we have pre-hydrated items from cache
                 if (isset($data['_hydrated_items'])) {
-                    $propertyName = $entity->getRelationPropertyName($relationKey);
+                    $prop = $config['property'] ?? $relationKey;
+                    $propertyName = $entity->getRelationPropertyName($prop);
                     $this->setEntityCollection($entity, $propertyName, $data['_hydrated_items']);
                 } else {
                     $this->completeCollectionHydration($entity, $relationKey, $data, $config);
@@ -295,6 +296,7 @@ class EntityRelationManager implements EntityRelationManagerInterface
         array $tableMap,
     ): void {
         $relatedEntities = &$parentEntity->getRelatedEntities();
+        $relationName = $relationshipConfig['property'] ?? $relationName;
         $propertyName = $parentEntity->getRelationPropertyName($relationName);
         $items = [];
 
@@ -328,7 +330,8 @@ class EntityRelationManager implements EntityRelationManagerInterface
     private function completeSingleEntityHydration(Entity $entity, string $relationKey, mixed $data, array $config): void
     {
         $entityClass = $config['class'];
-        $propertyName = $entity->getRelationPropertyName($relationKey);
+        $prop = $config['property'] ?? $relationKey;
+        $propertyName = $entity->getRelationPropertyName($prop);
 
         try {
             if (is_array($data) && isset($data['_entity']) && $data['_entity'] instanceof Entity) {
@@ -397,7 +400,8 @@ class EntityRelationManager implements EntityRelationManagerInterface
     private function completeCollectionHydration(Entity $entity, string $relationName, array $collectionData, array $config): void
     {
         $entityClass = $config['class'];
-        $propertyName = $entity->getRelationPropertyName($relationName);
+        $prop = $config['property'] ?? $relationName;
+        $propertyName = $entity->getRelationPropertyName($prop);
 
         $items = [];
         foreach ($collectionData['items'] as $itemId => $itemData) {

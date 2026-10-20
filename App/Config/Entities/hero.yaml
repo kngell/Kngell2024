@@ -1,0 +1,66 @@
+# Hero entity — generic-safe (simple shape, no custom save logic).
+# Falls back to generic SaveService/DeleteService/PaginatedAdapter when custom keys omitted.
+
+plural: heroes
+displayName: Hero Section
+basePath: /admin/hero-section-page
+
+cache:
+  folder: hero
+  subFolder: hero_section
+  pageTtl: 3600
+  entityTtl: 3600
+
+crud:
+  validator: HeroDeleteValidator
+  linksEnum: HeroSectionLinks
+  eventClass: HeroSectionEvent
+  validationRules: heroRules
+  modelClass: HeroSectionModel
+  # saveService / deleteService / tableFactory / adapterClass omitted => generic fallback
+
+form:
+  title: Hero Section Manager
+  breadcrumbs: [Dashboard, Pages, Hero]
+  formId: hero-form__id
+  formName: hero-frm
+  formClass: [hero-frm]
+  formContainerClass: [hero__body]
+  footerClass: [hero__footer]
+  template: /main_form
+  submitText: Save Hero Section
+  submitIcon: icon-save
+  showProgressBar: false
+  displayKey: mainForm
+  defaultInputLayoutName: input
+  defaultSectionIcon: icon-star
+  customAttributes:
+    data-validate: "true"
+    data-validation-rules: heroRules
+    data-form-type: hero
+  assets:
+    js:
+      - js/librairies/librairy
+      - js/backend/main/main
+    css:
+      - css/librairies/librairy
+      - css/backend/admin/admin
+    sectionClass: hero
+
+table:
+  caption: Hero sections — title, visibility and actions.
+  assets:
+    js:
+      - js/librairies/librairy
+      - js/backend/main/main
+      - js/backend/pages/table-list
+    css:
+      - css/librairies/librairy
+      - css/backend/admin/admin
+      - css/backend/admin/pages/table-list
+    sectionClass: hero
+
+adapter:
+  sort:
+    created_at: DESC
+  searchFields: [title, subtitle]

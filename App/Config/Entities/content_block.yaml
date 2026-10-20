@@ -1,0 +1,69 @@
+# Content Block entity — polymorphic via BlockType, keep custom services.
+# Generic fallback not used; dedicated ContentBlock* controllers remain primary.
+
+plural: content_blocks
+displayName: Content Block
+basePath: /admin/content-block-page
+
+cache:
+  folder: content_block
+  subFolder: content_block
+  pageTtl: 3600
+  entityTtl: 3600
+
+crud:
+  validator: ContentBlockDeleteValidator
+  deleteService: ContentBlockDeleteService
+  saveService: ContentBlockSaveService
+  linksEnum: ContentBlockLinks
+  eventClass: ContentBlockEvent
+  validationRules: contentBlockRules
+  modelClass: ContentBlockModel
+  businessRules:
+    - "ContentBlockDeleteValidator::checkBusinessRules"
+
+form:
+  title: Content Block Manager
+  breadcrumbs: [Dashboard, Content, Blocks]
+  formId: content-block-form__id
+  formName: content-block-frm
+  formClass: [content-block-frm]
+  formContainerClass: [content-block__body]
+  footerClass: [content-block__footer]
+  template: /main_form
+  submitText: Save Block
+  submitIcon: icon-save
+  showProgressBar: false
+  displayKey: mainForm
+  defaultInputLayoutName: input
+  defaultSectionIcon: icon-blocks
+  customAttributes:
+    data-validate: "true"
+    data-validation-rules: contentBlockRules
+    data-form-type: content_block
+  assets:
+    js:
+      - js/librairies/librairy
+      - js/backend/main/main
+    css:
+      - css/librairies/librairy
+      - css/backend/admin/admin
+    sectionClass: content_block
+
+table:
+  caption: Content blocks.
+  assets:
+    js:
+      - js/librairies/librairy
+      - js/backend/main/main
+      - js/backend/pages/table-list
+    css:
+      - css/librairies/librairy
+      - css/backend/admin/admin
+      - css/backend/admin/pages/table-list
+    sectionClass: content_block
+
+adapter:
+  sort:
+    created_at: DESC
+  searchFields: [title, type]

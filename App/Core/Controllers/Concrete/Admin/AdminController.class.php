@@ -9,6 +9,7 @@ class AdminController extends Controller
         private ProductShowModel $product,
         private readonly ProductTableConfigFactory $tableFactory,
         private readonly ProductFormConfigFactory $formFactory,
+        private readonly AdminIndexPageConfigFactory $adminIndexFactory,
     ) {
         $this->layout(NavbarType::ADMIN);
         $this->frm = $frm;
@@ -17,7 +18,15 @@ class AdminController extends Controller
     public function index(): string
     {
         $this->pageTitle('Admin Dashboard');
-        return $this->render('index');
+        $decorator = $this->decorate(
+            RegularPageDecorator::class,
+            $this,
+            [
+                // 'action' => '/admin/product-save/index',
+                'factory' => $this->adminIndexFactory,
+            ],
+        );
+        return $this->render('index', $decorator->page());
     }
 
     public function input(): string
@@ -75,18 +84,6 @@ class AdminController extends Controller
     {
         $this->pageTitle('Edit Product');
 
-        // $logger = new CustomLogger(
-        //     STORAGE . 'logs' . DS . 'app.log',
-        //     true,  // displayInBrowser
-        //     3,     // debugLevel
-        //     true,   // enabled
-        // );
-
-        // // Test messages
-        // $logger->info('Test info message');
-        // $logger->warning('Test warning message');
-        // $logger->error('Test error message');
-
         $action = '/admin/product-save/index';
 
         list($values, $errors, $files) = $this->getFlashData($action);
@@ -98,7 +95,7 @@ class AdminController extends Controller
         }
 
         if (empty($values)) {
-            $this->flash->add('Product no longer available', FlashType::WARNING);
+            $this->flash->add('Product no longer available', MessageType::WARNING);
             return $this->redirect('/admin/admin/product-list');
         }
 

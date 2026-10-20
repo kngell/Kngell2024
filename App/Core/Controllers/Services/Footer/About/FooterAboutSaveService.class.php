@@ -114,7 +114,7 @@ class FooterAboutSaveService extends AbstractSaveService
         return $result->isSuccess();
     }
 
-    protected function getAddUrl(): string
+    public function getAddUrl(): string
     {
         return '/admin/footer-about/add';
     }

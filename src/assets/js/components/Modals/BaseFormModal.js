@@ -1,7 +1,10 @@
 import BrowserLogger from "js/core/utils/BrowserLogger";
 import ModalBase from "./ModalBase";
 import AjaxHandler from "js/core/utils/AjaxHandler";
-import SilentChannel from "js/components/FeedbackChannel/SilentChannel";
+import ModalFeedbackOrchestrator from "./strategy/ModalFeedbackOrchestrator";
+
+import { getModalBehavior, BEHAVIORS } from "./strategy/ModalBehaviorRegistry";
+import { ChannelKind } from "js/core/feedback/FeedbackEnums";
 
 export default class BaseFormModal extends ModalBase {
   constructor(modalName, options = {}) {
@@ -14,34 +17,89 @@ export default class BaseFormModal extends ModalBase {
     });
 
     this.logger = new BrowserLogger(modalName);
-
-    // ✅ Define this.onSuccess
     this.onSuccess = options.onSuccess || null;
     this.onError = options.onError || null;
-
     this.ajax = new AjaxHandler();
 
     this.formHandler = null;
     this.isRequesting = false;
     this._isSubmitting = false;
 
-    // Modal configuration
     this.modalDataAttr = options.modalDataAttr || "modal";
     this.modalIdentifier = options.modalIdentifier || null;
     this.formId = options.formId || null;
+    // Behavior type is resolved in two steps:
+    //   1. Prefer the modal's own HTML attribute (data-modal-behavior) —
+    //      read after the modal HTML is inserted.
+    //   2. Fall back to the constructor option, then to "form".
+    //
+    // The constructor can't read the attribute yet (the modal HTML isn't
+    // in the DOM). We use the option/default here as a provisional value;
+    // `_readBehaviorFromModal()` overrides once HTML is present.
+    this.modalType = options.modalType || options.modalBehavior || "form";
+    this.behavior = getModalBehavior(this.modalType);
     this.disableRedirect = options.disableRedirect || false;
-    this.closeOnSuccess = options.closeOnSuccess !== false;
+    this.closeOnSuccess =
+      options.closeOnSuccess !== undefined ? options.closeOnSuccess : this.behavior.closeOnSuccess;
+    this.closeOnError =
+      options.closeOnError !== undefined ? options.closeOnError : this.behavior.closeOnError;
     this.submitButtonSelector = options.submitButtonSelector || 'button[type="submit"]';
     this.entityEventName = options.entityEventName || "entity:saved";
     this.triggerSelector = options.triggerSelector || null;
     this.autoBindTriggers = options.autoBindTriggers !== false;
     this._isInitialized = false;
     this.enableRedirectProcessor = options.enableRedirectProcessor !== false;
-    this._parentFeedbackChannel = options.feedbackChannel || null;
 
-    this._silentChannel = new SilentChannel({
-      logger: this.logger
+    // ── Build feedback service + registry ────────────────────────
+    const TransportRegistry = require("js/core/feedback/TransportRegistry").default;
+    const FeedbackService = require("js/core/feedback/FeedbackService").default;
+    const InlineFlashTransport =
+      require("js/core/feedback/transports/InlineFlashTransport").default;
+    const ToastTransport = require("js/core/feedback/transports/ToastTransport").default;
+    const SilentTransport = require("js/core/feedback/transports/SilentTransport").default;
+    const QueuedTransport = require("js/core/feedback/transports/QueuedTransport").default;
+
+    const inline = new InlineFlashTransport({
+      // Anchor resolution is scoped to the modal's own DOM via a resolver
+      // function that runs at emit time — the modal isn't in the DOM yet
+      // when the transport is constructed.
+      anchorResolver: () => {
+        const modalRoot = this.currentModal;
+        const isModalActive = modalRoot?.classList.contains("active");
+
+        if (isModalActive) {
+          const modalContainer = modalRoot.querySelector(".flash-container");
+          if (modalContainer) return modalContainer;
+        }
+        return document.querySelector(".flash-container");
+      },
+      containerClass: "flash-container"
     });
+    const queued = new QueuedTransport(inline, { flushDelayMs: 320 });
+
+    const registry = new TransportRegistry();
+    registry
+      .register(queued) // QUEUED kind — deferred
+      .register(inline) // INLINE_FLASH kind — immediate (for clickOpenFail)
+      .register(new ToastTransport(options.notification || {}))
+      .register(new SilentTransport({ logger: this.logger }));
+
+    this.feedbackRegistry = registry;
+    this.feedbackService = new FeedbackService(
+      {
+        ...(options.feedbackPolicy || {}),
+        // Override for this service only: submit-in-modal queues.
+        defaultKind: ChannelKind.QUEUED
+      },
+      null,
+      registry
+    );
+
+    // Apply the behavior-derived policy now (from constructor options) and
+    // again after the modal HTML is inserted (from data-modal-behavior).
+    this._applyServicePolicyFromBehavior();
+
+    this.feedbackOrchestrator = new ModalFeedbackOrchestrator(this.feedbackService);
 
     this.notificationConfig = {
       error: {
@@ -55,15 +113,14 @@ export default class BaseFormModal extends ModalBase {
       ...options.notificationConfig
     };
 
-    // Callbacks
     this.onModalOpened = options.onModalOpened || null;
     this.onModalClosed = options.onModalClosed || null;
     this.onEntitySaved = options.onEntitySaved || null;
     this.onEntityDeleted = options.onEntityDeleted || null;
 
-    // Managed triggers
     this.managedTriggers = new Set();
     this._boundGlobalClickHandler = null;
+    this._hasError = false;
   }
 
   init() {
@@ -177,6 +234,7 @@ export default class BaseFormModal extends ModalBase {
     this.enhanceCancelButtons();
     this.initializeFormHandler();
     this.enhanceSubmitButton();
+    this._readBehaviorFromModal();
 
     if (this.closeManager) {
       this.closeManager.rebind();
@@ -222,9 +280,7 @@ export default class BaseFormModal extends ModalBase {
         "js/core/handlers/FormHandler"
       );
       const processors = this.buildProcessors();
-      const feedbackChannel = this._silentChannel;
 
-      // ✅ MASTER SWITCH - false = NO redirects ever
       this.formHandler = new FormHandler(form, {
         rulesName: form.dataset.validationRules || `${this.formId}Rules`,
         enableRealTime: true,
@@ -233,52 +289,43 @@ export default class BaseFormModal extends ModalBase {
         ajaxOptions: {
           timeout: 30000,
           json: true,
-          headers: {
-            "X-Requested-With": "XMLHttpRequest",
-            Accept: "application/json"
-          }
+          headers: { "X-Requested-With": "XMLHttpRequest", Accept: "application/json" }
         },
         enableRedirectProcessor: this.enableRedirectProcessor !== false,
         processors: {
           enabled: true,
-          notification: {
-            enabled: false
-          },
+          // Deliberately disabled: modal feedback is resolved manually
+          // below (via resolveFeedbackMessage), not through
+          // BaseHandler's FeedbackProcessor — see the timing note above
+          // for why that combination doesn't work inside a modal.
+          flash: { enabled: false },
+          notification: { enabled: false },
           redirect: {
             enabled: false,
             config: {
               redirectOnInsert: false,
               redirectOnUpdate: false,
               redirectOnDelete: false,
-              operationDelays: {
-                insert: 0,
-                update: 0,
-                delete: 0
-              }
+              operationDelays: { insert: 0, update: 0, delete: 0 }
             }
           },
           custom: processors
         },
         notificationConfig: this.notificationConfig,
-        feedbackChannel: feedbackChannel,
-
+        // ✅ New
+        feedbackService: this.feedbackService,
         customDataProcessors: [
-          (data, formEl) => {
-            return this.processFormData(data, formEl);
-          },
+          (data, formEl) => this.processFormData(data, formEl),
           ...(this.customDataProcessors || [])
         ],
 
         onSuccess: (result, context) => {
           this.logger.debug(`${this.modalName} submission successful`);
-
+          // Feedback for submit success is already emitted by FeedbackProcessor.
+          // Do NOT call the orchestrator here — it would double-emit.
           if (this.onSuccess) {
             this.onSuccess(result, context);
-            console.log("on success ok");
-          } else {
-            console.log("on success Nok/NOP");
           }
-
           if (this.closeOnSuccess) {
             this.closeCurrentModal("submission-success");
           }
@@ -286,13 +333,26 @@ export default class BaseFormModal extends ModalBase {
 
         onError: (error) => {
           this.logger.error(`${this.modalName} submission failed:`, error);
+          this._hasError = true;
 
-          if (this.closeOnSuccess) {
-            this.closeCurrentModal("submission-error");
+          const isFieldValidationError =
+            error?.status === 422 ||
+            (error?.result?.errors && typeof error.result.errors === "object") ||
+            (error?.errors && typeof error.errors === "object");
+
+          if (isFieldValidationError) {
+            if (this.onError) this.onError(error);
+            return;
           }
 
-          if (this.onError) {
-            this.onError(error);
+          // Feedback for submit errors is already emitted by FeedbackProcessor.
+          // Do NOT call the orchestrator here — it would double-emit.
+
+          if (this.onError) this.onError(error);
+
+          const shouldStayOpen = this.behavior.stayOpenOnError;
+          if (!shouldStayOpen && this.closeOnError) {
+            this.closeCurrentModal("submission-error");
           }
         }
       });
@@ -350,7 +410,6 @@ export default class BaseFormModal extends ModalBase {
       this.logger.debug("Already submitting — ignoring");
       return;
     }
-
     this._isSubmitting = true;
     this.setSubmitLoading(button, true);
 
@@ -417,7 +476,6 @@ export default class BaseFormModal extends ModalBase {
   closeCurrentModal(source = "programmatic") {
     const cancellationSources = ["cancel-button", "esc", "overlay", "close-button"];
     const isCancellation = cancellationSources.includes(source);
-
     const shouldNotify = isCancellation && !this._hasError && source !== "submission-success";
 
     if (shouldNotify) {
@@ -429,16 +487,14 @@ export default class BaseFormModal extends ModalBase {
       this.formHandler = null;
     }
 
+    // ✅ deliver any queued feedback to the real page-level channel now
+    this.feedbackService?.flush();
+
     if (this.onModalClosed) {
       this.onModalClosed(source);
     }
 
     super.closeCurrentModal(source);
-  }
-
-  // Add a flag to track errors
-  _onError(error) {
-    this._hasError = true;
   }
 
   async notifyServerOfCancellation() {
@@ -479,7 +535,49 @@ export default class BaseFormModal extends ModalBase {
       this.logger.warn("Failed to notify server of cancellation:", error);
     }
   }
+  /**
+   * Reads data-modal-behavior from the modal root once the modal HTML
+   * is in the DOM. Overrides this.modalType and this.behavior, then
+   * re-applies the behavior-derived policy to the feedback service.
+   */
+  _readBehaviorFromModal() {
+    if (!this.currentModal) return;
 
+    const attr = this.currentModal.dataset?.modalBehavior;
+    if (!attr || !BEHAVIORS[attr]) {
+      this.logger.debug(`No data-modal-behavior on modal, keeping: ${this.modalType}`);
+      return;
+    }
+
+    this.modalType = attr;
+    this.behavior = BEHAVIORS[attr];
+    this._applyServicePolicyFromBehavior();
+
+    this.logger.debug(`Modal behavior resolved: ${attr}`);
+  }
+
+  /**
+   * Copies behavior-driven fields into the feedback service's policy.
+   * Reads on every emit? No — the service reads its policy per reconcile,
+   * so mutating policy here is sufficient.
+   */
+  _applyServicePolicyFromBehavior() {
+    if (!this.feedbackService) return;
+    const b = this.behavior;
+    if (!b) return;
+
+    Object.assign(this.feedbackService.policy, {
+      defaultKind: b.defaultKind ?? this.feedbackService.policy.defaultKind,
+      defaultSuccessKind: b.defaultSuccessKind ?? this.feedbackService.policy.defaultSuccessKind,
+      defaultErrorKind: b.defaultErrorKind ?? this.feedbackService.policy.defaultErrorKind,
+      defaultPlacement: b.defaultPlacement ?? this.feedbackService.policy.defaultPlacement,
+      queueUntilFlush: b.queueUntilFlush ?? this.feedbackService.policy.queueUntilFlush,
+      showToastOnSuccess: b.showToastOnSuccess ?? this.feedbackService.policy.showToastOnSuccess,
+      showToastOnError: b.showToastOnError ?? this.feedbackService.policy.showToastOnError,
+      showInlineErrors: b.showInlineErrors ?? this.feedbackService.policy.showInlineErrors,
+      stayOpenOnError: b.stayOpenOnError ?? this.feedbackService.policy.stayOpenOnError
+    });
+  }
   _findCsrfToken() {
     if (!this.currentModal) return null;
     const csrfInput = this.currentModal.querySelector('input[name="csrfToken"]');
@@ -501,6 +599,10 @@ export default class BaseFormModal extends ModalBase {
       this.formHandler.destroy();
       this.formHandler = null;
     }
+
+    this.feedbackService?.registry?.destroy();
+    this.feedbackService = null;
+    this.feedbackRegistry = null;
 
     this.managedTriggers.clear();
     super.destroy();

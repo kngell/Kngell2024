@@ -9,26 +9,59 @@ export default class ItemsValidator extends BaseValidator {
     super(errorParams, display, value, ruleValue);
     this.parentFieldName = errorParams.fieldName || display;
   }
-
   validate(formData = {}) {
-    if (!Array.isArray(this.value)) return null;
+    if (this.value === null || typeof this.value !== "object") {
+      return null; // not a container — nothing to iterate
+    }
 
     const itemsRule = this.ruleValue;
     if (!itemsRule || itemsRule.type !== "object" || !itemsRule.rules) {
       return null;
     }
 
+    // Iterate the container's entries. Arrays → elements by index.
+    // Objects → keyed entries (numeric indices AND named UI slots like
+    // a draft "add" row). Both kinds of entries are validated against the
+    // same item rules; the shape of the container is not this validator's
+    // concern.
+    const entries = Array.isArray(this.value)
+      ? this.value.map((item, index) => [index, item])
+      : Object.entries(this.value);
+
     let firstError = null;
 
-    this.value.forEach((item, index) => {
-      const itemError = this.validateItem(item, index, itemsRule.rules, formData);
-      if (itemError && !firstError) {
+    for (const [key, item] of entries) {
+      if (!item || typeof item !== "object") continue;
+
+      const itemError = this.validateItem(item, key, itemsRule.rules, formData);
+      if (itemError) {
         firstError = itemError;
+        break;
       }
-    });
+    }
 
     return firstError;
   }
+
+  // validate(formData = {}) {
+  //   if (!Array.isArray(this.value)) return null;
+
+  //   const itemsRule = this.ruleValue;
+  //   if (!itemsRule || itemsRule.type !== "object" || !itemsRule.rules) {
+  //     return null;
+  //   }
+
+  //   let firstError = null;
+
+  //   this.value.forEach((item, index) => {
+  //     const itemError = this.validateItem(item, index, itemsRule.rules, formData);
+  //     if (itemError && !firstError) {
+  //       firstError = itemError;
+  //     }
+  //   });
+
+  //   return firstError;
+  // }
   validateItem(item, index, itemRules, formData) {
     for (const [field, fieldRules] of Object.entries(itemRules)) {
       const fieldValue = item[field];

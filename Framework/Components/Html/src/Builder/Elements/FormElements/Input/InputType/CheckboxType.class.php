@@ -11,6 +11,12 @@ class CheckboxType extends AbstractInput
         if (!isset($this->name)) {
             return;
         }
+        if (!$this->populateValue) {
+            return;
+        }
+
+        $strErrors = $this->inputErrors($this->name);
+        $this->errorMessage = $strErrors;
 
         $submittedValue = $this->inputValue($this->name, $this->value ?? '');
 

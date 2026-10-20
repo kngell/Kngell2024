@@ -5,13 +5,10 @@ declare(strict_types=1);
 class ProductDeleteController extends AbstractDeleteController
 {
     public function __construct(
-        private ProductDeleteService $deleteService,
+        ProductDeleteService $deleteService,
+        DeleteWorkflowService $deleteWorkflow,
     ) {
-    }
-
-    protected function getDeleteService(): AbstractDeleteService
-    {
-        return $this->deleteService;
+        parent::__construct($deleteWorkflow, $deleteService);
     }
 
     protected function getLabel(): string

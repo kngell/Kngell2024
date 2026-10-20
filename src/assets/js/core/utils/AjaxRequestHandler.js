@@ -1,4 +1,3 @@
-// AjaxRequestHandler.js
 import BrowserLogger from "./BrowserLogger";
 import RequestHandler from "./RequestHandler";
 

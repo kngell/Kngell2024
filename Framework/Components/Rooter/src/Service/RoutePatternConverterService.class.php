@@ -28,6 +28,25 @@ class RoutePatternConverterService
         $segments = explode('/', $route);
 
         $segments = array_map(function (string $segment): string {
+            if (str_contains($segment, '{')) {
+                $placeholders = [];
+                $idx = 0;
+                $temp = preg_replace_callback('/\{([a-zA-Z][a-zA-Z0-9_]*)(?::([^}]+))?\}/', function ($m) use (&$placeholders, &$idx) {
+                    $pat = $m[2] ?? '[^/]+';
+                    if ($pat === '\d+') $pat = '\d+';
+                    elseif ($pat === '[\w-]+') $pat = '[\\w-]+';
+                    else $pat = '[^/]+';
+                    $token = "___PH_{$idx}___";
+                    $placeholders[$token] = $pat;
+                    $idx++;
+                    return $token;
+                }, $segment);
+                $quoted = preg_quote($temp, '#');
+                foreach ($placeholders as $token => $regex) {
+                    $quoted = str_replace(preg_quote($token, '#'), $regex, $quoted);
+                }
+                return $quoted;
+            }
             if (preg_match("#^\{([a-zA-Z][a-zA-Z0-9]*)\}$#", $segment, $matches)) {
                 return '[^/]+';
             }
@@ -66,13 +85,24 @@ class RoutePatternConverterService
         $segments = explode('/', $route);
 
         $segments = array_map(function (string $segment): string {
-            // Match {param} patterns
-            if (preg_match("#^\{([a-zA-Z][a-zA-Z0-9]*)\}$#", $segment, $matches)) {
-                return '(?<' . $matches[1] . '>[^/]+)';
-            }
-            // Match {param:regex} patterns
-            if (preg_match("#^\{([a-zA-Z][a-zA-Z0-9]*):(.+)\}$#", $segment, $matches)) {
-                return '(?<' . $matches[1] . '>' . $matches[2] . ')';
+            // Handle inline placeholders like {entity}-confirm-deletion or {id:\d+}
+            if (str_contains($segment, '{')) {
+                // Extract all placeholders and replace with temporary tokens
+                $placeholders = [];
+                $idx = 0;
+                $temp = preg_replace_callback('/\{([a-zA-Z][a-zA-Z0-9_]*)(?::([^}]+))?\}/', function ($m) use (&$placeholders, &$idx) {
+                    $name = $m[1];
+                    $pattern = $m[2] ?? '[^/]+';
+                    $token = "___PH_{$idx}___";
+                    $placeholders[$token] = '(?<' . $name . '>' . $pattern . ')';
+                    $idx++;
+                    return $token;
+                }, $segment);
+                $quoted = preg_quote($temp, '#');
+                foreach ($placeholders as $token => $regex) {
+                    $quoted = str_replace(preg_quote($token, '#'), $regex, $quoted);
+                }
+                return $quoted;
             }
             return preg_quote($segment, '#');
         }, $segments);
@@ -86,6 +116,22 @@ class RoutePatternConverterService
         $segments = explode('/', $route);
 
         $segments = array_map(function (string $segment): string {
+            if (str_contains($segment, '{')) {
+                $placeholders = [];
+                $idx = 0;
+                $temp = preg_replace_callback('/\{([a-zA-Z][a-zA-Z0-9_]*)(?::([^}]+))?\}/', function ($m) use (&$placeholders, &$idx) {
+                    $pat = $m[2] ?? '[^/]+';
+                    $token = "___PH_{$idx}___";
+                    $placeholders[$token] = '(' . $pat . ')';
+                    $idx++;
+                    return $token;
+                }, $segment);
+                $quoted = preg_quote($temp, '#');
+                foreach ($placeholders as $token => $regex) {
+                    $quoted = str_replace(preg_quote($token, '#'), $regex, $quoted);
+                }
+                return $quoted;
+            }
             if (preg_match("#^\{([a-zA-Z][a-zA-Z0-9]*)\}$#", $segment, $matches)) {
                 return '([^/]+)';
             }

@@ -1,13 +1,11 @@
 <?php
 
 declare(strict_types=1);
-class FormValidationApiController extends Controller implements JavascriptApiInterface
-{
-    private const string RULES_PATH = APP . 'Html' . DS . 'Validation' . DS . 'Rules' . DS;
 
+final class FormValidationApiController extends Controller implements JavascriptApiInterface
+{
     public function __construct(
-        private ValidationRulesExporter $exporter,
-        private FileSearchManager $searchFile,
+        private readonly ValidationRulesExporter $exporter,
     ) {
     }
 
@@ -15,7 +13,7 @@ class FormValidationApiController extends Controller implements JavascriptApiInt
     {
         $rulesFile = $this->request->getQuery()->get('rules') ?? 'productRules';
 
-        // Security: validate the rules file name
+        // Security: only allow safe identifier characters.
         if (!preg_match('/^[a-zA-Z0-9_-]+$/', $rulesFile)) {
             return new JsonResponse(
                 ['error' => 'Invalid rules file name'],
@@ -23,24 +21,15 @@ class FormValidationApiController extends Controller implements JavascriptApiInt
             );
         }
 
-        $rulesPath = $this->searchFile->findFile(self::RULES_PATH, "{$rulesFile}.yaml");
-
-        if ($rulesPath === null) {
-            return new JsonResponse(['error' => 'file does not exist'], HttpStatusCode::HTTP_NOT_FOUND);
-        }
-
-        $rulesPath = $rulesPath->getPathname();
-
-        if (!file_exists($rulesPath)) {
+        try {
+            $data = $this->exporter->exportForClient($rulesFile);
+            return new JsonResponse($data, HttpStatusCode::HTTP_OK);
+        } catch (ValidationException $e) {
+            // Covers rulesFileNotFound, rulesFileAmbiguous, invalidRulesFormat.
             return new JsonResponse(
                 ['error' => 'Validation rules not found'],
                 HttpStatusCode::HTTP_NOT_FOUND,
             );
-        }
-
-        try {
-            $data = $this->exporter->exportForClient($rulesPath);
-            return new JsonResponse($data, HttpStatusCode::HTTP_OK);
         } catch (Exception $e) {
             return new JsonResponse(
                 ['error' => 'Failed to load validation rules: ' . $e->getMessage()],
@@ -75,8 +64,7 @@ class FormValidationApiController extends Controller implements JavascriptApiInt
 
         try {
             if ($rulesFile) {
-                $rulesPath = APP . "Forms/{$rulesFile}.yaml";
-                $result = $this->exporter->clearRulesCache($rulesPath);
+                $result = $this->exporter->clearRulesCache($rulesFile);
                 $message = "Cache cleared for {$rulesFile}";
             } else {
                 $result = $this->exporter->clearAllCache();

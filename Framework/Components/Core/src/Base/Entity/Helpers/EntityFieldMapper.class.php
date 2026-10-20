@@ -5,6 +5,7 @@ final readonly class EntityFieldMapper
 {
     public function __construct(
         private TypePresenterFactory $typePresenterFactory,
+        private RegionContextInterface $regionContext,
     ) {
     }
 
@@ -34,6 +35,24 @@ final readonly class EntityFieldMapper
             }
         }
         return $mappedData;
+    }
+
+    private function getWireDateFormat(): string
+    {
+        return $this->regionContext->getWireDateFormat();
+    }
+
+    private function getWireDateTimeFormat(): string
+    {
+        return $this->regionContext->getWireDateTimeFormat();
+    }
+
+    private function formatDateTimeForWire(DateTimeInterface $dt): string
+    {
+        if ($dt->format('H:i:s') === '00:00:00') {
+            return $dt->format($this->getWireDateFormat());
+        }
+        return $dt->format($this->getWireDateTimeFormat());
     }
 
     private function handleWildcardMapping(Entity|array $data, array &$mappedData, string $source, string $target, bool $formatValues, array $numericKeys = [], bool $isArrayTarget = false): void
@@ -191,6 +210,9 @@ final readonly class EntityFieldMapper
                 }
 
                 if ($isLastKey && $formatValues && is_object($current)) {
+                    if ($current instanceof DateTimeInterface) {
+                        return $this->formatDateTimeForWire($current);
+                    }
                     return $this->typePresenterFactory->displayValue($current);
                 }
             } elseif (is_array($current)) {
@@ -211,8 +233,11 @@ final readonly class EntityFieldMapper
             }
         }
 
-        // Format the final value if needed
+        // Format the final value if needed — single source for wire date format.
         if ($formatValues && $current !== null) {
+            if ($current instanceof DateTimeInterface) {
+                return $this->formatDateTimeForWire($current);
+            }
             if ($lastReflectionProp !== null) {
                 $formattedValue = $this->typePresenterFactory->displayValue($current, $lastReflectionProp);
                 return $this->autoCleanNumericValue($formattedValue);

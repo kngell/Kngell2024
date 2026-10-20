@@ -29,10 +29,12 @@
     "symfony/yaml": "^7.1"
   },
   "require-dev": {
-    "symfony/var-dumper": "^7.1",
-    "nette/php-generator": "^4.1",
     "friendsofphp/php-cs-fixer": "dev-master",
-    "jetbrains/phpstorm-stubs": "dev-master"
+    "jetbrains/phpstorm-stubs": "dev-master",
+    "nette/php-generator": "^4.1",
+    "phpstan/phpstan": "2.3.x-dev",
+    "phpunit/phpunit": "^13.4@dev",
+    "symfony/var-dumper": "^7.1"
   },
   "autoload": {
     "classmap": [
@@ -40,20 +42,19 @@
       "App/"
     ],
     "exclude-from-classmap": [
-      "**/tests/**",
-      "**/test/**",
-      "**/Tests/**",
-      "**/examples/**",
-      "**/docs/**",
-      "**/migrations/**",
-      "**/seeds/**",
-      "**/factories/**",
-      "**/useCase.php"
+      "/**/tests/**",
+      "/**/Tests/**",
+      "/**/examples/**",
+      "/**/docs/**",
+      "/**/migrations/**",
+      "/**/seeds/**",
+      "/**/factories/**",
+      "/App/SomeModule/useCase.php"
     ]
   },
   "config": {
-    "optimize-autoloader": true,
-    "classmap-authoritative": true,
+    "optimize-autoloader": false,
+    "classmap-authoritative": false,
     "sort-packages": true,
     "allow-plugins": {
       "friendsofphp/php-cs-fixer": true

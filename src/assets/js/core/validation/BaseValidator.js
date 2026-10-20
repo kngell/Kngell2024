@@ -1,5 +1,10 @@
 import BrowserLogger from "js/core/utils/logger";
-import { ValidationUtils } from "js/core/utils/ValidationUtils";
+import { ValidationUtils } from "js/core/validation/Utils/ValidationUtils";
+import {
+  resolveFieldPath,
+  getParentPath,
+  joinPath
+} from "js/core/validation/Utils/FieldPathResolver";
 
 const logger = new BrowserLogger("BaseValidator");
 
@@ -23,43 +28,25 @@ export default class BaseValidator {
   }
 
   resolveFieldValue(targetField) {
-    if (!this.formData) return null;
+    if (!this.formData) return undefined;
 
-    if (targetField.includes(".")) {
-      const keys = targetField.split(".");
-      let result = this.formData;
-      for (const key of keys) {
-        if (result && result[key] !== undefined) {
-          result = result[key];
-        } else {
-          return null;
-        }
-      }
-      return result;
+    // 1. Fully qualified path (bracket, dot, or mixed) — resolve directly.
+    if (targetField.includes(".") || targetField.includes("[")) {
+      return resolveFieldPath(this.formData, targetField);
     }
 
-    // Handle array fields (e.g., "variations[0][sku]")
-    const path = this.errorParams?.fieldPath || "";
-    if (path && path.includes("[")) {
-      const keys = path.match(/[^[\]]+/g);
-      if (keys) {
-        keys.pop(); // Remove current field
-        let current = this.formData;
-        for (const key of keys) {
-          if (current && current[key] !== undefined) {
-            current = current[key];
-          } else {
-            current = null;
-            break;
-          }
-        }
-        if (current && current[targetField] !== undefined) {
-          return current[targetField];
-        }
-      }
+    // 2. Simple name — try as a top-level key first.
+    const topLevel = resolveFieldPath(this.formData, targetField);
+    if (topLevel !== undefined) return topLevel;
+
+    // 3. Sibling resolution using the current field's container path.
+    const fieldPath = this.errorParams?.fieldPath || "";
+    const parent = getParentPath(fieldPath);
+    if (parent) {
+      return resolveFieldPath(this.formData, joinPath(parent, targetField));
     }
 
-    return this.formData[targetField] !== undefined ? this.formData[targetField] : null;
+    return undefined;
   }
 
   errorMessage(messageTemplate, ...params) {

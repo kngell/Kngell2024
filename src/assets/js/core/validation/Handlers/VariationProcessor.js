@@ -1,4 +1,3 @@
-// js/core/utils/VariationProcessor.js
 import BrowserLogger from "js/core/utils/logger";
 
 const logger = new BrowserLogger("VariationProcessor");

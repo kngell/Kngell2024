@@ -10,8 +10,8 @@ trait ControllerGettersAndSetters
 
     protected Request $request;
     protected Response $response;
-    protected EventDispatcherInterface $eventDispatcher;
     protected AbstractFormCreator $frm;
+    protected FlashInterface $flash;
     private ?Model $currentModel = null;
     private ?NavbarType $layout = null;
 
@@ -61,8 +61,13 @@ trait ControllerGettersAndSetters
 
     public function setFlash(FlashInterface $flash): self
     {
-        $this->resolvedDependencies[FlashInterface::class] = $flash;
+        $this->flash = $flash;
         return $this;
+    }
+
+    public function getFlash(): FlashInterface
+    {
+        return $this->flash;
     }
 
     public function setSession(SessionInterface $session): self
@@ -97,7 +102,7 @@ trait ControllerGettersAndSetters
 
     public function setForm(AbstractFormCreator $frm): self
     {
-        $this->resolvedDependencies[AbstractFormCreator::class] = $frm;
+        $this->frm = $frm;
         return $this;
     }
 
@@ -144,84 +149,84 @@ trait ControllerGettersAndSetters
     }
 
     // Lazy getters for all dependencies
-    protected function getView(): ViewInterface
+    public function getView(): ViewInterface
     {
         return $this->getLazy(ViewInterface::class);
     }
 
-    protected function getToken(): TokenInterface
+    public function getToken(): TokenInterface
     {
         return $this->getLazy(TokenInterface::class);
     }
 
-    protected function getFlash(): FlashInterface
-    {
-        return $this->getLazy(FlashInterface::class);
-    }
-
-    protected function getSession(): SessionInterface
+    public function getSession(): SessionInterface
     {
         return $this->getLazy(SessionInterface::class);
     }
 
-    protected function getCache(): CacheInterface
+    public function getCache(): CacheInterface
     {
         return $this->getLazy(CacheInterface::class);
     }
 
-    protected function getCookie(): CookieInterface
+    public function getCookie(): CookieInterface
     {
         return $this->getLazy(CookieInterface::class);
     }
 
-    protected function getEventDispatcher(): EventDispatcherInterface
+    public function getEventDispatcher(): EventDispatcherInterface
     {
         return $this->getLazy(EventDispatcherInterface::class);
     }
 
-    protected function getBuilder(): HtmlBuilder
+    public function getBuilder(): HtmlBuilder
     {
         return $this->getLazy(HtmlBuilder::class);
     }
 
-    protected function getForm(): AbstractFormCreator
+    public function getForm(): AbstractFormCreator
     {
         return $this->frm;
     }
 
-    protected function getRegion(): RegionContextInterface
+    public function getRegion(): RegionContextInterface
     {
         return $this->getLazy(RegionContextInterface::class);
     }
 
-    protected function getTranslator(): TranslatorServiceInterface
+    public function getTranslator(): TranslatorServiceInterface
     {
         return $this->getLazy(TranslatorServiceInterface::class);
     }
 
-    protected function getNavigationHistory(): NavigationHistoryService
+    public function getNavigationHistory(): NavigationHistoryService
     {
         return $this->getLazy(NavigationHistoryService::class);
     }
 
-    protected function getDecoratorFactory(): DecoratorFactory
+    public function getDecoratorFactory(): DecoratorFactory
     {
         return $this->getLazy(DecoratorFactory::class);
     }
 
-    protected function getSectionManager(): HtmlRegularSectionManager
+    public function getSectionManager(): HtmlRegularSectionManager
     {
         return $this->getLazy(HtmlRegularSectionManager::class);
     }
 
-    protected function getLogger(): LoggerInterface
+    public function getLogger(): LoggerInterface
     {
         return $this->getLazy(LoggerInterface::class);
     }
 
-    protected function getNavBarFactory(): NavbarFactory
+    public function getNavBarFactory(): NavbarFactory
     {
         return $this->getLazy(NavbarFactory::class);
+    }
+
+    public function getCurrentModel(): ?Model
+    {
+        return $this->currentModel;
     }
 
     protected function layout(NavbarType $layout): void

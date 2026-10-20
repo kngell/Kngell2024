@@ -47,28 +47,6 @@
     flex-direction: row-reverse;
   }
 
-  &__btn {
-    width: $icon-size;
-    height: $icon-size;
-    @if $icon-padding !=0 {
-      padding: $icon-padding;
-    }
-    border: none;
-    cursor: pointer;
-    flex-shrink: 0;
-    // REMOVE order property - it conflicts with flex-direction
-
-    .icon {
-      display: block;
-      fill: transparent;
-      width: 100%;
-      height: 100%;
-      color: $icon-color;
-      // stroke: currentColor;
-      stroke-width: $stroke-width;
-    }
-  }
-
   &__input {
     display: inline-flex;
     align-items: center;

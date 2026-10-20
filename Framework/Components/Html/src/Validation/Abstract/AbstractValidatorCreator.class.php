@@ -9,15 +9,36 @@ abstract class AbstractValidatorCreator
     protected array $messages;
     protected array $customRules = [];
 
-    abstract public function create(string $ruleName, string $display, mixed $inputValue, mixed $ruleValue, string $fieldName, ?string $customMessage = null): ?AbstractValidator;
+    abstract public function create(
+        string $ruleName,
+        string $display,
+        mixed $inputValue,
+        mixed $ruleValue,
+        string $fieldName,
+        string $message,
+    ): ?AbstractValidator;
 
-    public function run(string $ruleName, string $display, mixed $inputValue, mixed $ruleValue, string $fieldName, ?string $customMessage = null): array|string|bool
-    {
-        $validator = $this->create($ruleName, $display, $inputValue, $ruleValue, $fieldName, $customMessage);
+    public function run(
+        string $ruleName,
+        string $display,
+        mixed $inputValue,
+        mixed $ruleValue,
+        string $fieldName,
+        string $message,
+    ): array|string|bool {
+        $validator = $this->create(
+            $ruleName,
+            $display,
+            $inputValue,
+            $ruleValue,
+            $fieldName,
+            $message,
+        );
 
         if ($validator === null) {
-            throw ValidationException::validatorNotInitialized(); // Rule not applicable
+            throw ValidationException::validatorNotInitialized();
         }
+
         return $validator->validate();
     }
 

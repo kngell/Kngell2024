@@ -1,0 +1,66 @@
+# Warehouse entity — custom shape (inventory), keep per-entity services/table/adapter.
+plural: warehouses
+displayName: Warehouse
+basePath: /admin/warehouse-page
+
+cache:
+  folder: warehouse
+  subFolder: warehouse_section
+  pageTtl: 3600
+  entityTtl: 3600
+
+crud:
+  validator: WarehouseDeleteValidator
+  deleteService: WarehouseDeleteService
+  linksEnum: WarehouseLinks
+  eventClass: WarehouseEvent
+  validationRules: warehouseRules
+  modelClass: WarehouseShowModel
+  tableFactory: WarehouseTableConfigFactory
+  adapterClass: WarehousePaginatedAdapter
+
+form:
+  title: Warehouse Manager
+  breadcrumbs: [Dashboard, Warehouse, Warehouse]
+  formId: warehouse-form__id
+  formName: warehouse-frm
+  formClass: [warehouse-frm]
+  formContainerClass: [warehouse__body]
+  footerClass: [warehouse__footer]
+  template: /main_form
+  submitText: Save Warehouse
+  submitIcon: icon-save
+  showProgressBar: false
+  displayKey: mainForm
+  defaultInputLayoutName: input
+  defaultSectionIcon: icon-warehouse
+  customAttributes:
+    data-validate: "true"
+    data-validation-rules: warehouseRules
+    data-form-type: warehouse
+  assets:
+    js:
+      - js/librairies/librairy
+      - js/backend/main/main
+    css:
+      - css/librairies/librairy
+      - css/backend/admin/admin
+    sectionClass: warehouse
+
+table:
+  caption: Warehouses — name, location and actions.
+  assets:
+    js:
+      - js/librairies/librairy
+      - js/backend/main/main
+      - js/backend/pages/table-list
+    css:
+      - css/librairies/librairy
+      - css/backend/admin/admin
+      - css/backend/admin/pages/table-list
+    sectionClass: warehouse
+
+adapter:
+  sort:
+    name: ASC
+  searchFields: [name, code]

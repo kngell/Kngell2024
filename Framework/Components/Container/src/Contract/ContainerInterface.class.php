@@ -31,33 +31,20 @@ interface ContainerInterface
     public function singleton(string $abstract, Closure | string | null $concrete = null, bool $shared = true, mixed $args = []): self;
 
     /**
-     * Create a container instance with existing instance
-     * -----------------------------------------------------.
-     *
      * @param string $abstract
      * @param mixed $instance
      *
-     * @return void
+     * @return mixed
      */
     public function instance(string $abstract, mixed $instance): mixed;
 
     /**
-     * empty container
-     * -------------------------------------------------------.
+     * @param string $id
+     * @param mixed $args
      *
-     * @return void
+     * @return mixed
      */
-    /**
-     * Finds an entry of the container by its identifier and returns it.
-     *
-     * @param string $id Identifier of the entry to look for.
-     *
-     * @throws NotFoundExceptionInterface  No entry was found for **this** identifier.
-     * @throws ContainerExceptionInterface Error while retrieving the entry.
-     *
-     * @return mixed Entry.
-     */
-    public function get(string $id);
+    public function get(string $id, mixed $args = []): mixed;
 
     /**
      * Returns true if the container can return an entry for the given identifier.

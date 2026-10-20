@@ -7,58 +7,75 @@
 @mixin form-section-header() {
   $horizontal-padding: 2.4rem;
 
-  display: flex;
-  padding: 1.2rem $horizontal-padding;
-  align-items: center;
-  justify-content: space-between;
   width: 100%;
-  flex: 1 0 0;
-  position: relative;
-
-  &-left {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: flex-start;
+  gap: 0.8rem;
+  &-title {
     display: flex;
+    padding: 1.2rem $horizontal-padding;
     align-items: center;
-    gap: 0.4rem;
-
-    .icon-container {
-      @include icon_with_badge(
-        $with-badge: false,
-        $padding: 0,
-        $icon-size: 2.4rem,
-        $align-self: false
-      );
-    }
-
+    justify-content: space-between;
+    width: 100%;
+    flex: 1 0 0;
+    position: relative;
     .title {
-      @include apply-text-style(
-        (
-          map: map-deep-get($poppins-map, regular),
-          weight: h6,
-          overrides: (
-            color: $text-neutral-primary
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+
+      &__icon-container {
+        @include icon_with_badge(
+          $with-badge: false,
+          $padding: 0,
+          $icon-size: 2.4rem,
+          $align-self: false
+        );
+      }
+      &__text {
+        @include apply-text-style(
+          (
+            map: map-deep-get($poppins-map, regular),
+            weight: h6,
+            overrides: (
+              color: $text-neutral-primary
+            )
           )
+        );
+      }
+    }
+    .badge {
+      @include required-badge();
+
+      &.hide {
+        display: none;
+      }
+    }
+    &::after {
+      content: "";
+      position: absolute;
+      display: block;
+      bottom: 0;
+      left: $horizontal-padding;
+      right: $horizontal-padding;
+      height: 1px;
+      background-color: $border-neutral-secondary;
+      box-shadow: $shadow-s;
+    }
+  }
+  &-descr {
+    @include apply-text-style(
+      (
+        map: map-deep-get($hahmlet-map, body, caption),
+        weight: caption,
+        overrides: (
+          color: $gray-600
         )
-      );
-    }
-  }
-
-  &-right {
-    @include required-badge();
-
-    &.hide {
-      display: none;
-    }
-  }
-
-  &::after {
-    content: "";
-    position: absolute;
-    display: block;
-    bottom: 0;
-    left: $horizontal-padding;
-    right: $horizontal-padding;
-    height: 1px;
-    background-color: $border-neutral-secondary;
-    box-shadow: $shadow-s;
+      )
+    );
+    width: 100%;
+    padding: 0 2.4rem;
   }
 }

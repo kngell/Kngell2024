@@ -1,8 +1,7 @@
 <?php declare(strict_types=1);
 $this->start('head'); ?>
 <!-------Costum-------->
-<?= $this->css('css/backend/admin/pages/confirm-deletion') ?>
-<?= $this->css('css/backend/admin/pages/footer-page') ?>
+<?= $this->entryCss($assets['assets'] ?? []); ?>
 <?php $this->end(); ?>
 <?php $this->start('body'); ?>
 <main class="dashboard__main main" id="main">
@@ -39,15 +38,15 @@ $this->start('head'); ?>
                 </div> -->
             </div>
         </div>
-        <?= $entityTable ?? '' ?>
+        <?= $entityTable ?? ''; ?>
     </div>
-    <?= $pagination ?? '' ?>
+    <?= $pagination ?? ''; ?>
 
 </main>
 <?php $this->end(); ?>
-<?php $this->start('footer') ?>
+<?php $this->start('footer'); ?>
 <!----------custom--------->
-<?= $this->js('js/backend/pages/footer-main') ?>
+<?= $this->entryJs($assets['assets'] ?? []); ?>
 
 <noscript>
     <div class="no-js-message"

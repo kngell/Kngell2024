@@ -7,8 +7,17 @@ abstract class AbstractDeleteController extends Controller
     use ResolveRedirectTrait;
     use ResolveBlockTypeTrait;
 
+    public function __construct(
+        protected DeleteWorkflowService $deleteWorkflow,
+        protected ?DeleteServiceInterface $deleteService = null,
+    ) {
+    }
+
     public function delete(): Response
     {
+        if ($this->deleteService === null) {
+            throw new RuntimeException('DeleteService not resolved — ensure entity config provides delete_service or controller injects it.');
+        }
         $isAjax = $this->request->isAjax();
         $this->resolveBlockType();
         $dto = DeleteDTO::fromRequest($this->request);
@@ -19,31 +28,34 @@ abstract class AbstractDeleteController extends Controller
                 isAjax: $isAjax,
                 message: $this->getLabel() . ' deletion cancelled.',
                 redirect:$redirectUrl,
-                flashType: FlashType::INFO,
+                messageType: MessageType::INFO,
             );
         }
 
-        $flashData = $this->flash->getData($this->getFlashKey($dto->blockType));
+        $flashData = $this->getFlash()->getData($this->getFlashKey($dto->blockType));
 
         if (!$flashData) {
             return $this->respondError(
                 $isAjax,
                 'Deletion session expired. Please try again.',
                 $redirectUrl,
-                FlashType::WARNING,
+                MessageType::WARNING,
                 HttpStatusCode::HTTP_BAD_REQUEST,
             );
         }
 
+        $this->deleteService->setBlockType($this->blockType);
+
         try {
-            $result = $this->getDeleteService()->delete(
-                $flashData,
-                $dto->deleteOption,
-                $dto->blockType,
+            $result = $this->deleteWorkflow->handle(
+                deleteService: $this->deleteService,
+                id: $flashData['id'],
+                deleteOption: $dto->deleteOption,
+                blockType: $dto->blockType,
             );
 
             return $this->handleDeleteResult($result, $dto->deleteOption, $isAjax, $dto->blockType);
-        } catch (Exception $e) {
+        } catch (CrudsException $e) {
             error_log($this->getLabel() . ' deletion exception: ' . $e->getMessage());
 
             return $this->respondError(
@@ -51,24 +63,16 @@ abstract class AbstractDeleteController extends Controller
                 'An unexpected error occurred while deleting the '
                     . strtolower($this->getLabel()) . '.',
                 $redirectUrl,
-                FlashType::DANGER,
+                MessageType::ERROR,
                 HttpStatusCode::HTTP_INTERNAL_SERVER_ERROR,
             );
         }
     }
 
-    abstract protected function getDeleteService(): AbstractDeleteService;
-
     abstract protected function getLabel(): string;
 
     abstract protected function resolveRedirectUrl(): string;
     // --- Private helpers ---
-
-    // protected function resolveRedirectUrl(?string $blockType = null): string
-    // {
-    //     return $this->getRedirectUrl()
-    //         ?? DeletionFlowConfig::DEFAULT_REDIRECT->value;
-    // }
 
     private function getFlashKey(?string $blockType = null): string
     {
@@ -94,7 +98,7 @@ abstract class AbstractDeleteController extends Controller
                 message: $result->getErrorMessage()
                     ?? $this->getLabel() . ' deletion failed.',
                 redirect: $redirectUrl,
-                flashType: FlashType::DANGER,
+                messageType: MessageType::ERROR,
                 statusCode: HttpStatusCode::tryFrom($code) ?? HttpStatusCode::HTTP_INTERNAL_SERVER_ERROR,
                 extraData: $isAjax
                     ? ['error_details' => $result->getErrorDetails()]
@@ -103,9 +107,9 @@ abstract class AbstractDeleteController extends Controller
         }
 
         $message = $this->buildSuccessMessage($result, $deleteOption, $blockType);
-        $flashType = $result->wasSkipped()
-            ? FlashType::INFO
-            : FlashType::SUCCESS;
+        $messageType = $result->wasSkipped()
+            ? MessageType::INFO
+            : MessageType::SUCCESS;
 
         $extraData = $isAjax ? [
             'data' => [
@@ -123,7 +127,7 @@ abstract class AbstractDeleteController extends Controller
             $isAjax,
             $message,
             $redirectUrl,
-            $flashType,
+            $messageType,
             HttpStatusCode::HTTP_OK,
             $extraData,
         );

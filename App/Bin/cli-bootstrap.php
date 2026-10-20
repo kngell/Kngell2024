@@ -1,7 +1,5 @@
 <?php
 
-// /home/kngell/projects/kngell-ecom/App/Bin/cli-bootstrap.php
-
 declare(strict_types=1);
 
 // Check CLI

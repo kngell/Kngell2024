@@ -1,10 +1,10 @@
 @use "sass:map";
 @use "tabs-base" as *;
 @use "tabs-variant" as *;
-@use "tabs-state" as *;
+@use "tabs-content-visibility" as *;
 
 // =====================================================
-// TABS MAIN
+// TABS — public entry point
 // =====================================================
 
 @mixin tabs($variant: pills, $ids: (), $display: block, $content-styles: null) {
@@ -14,8 +14,8 @@
   }
 
   @include tabs-base();
-  @include tabs-variant($variant);
-  @include tabs-state($ids, $display);
+  @include tabs-content-visibility($ids, $display);
+  @include tabs-variant($variant, $ids);
 
   @if $content-styles {
     .tabs__content {

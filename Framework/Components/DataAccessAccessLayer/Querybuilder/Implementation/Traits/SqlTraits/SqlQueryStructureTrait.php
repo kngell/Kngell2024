@@ -17,7 +17,7 @@ trait SqlQueryStructureTrait
     {
         $this->ensureFromExists();
         foreach ($columnsDirections as $column) {
-            if ($column instanceof SqlCaseblockBuilderInterface) {
+            if ($column instanceof SqlCaseblockBuilderInterface || $column instanceof CaseExpressionBuilderInterface) {
                 $column->setParent($this);
             }
         }

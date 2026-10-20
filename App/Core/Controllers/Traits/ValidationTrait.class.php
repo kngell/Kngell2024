@@ -1,7 +1,10 @@
 <?php
 
 declare(strict_types=1);
-
+/**
+ * @property ValidatorInterface $validator
+ * @property SessionInterface $session
+ */
 trait ValidationTrait
 {
     protected function validateFormData(
@@ -41,9 +44,10 @@ trait ValidationTrait
         array $data,
         string $rules,
         ValidationConfig $config,
+        FileSearchInterface $file,
         ?Model $model = null,
     ): ValidationResult {
-        $validator = new Validator($config);
+        $validator = new Validator($config, $file);
         return $validator->validate($data, $rules, $model);
     }
 
@@ -88,12 +92,12 @@ trait ValidationTrait
         if ($totalErrors === 1) {
             // Show specific error for single validation error
             $firstError = $validationResult->getFirstError() ?? reset($additionalErrors);
-            $this->flash->add($firstError, FlashType::WARNING);
+            $this->flash->add($firstError, MessageType::WARNING);
         } else {
             // Show summary for multiple errors
             $this->flash->add(
                 "Please correct the {$totalErrors} validation errors below.",
-                FlashType::WARNING,
+                MessageType::WARNING,
             );
         }
     }
@@ -116,10 +120,10 @@ trait ValidationTrait
         if ($totalErrors === 1) {
             $firstError = $validationResult->getFirstError() ?? reset($additionalErrors);
             $message = $singleErrorPrefix ? $singleErrorPrefix . ': ' . $firstError : $firstError;
-            $this->flash->add($message, FlashType::WARNING);
+            $this->flash->add($message, MessageType::WARNING);
         } else {
             $message = $multipleErrorMessage ?: "Please correct the {$totalErrors} validation errors below.";
-            $this->flash->add($message, FlashType::WARNING);
+            $this->flash->add($message, MessageType::WARNING);
         }
     }
 
@@ -158,7 +162,7 @@ trait ValidationTrait
     /**
      * Validate specific fields only (useful for AJAX validation).
      */
-    protected function validateFields(array $data, string $rules, array $fieldsToValidate, ?Model $model = null): ValidationResult
+    protected function validateFields(array $data, string $rules, array $fieldsToValidate, FileSearchInterface $file, ?Model $model = null): ValidationResult
     {
         // Filter data to only include specified fields
         $filteredData = array_intersect_key($data, array_flip($fieldsToValidate));
@@ -169,7 +173,7 @@ trait ValidationTrait
             skipMissingFields: true,
         );
 
-        return $this->validateWithConfig($filteredData, $rules, $config, $model);
+        return $this->validateWithConfig($filteredData, $rules, $config, $file, $model);
     }
 
     /**

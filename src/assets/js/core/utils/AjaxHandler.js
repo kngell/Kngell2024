@@ -21,17 +21,6 @@ export default class AjaxHandler {
     this.isAjaxSupported = this.handler.getName() === "ajax";
     this.handlerName = this.handler.getName();
 
-    // Preserve original defaults for backward compatibility
-    this.defaults = {
-      method: "GET",
-      headers: {
-        Accept: "application/json",
-        "X-Requested-With": "XMLHttpRequest"
-      },
-      timeout: 30000,
-      ...options
-    };
-
     this.logger.info("AjaxHandler initialized", {
       handler: this.handlerName,
       ajaxSupported: this.isAjaxSupported

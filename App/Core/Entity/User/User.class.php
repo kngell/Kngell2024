@@ -471,4 +471,11 @@ class User extends Entity implements TimestampableInterface, SoftDeletableInterf
 
         return $this;
     }
+
+    public function getFullName(): string
+    {
+        $firstName = $this->getFirstName() ?? '';
+        $lastName = $this->getLastName() ?? '';
+        return trim($firstName . ' ' . $lastName);
+    }
 }

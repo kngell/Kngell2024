@@ -8,21 +8,21 @@ export default class ActionBarPlugin {
 
   async init() {
     try {
-      const AdminActionBar = (await import("js/components/AdminMainHeader/AdminActionBar")).default;
+      const AdminActionBar = (await import("js/components/AdminHeaderTop/AdminActionBar")).default;
 
-      const deletionModal = await this.manager.getDeletionModal();
+      // Pure UI – DeletionModal is now owned by ActionPlugin (single source)
+      // ActionBarPlugin no longer calls manager.getDeletionModal() – keep for BC if caller passed it
+      const deletionModal = this.config.deletionModal || this.manager.deletionModal || null;
 
       const baseConfig = {
         deletionModal: deletionModal,
         onBeforeDelete: (context) => {
-          // Call manager's onBeforeDelete if it exists
           if (this.manager.onBeforeDelete) {
             return this.manager.onBeforeDelete(context);
           }
           return true;
         },
         onBeforeAdd: (context) => {
-          // Call manager's onBeforeAdd if it exists
           if (this.manager.onBeforeAdd) {
             return this.manager.onBeforeAdd(context);
           }
@@ -30,7 +30,6 @@ export default class ActionBarPlugin {
         }
       };
 
-      // Merge with custom config
       const config = {
         ...baseConfig,
         ...this.config.actionBarConfig
@@ -38,7 +37,7 @@ export default class ActionBarPlugin {
 
       this.instance = new AdminActionBar(config).init();
 
-      this.manager.logger.debug("ActionBarPlugin initialized");
+      this.manager.logger.debug("ActionBarPlugin initialized (pure UI, no modal fetch)");
       return this;
     } catch (error) {
       this.manager.logger.error("ActionBarPlugin initialization failed:", error);

@@ -1,0 +1,607 @@
+// ============================================================
+// STOCK MOVEMENT FORMS
+// Shared styling for: Receive, Picking, Adjustment, Transfer
+// ============================================================
+
+// ─── Variables ──────────────────────────────────────────────
+$stock-form-max-width: 1100px;
+$stock-form-gap: 1.5rem;
+
+$color-in: #10b981; // Green - Stock IN
+$color-out: #ef4444; // Red - Stock OUT
+$color-transfer: #3b82f6; // Blue - Transfer
+$color-warning: #f59e0b; // Amber - Warning
+$color-pending: #f59e0b; // Amber - Pending
+
+// ============================================================
+// 1. BASE FORM
+// ============================================================
+.stock-movement-form {
+  max-width: $stock-form-max-width;
+  margin: 0 auto;
+  padding: 2rem;
+  background: var(--color-white);
+  border-radius: var(--border-radius-lg);
+  box-shadow: var(--shadow-md);
+
+  // ─── Form Sections ──────────────────────────────────────
+  .form-section {
+    border: none;
+    padding: 0;
+    margin: 0 0 2.5rem 0;
+
+    &:last-child {
+      margin-bottom: 0;
+    }
+
+    &__legend {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      font-size: 1.125rem;
+      font-weight: 600;
+      color: var(--color-gray-900);
+      padding-bottom: 0.5rem;
+      border-bottom: 2px solid var(--color-gray-200);
+      width: 100%;
+    }
+
+    &__icon {
+      font-size: 1.25rem;
+      line-height: 1;
+    }
+
+    &__description {
+      font-size: 0.875rem;
+      color: var(--color-gray-600);
+      margin: 0.5rem 0 1.5rem 0;
+      line-height: 1.5;
+    }
+
+    // Section type variants
+    &--header {
+      .form-section__legend {
+        border-bottom-color: var(--color-primary);
+      }
+    }
+
+    &--items {
+      .form-section__legend {
+        border-bottom-color: $color-in;
+      }
+    }
+
+    &--quality {
+      .form-section__legend {
+        border-bottom-color: $color-warning;
+      }
+    }
+
+    &--reason {
+      .form-section__legend {
+        border-bottom-color: $color-out;
+      }
+    }
+  }
+
+  // ─── Form Grid ──────────────────────────────────────────
+  .form-grid {
+    display: grid;
+    gap: 1.25rem;
+
+    &--two-columns {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    &--three-columns {
+      grid-template-columns: 1fr 1fr 1fr;
+    }
+
+    &--four-columns {
+      grid-template-columns: 2fr 1fr 1fr auto;
+      align-items: end;
+    }
+
+    @media (max-width: 992px) {
+      &--three-columns,
+      &--four-columns {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    @media (max-width: 640px) {
+      &--two-columns,
+      &--three-columns,
+      &--four-columns {
+        grid-template-columns: 1fr;
+      }
+    }
+  }
+
+  // ─── Form Actions ───────────────────────────────────────
+  .form-actions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-top: 1.5rem;
+    margin-top: 2rem;
+    border-top: 2px solid var(--color-gray-200);
+
+    &__left,
+    &__right {
+      display: flex;
+      gap: 0.75rem;
+    }
+
+    @media (max-width: 480px) {
+      flex-direction: column-reverse;
+      gap: 1rem;
+
+      &__left,
+      &__right {
+        width: 100%;
+        justify-content: center;
+      }
+    }
+  }
+}
+
+// ============================================================
+// 2. ORDER SUMMARY BOX (for picking form)
+// ============================================================
+.order-summary-box {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1.25rem;
+  background: var(--color-gray-50);
+  border-radius: var(--border-radius-md);
+  border-left: 4px solid var(--color-primary);
+  margin-bottom: 1.5rem;
+
+  &__info {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.75rem 2rem;
+    flex: 1;
+
+    @media (max-width: 640px) {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  &__field {
+    display: flex;
+    gap: 0.5rem;
+    font-size: 0.875rem;
+  }
+
+  &__label {
+    color: var(--color-gray-500);
+    font-weight: 500;
+  }
+
+  &__value {
+    color: var(--color-gray-900);
+    font-weight: 600;
+  }
+
+  &__status {
+    margin-left: 1rem;
+  }
+
+  .order-priority--high {
+    color: $color-out;
+    font-weight: 700;
+  }
+
+  .order-priority--medium {
+    color: $color-warning;
+    font-weight: 600;
+  }
+}
+
+// ============================================================
+// 3. ITEM ENTRY ROW
+// ============================================================
+.receive-item-row,
+.adjustment-item-row,
+.transfer-item-row {
+  padding: 1.25rem;
+  background: var(--color-gray-50);
+  border-radius: var(--border-radius-md);
+  border: 1px dashed var(--color-gray-300);
+  margin-bottom: 1.5rem;
+
+  &__actions {
+    display: flex;
+    justify-content: flex-end;
+    align-items: flex-end;
+    height: 100%;
+  }
+}
+
+// ============================================================
+// 4. ITEMS LIST TABLE
+// ============================================================
+.receive-items-list,
+.adjustment-items-list,
+.transfer-items-list {
+  overflow-x: auto;
+  margin-bottom: 1rem;
+
+  .table--items {
+    width: 100%;
+    border-collapse: collapse;
+
+    thead {
+      background: var(--color-gray-100);
+
+      th {
+        padding: 0.75rem 1rem;
+        text-align: left;
+        font-size: 0.75rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--color-gray-600);
+        border-bottom: 2px solid var(--color-gray-200);
+      }
+    }
+
+    tbody {
+      tr {
+        border-bottom: 1px solid var(--color-gray-100);
+        transition: background 0.15s ease;
+
+        &:hover {
+          background: var(--color-gray-50);
+        }
+
+        &:last-child {
+          border-bottom: none;
+        }
+
+        td {
+          padding: 0.875rem 1rem;
+          font-size: 0.875rem;
+          color: var(--color-gray-800);
+          vertical-align: middle;
+        }
+      }
+    }
+
+    .col-sku {
+      font-family: var(--font-mono);
+      font-size: 0.8125rem;
+      color: var(--color-gray-600);
+    }
+
+    .col-product {
+      font-weight: 500;
+    }
+
+    .col-location {
+      font-family: var(--font-mono);
+      color: var(--color-primary);
+      font-weight: 600;
+    }
+
+    .col-required,
+    .col-picked,
+    .col-quantity {
+      text-align: center;
+    }
+
+    .col-status,
+    .col-actions {
+      text-align: center;
+    }
+
+    .input-picked {
+      width: 60px;
+      padding: 0.375rem;
+      text-align: center;
+      border: 1px solid var(--color-gray-300);
+      border-radius: var(--border-radius-sm);
+      font-size: 0.875rem;
+
+      &:focus {
+        outline: none;
+        border-color: var(--color-primary);
+        box-shadow: 0 0 0 3px rgba(var(--color-primary-rgb), 0.1);
+      }
+    }
+  }
+}
+
+// ============================================================
+// 5. EMPTY STATE
+// ============================================================
+.receive-items-empty,
+.adjustment-items-empty,
+.transfer-items-empty {
+  padding: 3rem 1rem;
+  text-align: center;
+  background: var(--color-gray-50);
+  border-radius: var(--border-radius-md);
+  border: 2px dashed var(--color-gray-300);
+
+  .empty-state__icon {
+    font-size: 2.5rem;
+    margin: 0 0 0.5rem 0;
+    opacity: 0.5;
+  }
+
+  .empty-state__text {
+    color: var(--color-gray-500);
+    font-size: 0.875rem;
+    margin: 0;
+  }
+}
+
+// ============================================================
+// 6. BADGES
+// ============================================================
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem 0.625rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  border-radius: 999px;
+  text-transform: uppercase;
+  letter-spacing: 0.025em;
+
+  &--pending {
+    background: rgba($color-pending, 0.15);
+    color: color.adjust($color-pending, $lightness: -15%);
+  }
+
+  &--picked {
+    background: rgba($color-in, 0.15);
+    color: color.adjust($color-in, $lightness: -15%);
+  }
+
+  &--in {
+    background: rgba($color-in, 0.15);
+    color: color.adjust($color-in, $lightness: -15%);
+  }
+
+  &--out {
+    background: rgba($color-out, 0.15);
+    color: color.adjust($color-out, $lightness: -15%);
+  }
+
+  &--transfer {
+    background: rgba($color-transfer, 0.15);
+    color: color.adjust($color-transfer, $lightness: -15%);
+  }
+}
+
+// ============================================================
+// 7. PICKING PROGRESS BAR
+// ============================================================
+.picking-progress {
+  margin-top: 1rem;
+  padding: 1rem;
+  background: var(--color-gray-50);
+  border-radius: var(--border-radius-md);
+
+  &__bar {
+    height: 24px;
+    background: var(--color-gray-200);
+    border-radius: 999px;
+    overflow: hidden;
+    position: relative;
+  }
+
+  &__fill {
+    height: 100%;
+    background: linear-gradient(90deg, $color-in, color.adjust($color-in, $lightness: -10%));
+    border-radius: 999px;
+    transition: width 0.3s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 100px;
+  }
+
+  &__text {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: white;
+    white-space: nowrap;
+    padding: 0 0.5rem;
+  }
+}
+
+// ============================================================
+// 8. SCANNER INPUT
+// ============================================================
+.scanner-input {
+  margin-bottom: 1.5rem;
+  padding: 1rem;
+  background: rgba($color-transfer, 0.05);
+  border: 2px solid rgba($color-transfer, 0.2);
+  border-radius: var(--border-radius-md);
+
+  .input-field__input {
+    font-family: var(--font-mono);
+    font-size: 1rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+  }
+}
+
+// ============================================================
+// 9. PICKING ITEM ROWS
+// ============================================================
+.picking-list {
+  overflow-x: auto;
+
+  .table--picking {
+    width: 100%;
+    border-collapse: collapse;
+
+    thead th {
+      padding: 0.75rem 1rem;
+      text-align: left;
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      background: var(--color-gray-100);
+      border-bottom: 2px solid var(--color-gray-200);
+    }
+
+    tbody tr {
+      border-bottom: 1px solid var(--color-gray-100);
+      transition: background 0.15s ease;
+
+      &:hover {
+        background: var(--color-gray-50);
+      }
+
+      &.picking-item--picked {
+        background: rgba($color-in, 0.05);
+        border-left: 3px solid $color-in;
+      }
+
+      &.picking-item--partial {
+        background: rgba($color-warning, 0.05);
+        border-left: 3px solid $color-warning;
+      }
+    }
+
+    td {
+      padding: 0.875rem 1rem;
+      font-size: 0.875rem;
+      vertical-align: middle;
+    }
+  }
+}
+
+// ============================================================
+// 10. STOCK MOVEMENT DIRECTION INDICATORS
+// ============================================================
+.movement-direction {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--border-radius-sm);
+
+  &--in {
+    background: rgba($color-in, 0.1);
+    color: $color-in;
+
+    &::before {
+      content: "📥";
+    }
+  }
+
+  &--out {
+    background: rgba($color-out, 0.1);
+    color: $color-out;
+
+    &::before {
+      content: "📤";
+    }
+  }
+
+  &--transfer {
+    background: rgba($color-transfer, 0.1);
+    color: $color-transfer;
+
+    &::before {
+      content: "🔄";
+    }
+  }
+}
+
+// ============================================================
+// 11. QUANTITY CHANGE DISPLAY
+// ============================================================
+.quantity-change {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: var(--font-mono);
+  font-weight: 600;
+
+  &__previous {
+    color: var(--color-gray-500);
+  }
+
+  &__arrow {
+    color: var(--color-gray-400);
+  }
+
+  &__new {
+    color: var(--color-gray-900);
+  }
+
+  &__delta {
+    font-size: 0.75rem;
+    padding: 0.125rem 0.375rem;
+    border-radius: var(--border-radius-sm);
+
+    &--positive {
+      background: rgba($color-in, 0.1);
+      color: $color-in;
+    }
+
+    &--negative {
+      background: rgba($color-out, 0.1);
+      color: $color-out;
+    }
+  }
+}
+
+// ============================================================
+// 12. RESPONSIVE ADJUSTMENTS
+// ============================================================
+@media (max-width: 768px) {
+  .stock-movement-form {
+    padding: 1rem;
+
+    .form-section {
+      margin-bottom: 1.75rem;
+
+      &__legend {
+        font-size: 1rem;
+      }
+    }
+  }
+
+  .order-summary-box {
+    flex-direction: column;
+    gap: 1rem;
+    align-items: flex-start;
+
+    &__info {
+      grid-template-columns: 1fr;
+    }
+
+    &__status {
+      margin-left: 0;
+    }
+  }
+
+  .receive-item-row,
+  .adjustment-item-row,
+  .transfer-item-row {
+    padding: 1rem;
+  }
+
+  .receive-items-list,
+  .adjustment-items-list,
+  .transfer-items-list {
+    .table--items {
+      min-width: 600px; // Force horizontal scroll
+    }
+  }
+}

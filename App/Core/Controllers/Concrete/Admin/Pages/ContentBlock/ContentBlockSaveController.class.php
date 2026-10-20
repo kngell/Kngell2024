@@ -6,7 +6,7 @@ class ContentBlockSaveController extends AbstractBaseSaveController
 {
     public function __construct(
         ContentBlockSaveService $saveService,
-        SaveWorflowService $saveWorkflow,
+        SaveWorkflowService $saveWorkflow,
         FormCreatorService $frm,
     ) {
         parent::__construct($saveService, $saveWorkflow, $frm);

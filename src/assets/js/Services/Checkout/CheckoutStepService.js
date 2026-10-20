@@ -196,7 +196,7 @@ export default class CheckoutStepService {
           form: this.form,
           operation: "update",
           entityType: "checkout-step",
-          suppressFlash: true
+          suppressFeedback: true
         }
       );
 
@@ -237,7 +237,7 @@ export default class CheckoutStepService {
           form: this.form,
           operation: "update",
           entityType: "checkout-step",
-          suppressFlash: true
+          suppressFeedback: true
         }
       );
 
@@ -288,7 +288,7 @@ export default class CheckoutStepService {
               form: this.form,
               operation: "update",
               entityType: "checkout-step",
-              suppressFlash: true // Silent save
+              suppressFeedback: true // Silent save
             }
           );
 

@@ -9,10 +9,11 @@ class EntityToArrayTransformer implements EntityToArrayTransformerInterface
     public function __construct(
         TypePresenterFactory $typePresenterFactory,
         TypeNormalizerInterface $normalizer,
+        ?RegionContextInterface $regionContext = null,
     ) {
         $entityTraverser = new EntityTraverser($typePresenterFactory);
         $arrayFlattener = new ArrayFlattener();
-        $fieldMapper = new EntityFieldMapper($typePresenterFactory);
+        $fieldMapper = new EntityFieldMapper($typePresenterFactory, $regionContext);
         $relationshipExtractor = new RelationshipExtractor();
 
         $this->strategies = [

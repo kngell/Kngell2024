@@ -142,7 +142,7 @@ abstract class AbstractSelectOptionsService implements SelectOptionsServiceInter
         }
 
         // Try to get from attribute first
-        $reflection = new ReflectionClass($this);
+        $reflection = CustomReflection::getInstance($this)->getClass();
         $attributes = $reflection->getAttributes(SelectOptionConfig::class);
 
         if (!empty($attributes)) {
@@ -160,13 +160,4 @@ abstract class AbstractSelectOptionsService implements SelectOptionsServiceInter
 
         return $this->config;
     }
-
-    // private function getEntityId(object $entity, ?string $idMethod): string|int
-    // {
-    //     if ($idMethod && method_exists($entity, $idMethod)) {
-    //         return $entity->$idMethod();
-    //     }
-
-    //     return method_exists($entity, 'getId') ? $entity->getId() : '';
-    // }
 }

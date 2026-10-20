@@ -1,0 +1,88 @@
+# Orders entity — merged from former Entity Listeners/orders.yaml
+plural: orders
+displayName: Order
+basePath: /admin/orders-page
+
+# ─── Cache ──────────────────────────────────────────────────────
+cache:
+  folder: orders
+  subFolder: orders_section
+  pageTtl: 3600
+  entityTtl: 3600
+
+# ─── CRUD wiring ────────────────────────────────────────────────
+crud:
+  validator: OrdersDeleteValidator
+  deleteService: OrdersDeleteService
+  saveService: OrdersSaveService
+  linksEnum: OrdersLinks
+  eventClass: OrdersEvent
+  validationRules: ordersRules
+  modelClass: OrdersModel
+  tableFactory: OrdersTableConfigFactory
+
+# ─── Form ───────────────────────────────────────────────────────
+form:
+  title: Order Manager
+  breadcrumbs: [Dashboard, Orders, Order]
+  formId: orders-form__id
+  formName: orders-frm
+  formClass: [orders-frm]
+  formContainerClass: [orders__body]
+  footerClass: [orders__footer]
+  template: /main_form
+  submitText: Save Order
+  submitIcon: icon-save
+  showProgressBar: false
+  displayKey: mainForm
+  defaultInputLayoutName: input
+  defaultSectionIcon: icon-cart
+  customAttributes:
+    data-validate: "true"
+    data-validation-rules: ordersRules
+    data-form-type: orders
+  assets:
+    js:
+      - js/librairies/librairy
+      - js/backend/main/main
+    css:
+      - css/librairies/librairy
+      - css/backend/admin/admin
+    sectionClass: orders
+
+# ─── Table ──────────────────────────────────────────────────────
+table:
+  caption: Orders — number, status and actions.
+  assets:
+    js:
+      - js/librairies/librairy
+      - js/backend/main/main
+      - js/backend/pages/table-list
+    css:
+      - css/librairies/librairy
+      - css/backend/admin/admin
+      - css/backend/admin/pages/table-list
+    sectionClass: orders
+
+# ─── Adapter ────────────────────────────────────────────────────
+adapter:
+  sort:
+    created_at: DESC
+  searchFields: [order_number, customer_email]
+  extraConditions:
+    - { column: deleted_at, op: is_null }
+
+# ─── Listeners (entity-scoped, merged from former Entity Listeners/orders.yaml) ─
+listeners:
+  orders.saved:
+    - callback: SyncOrderItemListener
+      priority: 10
+    - callback: CreateOrderStatusHistoryListener
+      priority: 20
+    - callback: ReserveInventoryListener
+      priority: 30
+    - callback: SendStatusNotificationListener
+      priority: 20
+  order.cancelled:
+    - callback: ReleaseReservationListener
+      priority: 10

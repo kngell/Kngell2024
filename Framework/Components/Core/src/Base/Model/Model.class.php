@@ -76,6 +76,11 @@ abstract class Model
         return $this->context->execute('find', $this->em, $this->entity, $id);
     }
 
+    public function lockForUpdate(array $params = []): QueryResult
+    {
+        return $this->context->execute('lockForUpdate', $this->em, $this->entity, $params);
+    }
+
     public function first(array $conditions = [], int $limit = 1): QueryResult
     {
         $params = ['conditions' => $conditions, 'limit' => $limit];
@@ -217,9 +222,9 @@ abstract class Model
         return $this->em;
     }
 
-    public function getEntityKeyfield(): ?string
+    public function getEntityKeyField(): ?string
     {
-        if (is_object($this->entity)) {
+        if ($this->entity instanceof Entity) {
             return $this->entity->getEntityKeyField();
         }
         return null;
@@ -328,6 +333,9 @@ abstract class Model
 
     public function getEntity(): Entity
     {
+        // if ($this->entityClassName === Orders::class) {
+        //     $stop = true;
+        // }
         if (!isset($this->entity) || $this->entity->isEmpty()) {
             $this->entity = $this->factory->create(
                 $this->entityClassName,

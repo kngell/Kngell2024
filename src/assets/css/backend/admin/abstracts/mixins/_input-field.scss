@@ -1,6 +1,7 @@
 @use "sass:list";
 @use "sass:map";
 @use "sass:color";
+@use "css/globals/variables" as *;
 @use "css/backend/admin/abstracts/variables" as *;
 @use "css/backend/admin/abstracts/_input_form-config" as *;
 @use "css/globals/functions/functions" as *;
@@ -8,15 +9,65 @@
 @use "css/globals/mixins/text-style" as *;
 @use "css/globals/mixins/icon_with_badge" as *;
 
-@function config($key) {
-  @return map.get($input-field-config, $key);
+// ============================================
+// CONFIG HELPERS
+// ============================================
+
+@function config($key, $config: $input-field-config) {
+  @return map.get($config, $key);
 }
 
-@function component-class() {
-  @return config("component-class");
+@function component-class($config: $input-field-config) {
+  @return config("component-class", $config);
 }
-@mixin input-field-base() {
-  $selector: "." + component-class();
+
+@function floating-trigger-selector(
+  $selector,
+  $has-input,
+  $has-textarea,
+  $has-select,
+  $has-custom-select
+) {
+  $parts: ();
+
+  @if $has-input {
+    $parts: list.append($parts, "#{$selector}__input:focus ~ #{$selector}__label", comma);
+    $parts: list.append(
+      $parts,
+      "#{$selector}__input:not(:placeholder-shown) ~ #{$selector}__label",
+      comma
+    );
+  }
+  @if $has-textarea {
+    $parts: list.append($parts, "#{$selector}__textarea:focus ~ #{$selector}__label", comma);
+    $parts: list.append(
+      $parts,
+      "#{$selector}__textarea:not(:placeholder-shown) ~ #{$selector}__label",
+      comma
+    );
+  }
+  @if $has-select {
+    $parts: list.append($parts, "#{$selector}__select:focus ~ #{$selector}__label", comma);
+    $parts: list.append($parts, "#{$selector}__select:valid ~ #{$selector}__label", comma);
+  }
+  @if $has-custom-select {
+    $parts: list.append($parts, "#{$selector}__body.open #{$selector}__label", comma);
+    $parts: list.append(
+      $parts,
+      "#{$selector}__custom-select.has-value ~ #{$selector}__label",
+      comma
+    );
+  }
+
+  $out: "";
+  @each $part in $parts {
+    $out: if($out == "", $part, "#{$out}, #{$part}");
+  }
+  @return $out;
+}
+
+@mixin input-field-base($config: $input-field-config) {
+  $selector: "." + component-class($config);
 
   #{$selector} {
     width: 100%;
@@ -35,23 +86,44 @@
       display: flex;
       align-items: center;
       width: 100%;
-      gap: config("gap-typing-area");
-      background-color: config("background-neutral-primary");
-      border: config("border-width") solid config("border-neutral-primary");
-      border-radius: config("border-radius");
+      gap: config("gap-typing-area", $config);
+      background-color: config("input-bg-color", $config);
+      border: config("border-width", $config) solid config("border-neutral-primary", $config);
+      border-radius: config("border-radius", $config);
       @include transition();
 
       &:hover {
-        background-color: config("background-neutral-secondary");
-        border-color: config("border-neutral-secondary");
+        // FIX: config key typo ("input-bg-on-hove" vs "input-bg-on-hover")
+        // meant this declaration previously resolved to null and was
+        // dropped — hover had no visible background change at all.
+        background-color: config("input-bg-color-on-hover", $config);
+        // FIX: was the generic resting "border-neutral-secondary" token.
+        // A hover state should use the semantic hover token so it tracks
+        // the same color used for hover everywhere else (radio/checkbox).
+        border-color: config("input-border-color-on-hover", $config);
       }
 
       &:focus-within {
-        border-color: config("border-brand-primary");
-        box-shadow: config("shadow");
+        border-color: config("input-border-color-on-focus", $config);
+        box-shadow: config("shadow", $config);
         .input-field__icon-right svg {
           transform: rotate(180deg);
         }
+      }
+
+      // Persistent "has value" border. Reuses the same border color as
+      // :hover, but stays applied once the field has content — even
+      // after the pointer leaves and the field isn't focused. Uses the
+      // same "has a value" checks the floating label already relies on
+      // (:not(:placeholder-shown), :valid, .has-value). Excluded while
+      // focused so the focus border (brand color + shadow) always wins;
+      // is-error / is-disabled are declared later in this mixin and
+      // still override via source order at equal specificity.
+      &:has(.input-field__input:not(:placeholder-shown)):not(:focus-within),
+      &:has(.input-field__textarea:not(:placeholder-shown)):not(:focus-within),
+      &:has(.input-field__select:valid):not(:focus-within),
+      &:has(.input-field__custom-select.has-value):not(:focus-within) {
+        border-color: rgba(config("input-border-color-on-value", $config), 0.15);
       }
 
       // Hide placeholder when label exists
@@ -61,15 +133,15 @@
         }
       }
 
-      // Rotate right icon when body is open
+      // Rotate right icon (chevron only) when body is open
       &.open {
-        .input-field__icon-right svg {
+        .input-field__icon-right.icon--chevron svg {
           transform: rotate(180deg);
         }
       }
       &.open:has(.input-field__icon-left) {
         .input-field__custom-select ~ .input-field__label {
-          left: 1.6rem;
+          left: config("padding-horizontal", $config);
         }
       }
       // Left icon positioning
@@ -79,12 +151,14 @@
         .input-field__select,
         .input-field__custom-select {
           padding-left: calc(
-            #{config("padding-horizontal")} + #{config("icon-size")} + #{config("gap-typing-area")}
+            #{config("padding-horizontal", $config)} + #{config("icon-size", $config)} +
+              #{config("gap-typing-area", $config)}
           );
         }
         .input-field__label {
           left: calc(
-            #{config("padding-horizontal")} + #{config("icon-size")} + #{config("gap-typing-area")}
+            #{config("padding-horizontal", $config)} + #{config("icon-size", $config)} +
+              #{config("gap-typing-area", $config)}
           );
         }
         .input-field__input:focus ~ .input-field__label,
@@ -94,14 +168,14 @@
         .input-field__select:focus ~ .input-field__label,
         .input-field__select:valid ~ .input-field__label,
         .input-field__custom-select.has-value ~ .input-field__label {
-          left: config("padding-horizontal");
+          left: config("padding-horizontal", $config);
         }
         .input-field__icon-left {
           position: absolute;
           pointer-events: none;
           top: 50%;
           transform: translateY(-50%);
-          left: config("padding-horizontal");
+          left: config("padding-horizontal", $config);
         }
       }
 
@@ -141,11 +215,15 @@
     &__password-toggle {
       @include icon-with-badge(
         $with-badge: false,
-        $icon-size: config("icon-size"),
+        $icon-size: config("icon-size", $config),
         $padding: 0,
         $align-self: false
       );
       svg {
+        // FIX: "icon-neutral-primary" was defined in config but never
+        // actually applied anywhere — icons had no defined resting color
+        // at all and only got colored in .is-error / .is-disabled states.
+        fill: config("icon-neutral-primary", $config);
         @include transition();
       }
     }
@@ -157,13 +235,13 @@
     &__right-container {
       display: flex;
       align-items: center;
-      padding-right: config("padding-horizontal");
-      gap: config("gap-typing-area");
+      padding-right: config("padding-horizontal", $config);
+      gap: config("gap-typing-area", $config);
       flex-shrink: 0;
     }
 
     &__counter {
-      @include apply-text-style(config("counter-text-style"));
+      @include apply-text-style(config("counter-text-style", $config));
       white-space: nowrap;
     }
 
@@ -177,18 +255,18 @@
     }
 
     &__helper {
-      @include apply-text-style(config("helper-text-style"));
+      @include apply-text-style(config("helper-text-style", $config));
       flex: 1;
     }
 
     &__error {
-      @include apply-text-style(config("error-text-style"));
+      @include apply-text-style(config("error-text-style", $config));
       display: none;
       flex: 1;
     }
 
     &__footer-counter {
-      @include apply-text-style(config("error-text-style"));
+      @include apply-text-style(config("error-text-style", $config));
     }
 
     // ============================================
@@ -198,26 +276,26 @@
     &.is-required {
       .input-field__label::after {
         content: "*";
-        color: config("text-semantic-error");
+        color: config("text-semantic-error", $config);
         margin-left: 0.4rem;
       }
     }
 
     &.is-error {
       .input-field__body {
-        border-color: config("border-semantic-error");
+        border-color: config("border-semantic-error", $config);
         &:focus-within {
-          box-shadow: config("shadow");
+          box-shadow: config("shadow", $config);
         }
       }
       .input-field__label {
-        color: config("text-semantic-error");
+        color: config("text-semantic-error", $config);
       }
       .input-field__footer {
         display: flex;
         justify-content: space-between;
         align-items: center;
-        padding: 0 config("padding-horizontal");
+        padding: 0 config("padding-horizontal", $config);
         .input-field__error {
           display: block;
         }
@@ -228,58 +306,62 @@
 
       .input-field__icon-left svg,
       .input-field__icon-right svg {
-        fill: config("icon-semantic-error");
+        fill: config("icon-semantic-error", $config);
       }
       .input-field__counter,
       .input-field__footer-counter {
-        color: config("text-semantic-error");
+        color: config("text-semantic-error", $config);
       }
     }
 
     &.is-disabled {
       .input-field__body {
-        background-color: config("background-neutral-disabled");
-        border-color: config("border-neutral-disabled");
+        background-color: config("background-neutral-disabled", $config);
+        border-color: config("border-neutral-disabled", $config);
         cursor: not-allowed;
         &:hover {
-          background-color: config("background-neutral-disabled");
-          border-color: config("border-neutral-disabled");
+          background-color: config("background-neutral-disabled", $config);
+          border-color: config("border-neutral-disabled", $config);
         }
       }
       .input-field__input,
       .input-field__textarea,
       .input-field__select,
       .input-field__custom-select {
-        color: config("text-neutral-disabled");
+        color: config("text-neutral-disabled", $config);
         cursor: not-allowed;
       }
       .input-field__label {
-        color: config("text-neutral-disabled");
+        color: config("text-neutral-disabled", $config);
       }
       .input-field__icon-left svg,
       .input-field__icon-right svg {
-        fill: config("icon-neutral-disabled");
+        fill: config("icon-neutral-disabled", $config);
       }
       .input-field__counter,
       .input-field__footer-counter {
-        color: config("text-neutral-disabled");
+        color: config("text-neutral-disabled", $config);
       }
     }
   }
 }
 
-@mixin input-type() {
-  $selector: "." + component-class();
+@mixin input-type($config: $input-field-config) {
+  $selector: "." + component-class($config);
 
   #{$selector} {
     &__input {
       width: 100%;
-      height: config("input-height");
-      padding: config("padding-vertical") config("padding-horizontal");
+      height: config("input-height", $config);
+      padding: config("padding-vertical", $config)
+        calc(
+          #{config("padding-horizontal", $config)} +
+            #{config("floating-label-horizontal-padding", $config)}
+        );
       background-color: transparent;
       border: none;
       outline: none;
-      @include apply-text-style(config("input-text-style"));
+      @include apply-text-style(config("input-text-style", $config));
 
       &::placeholder {
         color: transparent;
@@ -291,13 +373,15 @@
     }
   }
 }
-@mixin floating-label() {
-  $selector: "." + component-class();
+
+@mixin floating-label($config: $input-field-config) {
+  $selector: "." + component-class($config);
+
   // Default label position
   #{$selector}__label {
     position: absolute;
     top: 50%;
-    left: config("padding-horizontal");
+    left: config("padding-horizontal", $config);
     transform: translateY(-50%);
     pointer-events: none;
     background-color: transparent;
@@ -306,49 +390,48 @@
     z-index: 1;
     @include transition();
 
-    @include apply-text-style(config("label-text-style"));
+    @include apply-text-style(config("label-text-style", $config));
 
     // When body has focus
     .input-field__body:focus-within & {
-      color: config("text-neutral-primary");
+      color: config("text-neutral-primary", $config);
     }
   }
 
-  // Floating state (when input/textarea/select/custom-select has value or is focused)
-  .input-field__input:focus ~ .input-field__label,
-  .input-field__input:not(:placeholder-shown) ~ .input-field__label,
-  .input-field__textarea:focus ~ .input-field__label,
-  .input-field__textarea:not(:placeholder-shown) ~ .input-field__label,
-  .input-field__select:focus ~ .input-field__label,
-  .input-field__select:valid ~ .input-field__label,
-  .input-field__body.open .input-field__label,
-  .input-field__custom-select.has-value ~ .input-field__label {
-    top: -1rem;
-    transform: translateY(0);
-    @include apply-text-style(config("label-floating-text-style"));
-    background-color: config("background-neutral-primary");
-    padding: config("floating-label-vertical-padding") config("floating-label-horizontal-padding");
-    border-radius: config("floating-label-border-radius");
+  $trigger: floating-trigger-selector($selector, true, true, true, true);
+
+  @if $trigger != "" {
+    #{$trigger} {
+      top: -1.06rem;
+      transform: translateY(0);
+      @include apply-text-style(config("label-floating-text-style", $config));
+      background-color: config("input-bg-color", $config);
+      padding: config("floating-label-vertical-padding", $config)
+        config("floating-label-horizontal-padding", $config);
+      border-radius: config("floating-label-border-radius", $config);
+    }
   }
 }
+
 // ============================================
 // TEXTAREA TYPE MIXIN
 // ============================================
 
-@mixin textarea-type() {
-  $selector: "." + component-class();
+@mixin textarea-type($config: $input-field-config) {
+  $selector: "." + component-class($config);
   #{$selector} {
     &__textarea {
       width: 100%;
-      min-height: config("textarea-min-height");
-      padding: config("textarea-padding-vertical") config("padding-horizontal");
+      padding: config("padding-vertical", $config)
+        calc(
+          #{config("padding-horizontal", $config)} +
+            #{config("floating-label-horizontal-padding", $config)}
+        );
       background-color: transparent;
-      border: none;
-      outline: none;
-      resize: vertical;
-      font-family: inherit;
-      @include apply-text-style(config("input-text-style"));
-
+      @include apply-text-style(config("input-text-style", $config));
+      &:not([rows]) {
+        min-height: config("textarea-min-height", $config);
+      }
       &::placeholder {
         color: transparent;
       }
@@ -359,47 +442,52 @@
     }
   }
 }
+
 // ============================================
 // SELECT TYPE MIXIN
 // ============================================
 
-@mixin select-type() {
-  $selector: "." + component-class();
+@mixin select-type($config: $input-field-config) {
+  $selector: "." + component-class($config);
   #{$selector} {
     &__select {
       width: 100%;
-      height: config("input-height");
-      padding: config("padding-vertical") config("padding-horizontal");
+      height: config("input-height", $config);
+      padding: config("padding-vertical", $config)
+        calc(
+          #{config("padding-horizontal", $config)} +
+            #{config("floating-label-horizontal-padding", $config)}
+        );
       background-color: transparent;
       border: none;
       outline: none;
       cursor: pointer;
       appearance: none;
-      @include apply-text-style(config("input-text-style"));
+      @include apply-text-style(config("input-text-style", $config));
 
       &::placeholder {
         color: transparent;
       }
 
       &:invalid {
-        color: config("text-neutral-tertiary");
+        color: config("text-neutral-tertiary", $config);
       }
 
       &:valid {
-        color: config("text-neutral-primary");
+        color: config("text-neutral-primary", $config);
       }
 
       option {
-        color: config("text-neutral-primary");
+        color: config("text-neutral-primary", $config);
       }
 
       option[value=""] {
-        color: config("text-neutral-tertiary");
+        color: config("text-neutral-tertiary", $config);
       }
 
       &:disabled {
         cursor: not-allowed;
-        color: config("text-neutral-disabled");
+        color: config("text-neutral-disabled", $config);
       }
     }
   }
@@ -409,14 +497,18 @@
 // CUSTOM SELECT TYPE MIXIN
 // ============================================
 
-@mixin custom-select-type() {
-  $selector: "." + component-class();
+@mixin custom-select-type($config: $input-field-config) {
+  $selector: "." + component-class($config);
   #{$selector} {
     // Custom select button - needs same dimensions as input
     &__custom-select {
       width: 100%;
-      height: config("input-height");
-      padding: config("padding-vertical") config("padding-horizontal");
+      height: config("input-height", $config);
+      padding: config("padding-vertical", $config)
+        calc(
+          #{config("padding-horizontal", $config)} +
+            #{config("floating-label-horizontal-padding", $config)}
+        );
       background-color: transparent;
       border: none;
       outline: none;
@@ -424,7 +516,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      @include apply-text-style(config("input-text-style"));
+      @include apply-text-style(config("input-text-style", $config));
 
       .text {
         flex: 1;
@@ -434,19 +526,23 @@
         text-overflow: ellipsis;
 
         &.placeholder {
-          color: config("text-neutral-tertiary");
+          // FIX: was a bare color override, ignoring the dedicated
+          // "select-option-placeholder-text-style" token (which also
+          // carries the correct font/weight, not just color). This is the
+          // one config entry that was defined but never actually used.
+          @include apply-text-style(config("select-option-placeholder-text-style", $config));
         }
       }
 
       &.has-value {
         .text {
-          color: config("text-neutral-primary");
+          color: config("text-neutral-primary", $config);
         }
       }
 
       &:disabled {
         cursor: not-allowed;
-        color: config("text-neutral-disabled");
+        color: config("text-neutral-disabled", $config);
       }
     }
 
@@ -458,9 +554,9 @@
       right: 0;
       z-index: 100;
       display: none;
-      background-color: config("background-neutral-primary");
-      border: config("border-width") solid config("border-neutral-primary");
-      border-radius: config("border-radius");
+      background-color: config("input-bg-color", $config);
+      border: config("border-width", $config) solid config("border-neutral-primary", $config);
+      border-radius: config("border-radius", $config);
       box-shadow: $shadow-m;
       overflow: hidden;
 
@@ -471,9 +567,14 @@
       // Search group inside dropdown
       .search-group {
         position: relative;
-        padding: 1.2rem config("padding-horizontal");
-        border-bottom: config("border-width") solid config("border-neutral-primary");
-        box-shadow: config("shadow");
+        padding: config("padding-vertical", $config)
+          calc(
+            #{config("padding-horizontal", $config)} +
+              #{config("floating-label-horizontal-padding", $config)}
+          );
+        border-bottom: config("border-width", $config) solid
+          config("border-neutral-primary", $config);
+        box-shadow: config("shadow", $config);
         display: flex;
         align-items: center;
         gap: 0.8rem;
@@ -485,9 +586,9 @@
           flex-shrink: 0;
 
           svg {
-            width: config("icon-size");
-            height: config("icon-size");
-            fill: config("icon-neutral-tertiary");
+            width: config("icon-size", $config);
+            height: config("icon-size", $config);
+            fill: config("icon-neutral-tertiary", $config);
           }
         }
 
@@ -497,10 +598,10 @@
           border: none;
           outline: none;
           background-color: transparent;
-          @include apply-text-style(config("input-text-style"));
+          @include apply-text-style(config("input-text-style", $config));
 
           &::placeholder {
-            color: config("text-neutral-tertiary");
+            color: config("text-neutral-tertiary", $config);
           }
         }
       }
@@ -514,17 +615,23 @@
         list-style: none;
 
         &__item {
-          padding: 1rem config("padding-horizontal");
+          padding: config("padding-vertical", $config)
+            calc(
+              #{config("padding-horizontal", $config)} +
+                #{config("floating-label-horizontal-padding", $config)}
+            );
           cursor: pointer;
-          @include apply-text-style(config("select-option-text-style"));
-          transition: background-color config("transition-duration") config("transition-timing");
+          @include apply-text-style(config("select-option-text-style", $config));
+          transition: background-color config("transition-duration", $config)
+            config("transition-timing", $config);
 
           &:hover {
-            background-color: config("background-neutral-secondary");
+            // FIX: config key typo fixed (was "input-bg-on-hove").
+            background-color: config("input-bg-color-on-hover", $config);
           }
 
           &.selected {
-            background-color: config("background-brand-tertiary");
+            background-color: config("background-brand-tertiary", $config);
           }
         }
 
@@ -534,27 +641,47 @@
         }
 
         &::-webkit-scrollbar-track {
-          background-color: config("background-neutral-secondary");
+          // FIX: was misusing the (typo'd) hover token for a static,
+          // non-interactive surface. Uses the reinstated static neutral
+          // surface token instead.
+          background-color: config("background-neutral-secondary", $config);
           border-radius: $radius-full;
         }
 
         &::-webkit-scrollbar-thumb {
-          background-color: config("border-neutral-secondary");
+          background-color: config("border-neutral-secondary", $config);
           border-radius: $radius-full;
 
           &:hover {
-            background-color: config("border-neutral-primary");
+            background-color: config("border-neutral-primary", $config);
           }
         }
       }
     }
   }
 }
+
+// ============================================
+// SHARED: visually-hidden native input
+// ============================================
+
+@mixin visually-hidden-input() {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 // ============================================
 // RADIO TYPE MIXIN
 // ============================================
-@mixin radio-type() {
-  $selector: "." + component-class();
+@mixin radio-type($config: $input-field-config) {
+  $selector: "." + component-class($config);
 
   #{$selector} {
     &__radio-options {
@@ -577,7 +704,7 @@
     }
 
     &__legend {
-      @include apply-text-style(config("label-text-style"));
+      @include apply-text-style(config("label-text-style", $config));
       margin-bottom: 1.2rem;
       padding: 0;
       display: block;
@@ -590,33 +717,26 @@
       cursor: pointer;
       position: relative;
 
-      // Hover state - target the custom radio inside the label
       &:hover {
-        #{ $selector }__radio-custom {
-          border-color: config("border-brand-primary");
-          // background-color: red;
+        #{$selector}__radio-custom {
+          border-color: config("input-border-color-on-hover", $config);
         }
       }
     }
 
     &__radio-input {
-      position: absolute;
-      opacity: 0;
-      width: 0;
-      height: 0;
-      margin: 0;
-      padding: 0;
+      @include visually-hidden-input();
     }
 
     &__radio-custom {
       width: 2rem;
       height: 2rem;
-      border: 0.2rem solid config("border-neutral-secondary");
+      border: 0.2rem solid config("border-neutral-secondary", $config);
       border-radius: 50%;
       position: relative;
       flex-shrink: 0;
-      background-color: config("background-neutral-primary");
-      transition: all config("transition-duration") config("transition-timing");
+      background-color: config("input-bg-color", $config);
+      transition: all config("transition-duration", $config) config("transition-timing", $config);
 
       &::after {
         content: "";
@@ -626,16 +746,16 @@
         transform: translate(-50%, -50%) scale(0);
         width: 1rem;
         height: 1rem;
-        background-color: $background-brand-primary;
+        background-color: config("input-radio-dot-color", $config);
         border-radius: 50%;
-        transition: transform config("transition-duration") config("transition-timing");
+        transition: transform config("transition-duration", $config)
+          config("transition-timing", $config);
       }
     }
 
-    // Checked state - when input is checked, target the next sibling (custom radio)
     &__radio-input:checked {
-      + #{ $selector }__radio-custom {
-        border-color: config("border-brand-primary");
+      + #{$selector}__radio-custom {
+        border-color: config("input-border-color-on-checked", $config);
 
         &::after {
           transform: translate(-50%, -50%) scale(1);
@@ -643,78 +763,72 @@
       }
     }
 
-    // Focus state
     &__radio-input:focus {
-      + #{ $selector }__radio-custom {
-        border-color: config("border-brand-primary");
-        box-shadow: 0 0 0 0.2rem rgba($background-brand-primary, 0.2);
+      + #{$selector}__radio-custom {
+        border-color: config("input-border-color-on-focus", $config);
+        box-shadow: config("shadow", $config);
       }
     }
 
     &__radio-label {
-      @include apply-text-style(config("input-text-style"));
+      @include apply-text-style(config("input-text-style", $config));
       cursor: pointer;
     }
 
     // Error state
     &.is-error {
-      #{ $selector }__radio-custom {
-        border-color: config("border-semantic-error");
+      #{$selector}__radio-custom {
+        border-color: config("border-semantic-error", $config);
       }
 
-      #{ $selector }__radio-input:checked + #{ $selector }__radio-custom {
-        border-color: config("border-semantic-error");
+      #{$selector}__radio-input:checked + #{$selector}__radio-custom {
+        border-color: config("border-semantic-error", $config);
 
         &::after {
-          background-color: config("border-semantic-error");
+          background-color: config("border-semantic-error", $config);
         }
       }
 
-      #{ $selector }__radio-label {
-        color: config("text-semantic-error");
+      #{$selector}__radio-label {
+        color: config("text-semantic-error", $config);
       }
 
-      #{ $selector }__legend {
-        color: config("text-semantic-error");
+      #{$selector}__legend {
+        color: config("text-semantic-error", $config);
       }
     }
 
     // Disabled state
     &.is-disabled {
-      #{ $selector }__radio {
+      #{$selector}__radio {
         cursor: not-allowed;
       }
 
-      #{ $selector }__radio-custom {
-        border-color: config("border-neutral-disabled");
-        background-color: config("background-neutral-disabled");
+      #{$selector}__radio-custom {
+        border-color: config("border-neutral-disabled", $config);
+        background-color: config("background-neutral-disabled", $config);
 
         &::after {
-          background-color: config("border-neutral-disabled");
+          background-color: config("border-neutral-disabled", $config);
         }
       }
 
-      #{ $selector }__radio-label {
-        color: config("text-neutral-disabled");
+      #{$selector}__radio-label {
+        color: config("text-neutral-disabled", $config);
         cursor: not-allowed;
       }
 
-      #{ $selector }__legend {
-        color: config("text-neutral-disabled");
+      #{$selector}__legend {
+        color: config("text-neutral-disabled", $config);
       }
     }
   }
 }
 
-// ============================================
-// CHECKBOX TYPE MIXIN
-// ============================================
-
-@mixin checkbox-type() {
-  $selector: "." + component-class();
+@mixin checkbox-type($config: $input-field-config) {
+  $selector: "." + component-class($config);
 
   #{$selector} {
-    // Checkbox fieldset
     &__fieldset {
       border: none;
       padding: 0;
@@ -722,20 +836,17 @@
       width: 100%;
     }
 
-    // Checkbox legend
     &__legend {
-      @include apply-text-style(config("label-text-style"));
+      @include apply-text-style(config("label-text-style", $config));
       margin-bottom: 1.2rem;
       padding: 0;
     }
 
-    // Checkbox options container
     &__checkbox-options {
       display: flex;
       flex-direction: column;
       gap: 1.2rem;
 
-      // Horizontal layout
       &.horizontal {
         flex-direction: row;
         flex-wrap: wrap;
@@ -743,185 +854,116 @@
       }
     }
 
-    // Checkbox item
     &__checkbox {
       display: inline-flex;
       align-items: center;
       gap: 0.8rem;
       cursor: pointer;
       position: relative;
+
+      &:hover {
+        #{$selector}__checkbox-custom {
+          border-color: config("input-border-color-on-hover", $config);
+        }
+      }
     }
 
-    // Checkbox input (hidden)
     &__checkbox-input {
-      position: absolute;
-      opacity: 0;
-      width: 0;
-      height: 0;
-      margin: 0;
-      padding: 0;
+      @include visually-hidden-input();
     }
 
-    // ── Base custom checkbox ──
     &__checkbox-custom {
       width: 2rem;
       height: 2rem;
-      border: 0.2rem solid config("border-neutral-secondary");
+      border: 0.2rem solid config("border-neutral-secondary", $config);
       border-radius: $radius-xs;
       @include flex-center;
       position: relative;
       flex-shrink: 0;
-      background-color: config("background-neutral-primary");
-      @include transition(all, config("transition-duration"), config("transition-timing"));
+      background-color: config("input-bg-color", $config);
+      @include transition(
+        all,
+        config("transition-duration", $config),
+        config("transition-timing", $config)
+      );
 
       &::after {
         content: "";
         width: 0.4rem;
         height: 0.8rem;
-        border: solid $background-neutral-primary;
+        border: solid config("input-bg-color", $config);
         border-width: 0 0.2rem 0.2rem 0;
         transform: rotate(45deg) scale(0);
-        @include transition(all, config("transition-duration"), config("transition-timing"));
+        @include transition(
+          all,
+          config("transition-duration", $config),
+          config("transition-timing", $config)
+        );
       }
     }
 
-    // ── Hover ──
-    &__checkbox:hover &__checkbox-custom {
-      border-color: config("border-brand-primary");
-    }
-
-    // ── Checked ──
-    &__checkbox-input:checked + &__checkbox-custom {
-      background-color: config("border-brand-primary");
-      border-color: config("border-brand-primary");
+    &__checkbox-input:checked + #{$selector}__checkbox-custom {
+      background-color: config("input-bg-color-on-checked", $config);
+      border-color: config("input-border-color-on-checked", $config);
 
       &::after {
         transform: rotate(45deg) scale(1);
       }
     }
 
-    // ── Focus ──
-    &__checkbox-input:focus + &__checkbox-custom {
-      border-color: config("border-brand-primary");
-      box-shadow: 0 0 0 0.2rem rgba(config("border-brand-primary"), 0.2);
+    &__checkbox-input:focus + #{$selector}__checkbox-custom {
+      border-color: config("input-border-color-on-focus", $config);
+      box-shadow: config("shadow", $config);
     }
 
-    // ── Error ──
-    &.is-error &__checkbox-custom {
-      border-color: config("border-semantic-error");
-    }
-
-    &.is-error &__checkbox-input:checked + &__checkbox-custom {
-      background-color: config("border-semantic-error");
-      border-color: config("border-semantic-error");
-
-      &::after {
-        transform: rotate(45deg) scale(1);
-      }
-    }
-
-    // ── Disabled ──
-    &.is-disabled &__checkbox-custom {
-      border-color: config("border-neutral-disabled");
-      background-color: config("background-neutral-disabled");
-      cursor: not-allowed;
-
-      &::after {
-        border-color: config("text-neutral-disabled");
-      }
-    }
-
-    &.is-disabled &__checkbox-input:checked + &__checkbox-custom {
-      background-color: config("border-neutral-disabled");
-
-      &::after {
-        transform: rotate(45deg) scale(1);
-      }
-    }
-
-    // ── Label ──
     &__checkbox-label {
-      @include apply-text-style(config("input-text-style"));
+      @include apply-text-style(config("input-text-style", $config));
       cursor: pointer;
     }
 
-    &.is-disabled &__checkbox-label {
-      color: config("text-neutral-disabled");
-      cursor: not-allowed;
-    }
-
-    &.is-error &__checkbox-label {
-      color: config("text-semantic-error");
-    }
-
-    // Hover
-    &__checkbox:hover #{$selector}__checkbox-custom {
-      border-color: config("border-brand-primary");
-    }
-
-    // Checked
-    &__checkbox-input:checked + #{$selector}__checkbox-custom {
-      background-color: config("border-brand-primary");
-      border-color: config("border-brand-primary");
-
-      &::after {
-        transform: rotate(45deg) scale(1);
-      }
-    }
-
-    // Focus
-    &__checkbox-input:focus + #{$selector}__checkbox-custom {
-      border-color: config("border-brand-primary");
-      box-shadow: 0 0 0 0.2rem rgba(config("border-brand-primary"), 0.2);
-    }
-
     // Error
-    &.is-error #{$selector}__checkbox-custom {
-      border-color: config("border-semantic-error");
-    }
+    &.is-error {
+      #{$selector}__checkbox-custom {
+        border-color: config("border-semantic-error", $config);
+      }
 
-    // Error + Checked
-    &.is-error #{$selector}__checkbox-input:checked + #{$selector}__checkbox-custom {
-      background-color: config("border-semantic-error");
-      border-color: config("border-semantic-error");
+      #{$selector}__checkbox-input:checked + #{$selector}__checkbox-custom {
+        background-color: config("border-semantic-error", $config);
+        border-color: config("border-semantic-error", $config);
 
-      &::after {
-        transform: rotate(45deg) scale(1);
+        &::after {
+          transform: rotate(45deg) scale(1);
+        }
+      }
+
+      #{$selector}__checkbox-label {
+        color: config("text-semantic-error", $config);
       }
     }
 
     // Disabled
-    &.is-disabled #{$selector}__checkbox-custom {
-      border-color: config("border-neutral-disabled");
-      background-color: config("background-neutral-disabled");
-      cursor: not-allowed;
-
-      &::after {
-        border-color: config("text-neutral-disabled");
-      }
-    }
-
-    // Disabled + Checked
-    &.is-disabled #{$selector}__checkbox-input:checked + #{$selector}__checkbox-custom {
-      background-color: config("border-neutral-disabled");
-
-      &::after {
-        transform: rotate(45deg) scale(1);
-      }
-    }
-
-    // Checkbox label
-    &__checkbox-label {
-      @include apply-text-style(config("input-text-style"));
-      cursor: pointer;
-
-      #{$selector}.is-disabled & {
-        color: config("text-neutral-disabled");
+    &.is-disabled {
+      #{$selector}__checkbox-custom {
+        border-color: config("border-neutral-disabled", $config);
+        background-color: config("background-neutral-disabled", $config);
         cursor: not-allowed;
+
+        &::after {
+          border-color: config("text-neutral-disabled", $config);
+        }
       }
 
-      #{$selector}.is-error & {
-        color: config("text-semantic-error");
+      #{$selector}__checkbox-input:checked + #{$selector}__checkbox-custom {
+        background-color: config("border-neutral-disabled", $config);
+
+        &::after {
+          transform: rotate(45deg) scale(1);
+        }
+      }
+
+      #{$selector}__checkbox-label {
+        color: config("text-neutral-disabled", $config);
+        cursor: not-allowed;
       }
     }
   }
@@ -931,8 +973,8 @@
 // TOGGLE TYPE MIXIN
 // ============================================
 
-@mixin toggle-type() {
-  $selector: "." + component-class();
+@mixin toggle-type($config: $input-field-config) {
+  $selector: "." + component-class($config);
 
   #{$selector} {
     &__toggle {
@@ -947,21 +989,15 @@
         align-self: flex-end;
       }
 
-      // Hover state - target the slider inside the toggle
       &:hover {
-        #{ $selector }__toggle-slider {
-          background-color: config("border-neutral-secondary");
+        #{$selector}__toggle-slider {
+          background-color: config("background-neutral-secondary", $config);
         }
       }
     }
 
     &__toggle-input {
-      position: absolute;
-      opacity: 0;
-      width: 0;
-      height: 0;
-      margin: 0;
-      padding: 0;
+      @include visually-hidden-input();
     }
 
     &__toggle-slider {
@@ -969,9 +1005,12 @@
       display: inline-block;
       width: 4.4rem;
       height: 2.4rem;
-      background-color: config("background-neutral-disabled");
+      // FIX: was "background-neutral-disabled" — this made an enabled,
+      // unchecked toggle visually identical to a disabled one. Uses the
+      // reinstated static neutral surface token instead.
+      background-color: config("background-neutral-secondary", $config);
       border-radius: $radius-full;
-      transition: all config("transition-duration") config("transition-timing");
+      transition: all config("transition-duration", $config) config("transition-timing", $config);
       flex-shrink: 0;
 
       &::before {
@@ -981,17 +1020,21 @@
         left: 0.2rem;
         width: 2rem;
         height: 2rem;
-        background-color: config("background-neutral-primary");
+        background-color: config("input-bg-color", $config);
         border-radius: 50%;
-        transition: transform config("transition-duration") config("transition-timing");
-        box-shadow: config("shadow");
+        transition: transform config("transition-duration", $config)
+          config("transition-timing", $config);
+        box-shadow: config("shadow", $config);
       }
     }
 
-    // Checked state
     &__toggle-input:checked {
-      + #{ $selector }__toggle-slider {
-        background-color: config("border-brand-primary");
+      + #{$selector}__toggle-slider {
+        // FIX: was "input-border-color-on-checked" — a border-family
+        // token used to paint a background. Now uses the background-
+        // family token (which the config fix maps to the brand color),
+        // so this and the checked checkbox stay in sync automatically.
+        background-color: config("input-bg-color-on-checked", $config);
 
         &::before {
           transform: translateX(2rem);
@@ -999,100 +1042,96 @@
       }
     }
 
-    // Focus state
     &__toggle-input:focus {
-      + #{ $selector }__toggle-slider {
-        box-shadow: 0 0 0 0.2rem rgba($background-brand-primary, 0.2);
+      + #{$selector}__toggle-slider {
+        box-shadow: config("shadow", $config);
       }
     }
 
     &__toggle-label {
-      @include apply-text-style(config("input-text-style"));
+      @include apply-text-style(config("input-text-style", $config));
       cursor: pointer;
       user-select: none;
     }
 
-    // Required state
     &.is-required {
-      #{ $selector }__toggle-label::after {
+      #{$selector}__toggle-label::after {
         content: "*";
-        color: config("text-semantic-error");
+        color: config("text-semantic-error", $config);
         margin-left: 0.4rem;
       }
     }
 
-    // Error state
     &.is-error {
-      #{ $selector }__toggle-slider {
-        border: config("border-width") solid config("border-semantic-error");
+      #{$selector}__toggle-slider {
+        border: config("border-width", $config) solid config("border-semantic-error", $config);
       }
 
-      #{ $selector }__toggle-input:checked + #{ $selector }__toggle-slider {
-        background-color: config("border-semantic-error");
+      #{$selector}__toggle-input:checked + #{$selector}__toggle-slider {
+        background-color: config("border-semantic-error", $config);
       }
 
-      #{ $selector }__toggle-label {
-        color: config("text-semantic-error");
+      #{$selector}__toggle-label {
+        color: config("text-semantic-error", $config);
       }
     }
 
-    // Disabled state
     &.is-disabled {
-      #{ $selector }__toggle {
+      #{$selector}__toggle {
         cursor: not-allowed;
       }
 
-      #{ $selector }__toggle-slider {
+      #{$selector}__toggle-slider {
         opacity: 0.5;
         cursor: not-allowed;
       }
 
-      #{ $selector }__toggle-label {
-        color: config("text-neutral-disabled");
+      #{$selector}__toggle-label {
+        color: config("text-neutral-disabled", $config);
         cursor: not-allowed;
       }
     }
   }
 }
+
 // ============================================
 // PUBLIC MIXIN
 // ============================================
 
 @mixin input-field($types: (), $config-overrides: ()) {
-  // Merge overrides with default config
   $merged-config: map.merge($input-field-config, $config-overrides);
 
-  // Determine which types to include
-  $has-input: index($types, input) != null or length($types) == 0;
-  $has-textarea: index($types, textarea) != null;
-  $has-select: index($types, select) != null;
-  $has-custom-select: index($types, custom-select) != null;
-  $has-radio: index($types, radio) != null;
-  $has-checkbox: index($types, checkbox) != null;
-  $has-toggle: index($types, toggle) != null;
+  $has-textarea: list.index($types, textarea) != null;
+  $has-select: list.index($types, select) != null;
+  $has-custom-select: list.index($types, custom-select) != null;
+  $has-radio: list.index($types, radio) != null;
+  $has-checkbox: list.index($types, checkbox) != null;
+  $has-toggle: list.index($types, toggle) != null;
 
-  // Base styles (needed for input, textarea, select, custom-select)
-  @include input-field-base();
-  @include input-type();
-  @include floating-label();
+  @include input-field-base($merged-config);
+
+  // `input` is the default/shared base, not an opt-in type — it always
+  // fires, whether $types is empty, contains other value types like
+  // `select`, or a structural modifier like `icon-left`.
+  @include input-type($merged-config);
+  @include floating-label($merged-config);
 
   @if $has-textarea {
-    @include textarea-type();
+    @include textarea-type($merged-config);
   }
   @if $has-select {
-    @include select-type();
+    @include select-type($merged-config);
   }
   @if $has-custom-select {
-    @include custom-select-type();
+    @include custom-select-type($merged-config);
   }
   @if $has-radio {
-    @include radio-type();
+    @include radio-type($merged-config);
   }
   @if $has-checkbox {
-    @include checkbox-type();
+    @include checkbox-type($merged-config);
   }
-
   @if $has-toggle {
-    @include toggle-type();
+    @include toggle-type($merged-config);
   }
 }

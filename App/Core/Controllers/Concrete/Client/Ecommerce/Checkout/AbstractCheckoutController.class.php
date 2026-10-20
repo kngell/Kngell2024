@@ -35,7 +35,7 @@ abstract class AbstractCheckoutController extends Controller
                 isAjax: false,
                 message: 'Invalid request type',
                 redirect: $this->getRedirectUrl(),
-                flashType: FlashType::DANGER,
+                messageType: MessageType::ERROR,
             );
         }
 

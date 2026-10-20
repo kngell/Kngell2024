@@ -4,6 +4,9 @@
 @use "functions" as *;
 
 // ========== COLOR TOKENS ==========
+$color-black: #000;
+$color-white: #fff;
+$color-muted: #909090;
 $color-secondary: map-deep-get($fills, secondary);
 $color-primary: map-deep-get($fills, primary);
 
@@ -221,14 +224,27 @@ $shadow-custom:
   0 0.8rem 2rem rgba(0, 0, 0, 0.03),
   0 0.2rem 0.6rem rgba(0, 0, 0, 0.04);
 
-/* ************** BREAKPOINTS ************** */
+// ========== BREAKPOINTS ==========
 $breakpoints: (
-  "xs": 480px,
-  "sm": 576px,
-  "md": 768px,
-  "lg": 992px,
-  "xl": 1200px,
-  "xxl": 1400px
-);
+  xs: 36rem,
+  // 576px
+  sm: 48rem,
+  // 768px
+  md: 62rem,
+  // 992px
+  lg: 75rem,
+  // 1200px
+  xl: 87.5rem,
+  // 1400px
+  xxl: 100rem // 1600px
+) !default;
+
+$breakpoints-short: $breakpoints !default;
 /* ************** PROGRESS BAR ************** */
 $progress-icon-size: 5.2rem;
+
+// ========== STROKE WIDTH ==========
+$stroke-xs: map-deep-get($sizng-tokens, stroke-width, xs);
+$stroke-s: map-deep-get($sizng-tokens, stroke-width, s);
+$stroke-m: map-deep-get($sizng-tokens, stroke-width, m);
+$stroke-l: map-deep-get($sizng-tokens, stroke-width, l);

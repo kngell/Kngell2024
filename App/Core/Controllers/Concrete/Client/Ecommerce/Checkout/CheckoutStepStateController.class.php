@@ -5,9 +5,10 @@ declare(strict_types=1);
 final class CheckoutStepStateController extends AbstractCheckoutController
 {
     public function __construct(
-        private readonly CheckoutFlowService $service,
+        CheckoutFlowService $service,
+        UserCartItemService $userCart,
     ) {
-        parent::__construct();
+        parent::__construct($service, $userCart);
     }
 
     public function validateStep(): Response
@@ -67,7 +68,7 @@ final class CheckoutStepStateController extends AbstractCheckoutController
                 isAjax: true,
                 message: 'An error occurred while validating your data',
                 redirect: $this->getRedirectUrl(),
-                flashType: FlashType::DANGER,
+                messageType: MessageType::ERROR,
                 extraData: [
                     'error' => $e->getMessage(),
                     'operation' => 'check',
@@ -124,7 +125,7 @@ final class CheckoutStepStateController extends AbstractCheckoutController
                 isAjax: true,
                 message: 'An error occurred while resetting this step',
                 redirect: $this->getRedirectUrl(),
-                flashType: FlashType::DANGER,
+                messageType: MessageType::ERROR,
                 extraData: [
                     'error' => $e->getMessage(),
                     'operation' => 'cancel',

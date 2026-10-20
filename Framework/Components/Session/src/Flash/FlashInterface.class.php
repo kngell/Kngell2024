@@ -8,10 +8,14 @@ interface FlashInterface
      * Add a flash message to the session.
      *
      * @param string         $message
-     * @param FlashType|null $type
+     * @param MessageType|null $type
      * @param array          $options  Optional: title, duration, dismissible, showProgress, extra
      */
-    public function add(string $message, ?FlashType $type = null, array $options = []): void;
+    public function add(
+        string $message,
+        ?MessageType $type = null,
+        array|FeedbackOptions $options = [],
+    ): void;
 
     /**
      * Get and clear all flash messages.

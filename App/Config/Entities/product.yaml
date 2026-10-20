@@ -1,0 +1,75 @@
+# Product entity — custom shape (incompatible with generic).
+# Generic fallback is allowed for list, but save/delete/table remain custom.
+# Rule: values present in this file win; missing => assume custom per-entity class exists.
+
+plural: products
+displayName: Product
+basePath: /admin/admin
+
+cache:
+  folder: product
+  subFolder: product_card
+  pageTtl: 3600
+  entityTtl: 3600
+
+crud:
+  validator: ProductDeleteValidator
+  deleteService: ProductDeleteService
+  # saveService omitted => uses generic SaveService (commented custom) OR legacy ProductSaveService if present
+  # saveService: ProductSaveService
+  linksEnum: ProductLinks
+  eventClass: ProductEvent
+  validationRules: productRules
+  modelClass: ProductShowModel
+  businessRules:
+    - "ProductDeleteValidator::checkBusinessRules"
+  tableFactory: ProductTableConfigFactory
+  adapterClass: ProductPaginatedAdapter
+
+form:
+  title: Product Manager
+  breadcrumbs: [Dashboard, Products, Product]
+  formId: product-form__id
+  formName: product-frm
+  formClass: [product-frm]
+  formContainerClass: [product__body]
+  footerClass: [product__footer]
+  template: /main_form
+  submitText: Save Product
+  submitIcon: icon-save
+  showProgressBar: false
+  displayKey: mainForm
+  defaultInputLayoutName: input
+  defaultSectionIcon: icon-box
+  customAttributes:
+    data-validate: "true"
+    data-validation-rules: productRules
+    data-form-type: product
+  assets:
+    js:
+      - js/librairies/librairy
+      - js/backend/main/main
+    css:
+      - css/librairies/librairy
+      - css/backend/admin/admin
+    sectionClass: product
+
+table:
+  caption: Product list — name, sku, status and actions.
+  assets:
+    js:
+      - js/librairies/librairy
+      - js/backend/main/main
+      - js/backend/pages/table-list
+    css:
+      - css/librairies/librairy
+      - css/backend/admin/admin
+      - css/backend/admin/pages/table-list
+    sectionClass: product
+
+adapter:
+  sort:
+    name: ASC
+  searchFields: [name, description, sku]
+  extraConditions:
+    - { column: deleted_at, op: is_null }

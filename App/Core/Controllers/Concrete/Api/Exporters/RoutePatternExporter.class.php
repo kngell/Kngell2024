@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-class RoutePatternExporter extends ConfigExporterService
+class RoutePatternExporter extends AbstractCachedSource implements ConfigExporterInterface
 {
     protected string $configType = 'routes';
 

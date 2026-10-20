@@ -1,0 +1,190 @@
+# config/shipping.yaml
+# ============================================================
+# SHIPPING CONFIGURATION
+# ============================================================
+
+# ─── System Defaults ──────────────────────────────────────────
+defaults:
+  currency: EUR
+  tax_inclusive: true
+  enabled: true
+  cache_ttl: 3600 # 1 hour
+
+  # Default shipping method if all else fails
+  fallback_method: standard_shipping
+  fallback_rate: 9.99
+  fallback_message: "Shipping rates calculated at checkout"
+
+# ─── Carriers ──────────────────────────────────────────────────
+carriers:
+  dhl:
+    name: DHL Express
+    code: DHL
+    api_enabled: true
+    api_endpoint: https://api.dhl.com/shipping
+    api_key: "${DHL_API_KEY}" # Environment variable
+    tracking_url: https://www.dhl.com/tracking?number={tracking_number}
+    enabled: true
+
+  ups:
+    name: UPS
+    code: UPS
+    api_enabled: true
+    api_endpoint: https://api.ups.com/shipping
+    api_key: "${UPS_API_KEY}"
+    tracking_url: https://www.ups.com/track?tracknum={tracking_number}
+    enabled: true
+
+  fedex:
+    name: FedEx
+    code: FEDEX
+    api_enabled: true
+    api_endpoint: https://api.fedex.com/shipping
+    api_key: "${FEDEX_API_KEY}"
+    tracking_url: https://www.fedex.com/fedextrack?tracking_number={tracking_number}
+    enabled: true
+
+  royal_mail:
+    name: Royal Mail
+    code: ROYAL_MAIL
+    api_enabled: false
+    enabled: true
+
+# ─── Default Methods (Seed Data) ──────────────────────────────
+default_methods:
+  - code: standard_shipping
+    name: Standard Shipping
+    description: 5-7 business days delivery
+    carrier: royal_mail
+    type: flat_rate
+    is_default: true
+    display_order: 1
+    min_delivery_days: 5
+    max_delivery_days: 7
+
+  - code: express_shipping
+    name: Express Shipping
+    description: 2-3 business days delivery
+    carrier: dhl
+    type: zone_based
+    is_default: false
+    display_order: 2
+    min_delivery_days: 2
+    max_delivery_days: 3
+
+  - code: free_shipping
+    name: Free Shipping
+    description: Free delivery on orders over €50
+    carrier: royal_mail
+    type: free
+    is_default: false
+    display_order: 0
+    min_delivery_days: 5
+    max_delivery_days: 10
+
+# ─── Default Rates (Seed Data) ────────────────────────────────
+default_rates:
+  - method_code: standard_shipping
+    zone_code: EU
+    min_value: 0
+    max_value: 100
+    rate_type: fixed
+    rate_value: 5.99
+    currency: EUR
+
+  - method_code: standard_shipping
+    zone_code: EU
+    min_value: 100
+    max_value: null
+    rate_type: free
+    rate_value: 0
+    currency: EUR
+
+  - method_code: standard_shipping
+    zone_code: NA
+    min_value: 0
+    max_value: null
+    rate_type: fixed
+    rate_value: 9.99
+    currency: USD
+
+  - method_code: express_shipping
+    zone_code: EU
+    min_value: 0
+    max_value: null
+    rate_type: fixed
+    rate_value: 14.99
+    currency: EUR
+
+  - method_code: express_shipping
+    zone_code: NA
+    min_value: 0
+    max_value: null
+    rate_type: fixed
+    rate_value: 24.99
+    currency: USD
+
+  - method_code: free_shipping
+    zone_code: EU
+    min_value: 50
+    max_value: null
+    rate_type: free
+    rate_value: 0
+    currency: EUR
+
+# ─── Zone Country Mapping ──────────────────────────────────────
+zone_countries:
+  EU:
+    - AT, BE, BG, HR, CY, CZ, DK, EE, FI, FR, DE, GR, HU, IE, IT, LV, LT, LU, MT, NL, PL, PT, RO, SK, SI, ES, SE
+    - GB, CH, NO, IS # Non-EU but still Europe
+
+  NA:
+    - US, CA, MX
+
+  INTERNATIONAL:
+    - "*" # Wildcard for all other countries
+
+# ─── Shipping Rules ────────────────────────────────────────────
+rules:
+  # Free shipping promotion
+  - name: Free Shipping Over €50
+    condition: "cart_total >= 50 AND zone_code = 'EU'"
+    action: "apply_method: free_shipping"
+    priority: 1
+    enabled: true
+
+  # Express shipping discount for premium customers
+  - name: Premium Customer Express Discount
+    condition: "customer_group = 'premium' AND method_code = 'express_shipping'"
+    action: "discount_percentage: 20"
+    priority: 2
+    enabled: true
+
+# ─── Country Settings Overrides ──────────────────────────────
+country_overrides:
+  DE:
+    vat_rate: 19
+    free_shipping_threshold: 50
+    shipping_methods: [standard_shipping, express_shipping, free_shipping]
+
+  FR:
+    vat_rate: 20
+    free_shipping_threshold: 50
+    shipping_methods: [standard_shipping, express_shipping, free_shipping]
+
+  US:
+    vat_rate: 0
+    free_shipping_threshold: 75
+    shipping_methods: [standard_shipping, express_shipping]
+
+# ─── Cache Configuration ──────────────────────────────────────
+cache:
+  enabled: true
+  ttl: 3600 # 1 hour
+  key_prefix: "shipping_"
+
+# ─── Logging ──────────────────────────────────────────────────
+logging:
+  enabled: true
+  level: info # debug, info, warning, error
+  channel: shipping

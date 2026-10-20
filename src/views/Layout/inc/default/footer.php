@@ -68,24 +68,16 @@
 
 
      </div>
-  </footer>
-  </div>
-  <!-- End footer -->
-  <?= $jv_script_from_php ?? ''?>
-  <!-- Runtime Webpack -->
-  <?= $this->js('runtime') ?>
-  <!-- FrontLib -->
-  <?= $this->js('commons/frontend/vendors') ?>
-  <?= $this->js('js/librairies/librairy') ?>
-  <!-- Plugins -->
-  <?= $this->js('js/plugins/homeplugins', 'js') ?>
-  <!-- Mainjs -->
-  <?= $this->js('js/frontend/main/main')?>
-  <!-- Custom -->
-  <?= $this->content('footer'); ?>
+   </footer>
+   </div>
+   <!-- End footer -->
+   <!-- Custom footer assets rendered via View::entryJs / Assets (assets.json) -->
+   <?= $this->content('footer'); ?>
 
-  <!-- DevServer Reload Client (dev mode only) -->
-  <script src="/__dev__/reload-client.js"></script>
+   <!-- DevServer Reload Client (dev mode only) -->
+   <?php if (($_ENV['APP_ENV'] ?? 'development') !== 'production'): ?>
+   <script src="/__dev__/reload-client.js"></script>
+   <?php endif; ?>
 
   </body>
 

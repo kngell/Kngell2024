@@ -132,22 +132,24 @@ export default class AddressModal extends BaseFormModal {
     return data;
   }
 
-  // ─── Custom Processors (same pattern as DeletionModal) ──────
+  // ─── Custom Processors – single modal:save strategy, no legacy ──
 
   getCustomProcessors() {
-    const deletionEventProcessor = {
+    const modalSaveProcessor = {
       handle: (context) => {
         const { result } = context;
         if (result?.success === true && result?.data) {
-          // ✅ Dispatch address:saved event for CheckoutManager
           document.dispatchEvent(
-            new CustomEvent("address:saved", {
+            new CustomEvent("modal:save", {
               detail: {
+                modalType: this.modalType || "address",
+                entityType: "address",
                 address: result.data,
                 addressType: this.addressType,
                 isLoggedIn: this.isLoggedIn,
                 isEdit: !!this.addressId,
-                result: result
+                result: result,
+                operation: "save"
               },
               bubbles: true
             })
@@ -156,7 +158,7 @@ export default class AddressModal extends BaseFormModal {
       }
     };
 
-    return [deletionEventProcessor];
+    return [modalSaveProcessor];
   }
 
   // ─── Success/Error Handlers (same pattern as DeletionModal) ──
@@ -164,9 +166,9 @@ export default class AddressModal extends BaseFormModal {
   onSuccess(result, context) {
     this.logger.debug("Address saved successfully");
 
-    if (this.feedbackChannel) {
-      this.feedbackChannel.success(result.message || "Address saved successfully!");
-    }
+    // Success feedback is delivered by the orchestrator, which honors
+    // the modal's QUEUED default kind (flushes on close).
+    this.feedbackOrchestrator?.handleSuccess({ modal: this, result });
 
     // Event is dispatched via the custom processor
   }
@@ -177,7 +179,7 @@ export default class AddressModal extends BaseFormModal {
     if (error.errors) {
       this._showValidationErrors(error.errors);
     } else {
-      this._showError(error.message || "Failed to save address");
+      this._showError(error.message || "Failed to save address", "submit");
     }
   }
 
@@ -219,23 +221,14 @@ export default class AddressModal extends BaseFormModal {
     }
   }
 
-  _showError(message) {
-    if (this.feedbackChannel && this.feedbackChannel.error) {
-      this.feedbackChannel.error(message);
-    } else {
-      document.dispatchEvent(
-        new CustomEvent("entity:save-error", {
-          detail: {
-            error: {
-              message: message,
-              source: "AddressModal"
-            }
-          }
-        })
-      );
-    }
+  _showError(message, scenario = "open") {
+    this.feedbackOrchestrator.handleError({
+      scenario,
+      modal: this,
+      error: new Error(message),
+      result: { error: message }
+    });
   }
-
   // ─── Close Modal ─────────────────────────────────────────────
 
   closeModal() {

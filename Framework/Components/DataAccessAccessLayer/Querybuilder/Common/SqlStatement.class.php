@@ -42,6 +42,17 @@ enum SqlStatement: string
         return true;
     }
 
+    public function toFeedbackOperation(): FeedbackOperation
+    {
+        return match ($this) {
+            self::INSERT, self::CREATE => FeedbackOperation::INSERT,
+            self::UPDATE, self::ALTER, self::RENAME,
+            self::MERGE => FeedbackOperation::UPDATE,
+            self::DELETE, self::TRUNCATE, self::DROP => FeedbackOperation::DELETE,
+            default => FeedbackOperation::SKIP,
+        };
+    }
+
     public function getCategoryBuildOrder(): array
     {
         return match($this) {

@@ -26,7 +26,7 @@ abstract class Entity
 
     public function __construct(
         #[NotPersisted()]
-        private EntityDependenciesFactoryInterface $dependencies,
+        private ?EntityDependenciesFactoryInterface $dependencies = null,
         array $tableAlias = [],
         array $tableMap = [],
     ) {
@@ -165,6 +165,13 @@ abstract class Entity
     public function getRelationshipKeyFromDataKey(string $dataKey): ?string
     {
         $relationships = $this->getRelationships();
+
+        foreach ($relationships as $table => $config) {
+            if (isset($config['property']) && StringUtils::snakeCaseToCamelCase($config['property']) === StringUtils::snakeCaseToCamelCase($dataKey)) {
+                $dataKey = $table;
+                break;
+            }
+        }
         if (isset($relationships[$dataKey])) {
             return $dataKey;
         }
@@ -262,12 +269,32 @@ abstract class Entity
         $property = $this->getProperty($field);
         $normalizer = $this->getNormalizer();
 
-        $rawId = $normalizer->normalizeForClientToEntity($value, $property, $this);
+        $rawId = $normalizer->normalizeFromClientToEntity($value, $property, $this);
 
         if ($rawId === null) {
             return $value;
         }
         return is_numeric($rawId) ? (int) $rawId : $rawId;
+    }
+
+    public function obfuscated(string $field, mixed $value): null|string|int
+    {
+        $property = $this->getProperty($field);
+        if ($property === null) {
+            return $value;
+        }
+
+        $normalized = $this->getNormalizer()->normalizeFromEntityToClient(
+            $value,
+            $property,
+            $this,
+        );
+
+        if ($normalized === null) {
+            return null;
+        }
+
+        return is_int($normalized) || is_string($normalized) ? $normalized : (string) $normalized;
     }
 
     public function getDirtyData(): array

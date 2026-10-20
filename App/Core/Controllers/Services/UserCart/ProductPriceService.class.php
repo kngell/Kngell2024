@@ -11,12 +11,12 @@ class ProductPriceService extends AbstractSingleEntityService
 
     public function __construct(
         private readonly ProductCollectionModel $model,
-        private readonly ProductCacheManagerFactory $cacheFactory,
+        private readonly EntityCacheFactory $cacheFactory,
         private readonly HtmlSectionPresentationService $presenter,
         private readonly ImageOptimizerFactory $imageOptimizerFactory,
         private readonly RegionContextInterface $regionContext,
     ) {
-        parent::__construct($cacheFactory->create());
+        parent::__construct($cacheFactory->create(EntityKey::PRODUCT));
     }
 
     /**

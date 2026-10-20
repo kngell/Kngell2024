@@ -1,6 +1,7 @@
 import BrowserLogger from "js/core/utils/logger";
 import ValidatorFactory from "js/core/validation/factory/ValidatorFactory";
 import ValidatorCacheManager from "js/core/utils/CacheManager";
+import { resolveFieldPath } from "js/core/validation/Utils/FieldPathResolver";
 
 const logger = new BrowserLogger("Validator");
 
@@ -25,7 +26,7 @@ export default class Validator {
 
   validateField(fieldName) {
     const fieldRules = this.getFieldRules(fieldName);
-    const value = this.formData[fieldName];
+    const value = resolveFieldPath(this.formData, fieldName);
 
     if (!fieldRules) {
       return true;
@@ -130,9 +131,41 @@ export default class Validator {
   }
 
   findDisplayInRules(fieldName) {
-    const pathParts = fieldName.split(/[\[\]]+/).filter((part) => part !== "");
-    return this.traverseRulesForDisplay(this.rules, pathParts);
+    // 1. Direct leaf field — e.g. "stock_reference_type"
+    if (this.rules[fieldName]?.display) {
+      return this.rules[fieldName].display;
+    }
+
+    // 2. Nested under array.items.rules — e.g. "movements[add][item_condition]"
+    const nested = this.parseNestedFieldName(fieldName);
+    if (nested) {
+      const { arrayName, field } = nested;
+      const arrayRules = this.rules[arrayName];
+      const fieldRules = arrayRules?.items?.rules?.[field];
+      if (fieldRules?.display) {
+        return fieldRules.display;
+      }
+    }
+
+    // 3. Deeply nested (arrays inside arrays) — mirror getDeeplyNestedRules
+    const deep = this.parseDeeplyNestedFieldName(fieldName);
+    if (deep) {
+      const { arrayName, nestedArrayName, field } = deep;
+      const fieldRules =
+        this.rules[arrayName]?.items?.rules?.[nestedArrayName]?.items?.rules?.[field];
+      if (fieldRules?.display) {
+        return fieldRules.display;
+      }
+    }
+
+    // 4. Nothing found — caller falls back to formatDisplayName
+    return null;
   }
+
+  // findDisplayInRules(fieldName) {
+  //   const pathParts = fieldName.split(/[\[\]]+/).filter((part) => part !== "");
+  //   return this.traverseRulesForDisplay(this.rules, pathParts);
+  // }
 
   traverseRulesForDisplay(rules, pathParts) {
     if (pathParts.length === 0 || !rules) return null;
@@ -170,24 +203,16 @@ export default class Validator {
 
     return null;
   }
-
-  // ✅ Updated to accept fieldRules parameter for custom_message support
-  createValidator(ruleName, fieldName, value, ruleValue, fieldRules = null) {
+  createValidator(ruleName, fieldName, value, rawRuleValue) {
     const display = this.getFieldDisplayName(fieldName);
-
-    // ✅ Check for custom_message in field rules
-    let messageTemplate = this.getMessageTemplate(ruleName);
-    if (fieldRules && fieldRules.custom_message) {
-      messageTemplate = fieldRules.custom_message;
-      logger.debug(`📝 Using custom message for ${fieldName}:${ruleName} -> "${messageTemplate}"`);
-    }
-
-    const classes = this.getErrorClasses();
+    const ruleValue = rawRuleValue.ruleValue;
+    const messageTemplate = rawRuleValue.message;
 
     const errorParams = {
       message: messageTemplate,
-      classes,
-      fieldName: fieldName
+      classes: this.getErrorClasses(),
+      fieldName,
+      fieldPath: fieldName
     };
 
     return ValidatorFactory.createValidator(
@@ -200,42 +225,68 @@ export default class Validator {
     );
   }
 
-  validateAll() {
+  /**
+   * @param {string[]|null} targets
+   *   - null/undefined → validate every field in formData
+   *   - non-empty array → validate only those fields
+   */
+  validateAll(targets = null) {
     this.errors = {};
+
     let isValid = true;
-
-    // Get unique field names (avoid duplicates)
-    const uniqueFieldNames = new Set();
-
-    Object.keys(this.formData).forEach((fieldName) => {
-      // Skip dot notation if bracket notation exists
-      if (fieldName.includes(".")) {
-        const bracketVersion = fieldName.replace(/\.(\w+)/g, "[$1]");
-        if (this.formData[bracketVersion] !== undefined) {
-          return; // Skip dot notation, use bracket instead
-        }
-      }
-      uniqueFieldNames.add(fieldName);
-    });
-
-    // Validate only unique field names
-    Array.from(uniqueFieldNames).forEach((fieldName) => {
+    const fieldNames = this.resolveTargets(targets);
+    for (const fieldName of fieldNames) {
       if (!this.validateField(fieldName)) {
         isValid = false;
       }
-    });
+    }
 
     logger.debug("Validation completed", {
       isValid,
-      errorCount: Object.keys(this.errors).length,
-      errorKeys: Object.keys(this.errors)
+      targetCount: fieldNames.length,
+      errorCount: Object.keys(this.errors).length
     });
 
     return isValid;
   }
 
-  getMessageTemplate(ruleName) {
-    return this.globalSettings.messages?.[ruleName] || this.getDefaultMessage(ruleName);
+  resolveTargets(targets = null) {
+    if (Array.isArray(targets)) {
+      // [] → validate nothing; non-empty → validate exactly these
+      return targets;
+    }
+    const uniqueFieldNames = new Set();
+    Object.keys(this.formData).forEach((fieldName) => {
+      if (fieldName.includes(".")) {
+        const bracketVersion = fieldName.replace(/\.(\w+)/g, "[$1]");
+        if (this.formData[bracketVersion] !== undefined) {
+          return;
+        }
+      }
+      uniqueFieldNames.add(fieldName);
+    });
+    return Array.from(uniqueFieldNames);
+  }
+
+  /**
+   * Look up a message by rule name from the global settings catalog.
+   *
+   * Under the current pipeline, every rule value in the loaded rules file
+   * carries its own resolved message, so this method is not called from
+   * createValidator. It remains available for callers that need a message
+   * without a resolved wrapper (ad-hoc client-side rules, dev tooling,
+   * tests). Falls back to the hardcoded default table.
+   */
+  // getMessageTemplate(ruleName) {
+  //   return (
+  //     this.globalSettings.messages?.[ruleName]?.message ??
+  //     this.globalSettings.messages?.[ruleName] ??
+  //     this.getDefaultMessage(ruleName)
+  //   );
+  // }
+
+  getDefaultMessage(ruleName) {
+    return this.globalSettings.defaultMessage?.[ruleName] ?? "%s is invalid.";
   }
 
   getErrorClasses() {
@@ -246,35 +297,36 @@ export default class Validator {
     return this.globalSettings.classes?.error || ["has-error"];
   }
 
-  getDefaultMessage(ruleName) {
-    const defaultMessages = {
-      required: "%s is required.",
-      min: "%s must be at least %s characters.",
-      max: "%s must be at most %s characters.",
-      pattern: "%s format is invalid.",
-      numeric: "%s must be a number.",
-      min_value: "%s must be at least %s.",
-      max_value: "%s must be at most %s.",
-      lte: "%s must be less than or equal to %s.",
-      gte: "%s must be greater than or equal to %s.",
-      required_if: "%s is required when %s is present.",
-      array: "%s must be an array.",
-      max_items: "%s cannot have more than %s items.",
-      max_files: "%s cannot have more than %s files.",
-      file_size: "%s file size exceeds the limit.",
-      upload_limit: "%s exceeds upload limit.",
-      post_limit: "%s exceeds post limit.",
-      mimes: "%s file type is not allowed.",
-      integer: "%s must be a whole number.",
-      default: "%s is invalid."
-    };
+  // getDefaultMessage(ruleName) {
+  //   const defaultMessages = {
+  //     required: "%s is required.",
+  //     min: "%s must be at least %s characters.",
+  //     max: "%s must be at most %s characters.",
+  //     pattern: "%s format is invalid.",
+  //     numeric: "%s must be a number.",
+  //     min_value: "%s must be at least %s.",
+  //     max_value: "%s must be at most %s.",
+  //     lte: "%s must be less than or equal to %s.",
+  //     gte: "%s must be greater than or equal to %s.",
+  //     required_if: "%s is required when %s is present.",
+  //     array: "%s must be an array.",
+  //     max_items: "%s cannot have more than %s items.",
+  //     max_files: "%s cannot have more than %s files.",
+  //     file_size: "%s file size exceeds the limit.",
+  //     upload_limit: "%s exceeds upload limit.",
+  //     post_limit: "%s exceeds post limit.",
+  //     mimes: "%s file type is not allowed.",
+  //     integer: "%s must be a whole number.",
+  //     default: "%s is invalid."
+  //   };
 
-    return defaultMessages[ruleName] || defaultMessages.default;
-  }
+  //   return defaultMessages[ruleName] || defaultMessages.default;
+  // }
 
   // Utility methods
   parseDeeplyNestedFieldName(fieldName) {
-    const deeplyNestedRegex = /^(\w+)\[(\d+)\]\[(\w+)\]\[(\d+)\]\[(\w+)\]/;
+    const deeplyNestedRegex = /^(\w+)\[([^\]]+)\]\[(\w+)\]\[([^\]]+)\]\[(\w+)\]/;
+    // const deeplyNestedRegex = /^(\w+)\[(\d+)\]\[(\w+)\]\[(\d+)\]\[(\w+)\]/;
     const match = fieldName.match(deeplyNestedRegex);
     return match
       ? {
@@ -287,32 +339,48 @@ export default class Validator {
       : null;
   }
 
+  // parseNestedFieldName(fieldName) {
+  //   const bracketRegex = /^(\w+)\[(\d+)\]\[(\w+)\]$/;
+  //   let match = fieldName.match(bracketRegex);
+
+  //   if (match) {
+  //     return {
+  //       arrayName: match[1],
+  //       index: match[2],
+  //       field: match[3]
+  //     };
+  //   }
+
+  //   const dotRegex = /^(\w+)\[(\d+)\]\.(\w+)/;
+  //   match = fieldName.match(dotRegex);
+
+  //   if (match) {
+  //     return {
+  //       arrayName: match[1],
+  //       index: match[2],
+  //       field: match[3]
+  //     };
+  //   }
+
+  //   return null;
+  // }
+
   parseNestedFieldName(fieldName) {
-    const bracketRegex = /^(\w+)\[(\d+)\]\[(\w+)\]$/;
+    const bracketRegex = /^(\w+)\[([^\]]+)\]\[(\w+)\]$/; // index = any token
     let match = fieldName.match(bracketRegex);
 
     if (match) {
-      return {
-        arrayName: match[1],
-        index: match[2],
-        field: match[3]
-      };
+      return { arrayName: match[1], index: match[2], field: match[3] };
     }
 
-    const dotRegex = /^(\w+)\[(\d+)\]\.(\w+)/;
+    const dotRegex = /^(\w+)\[([^\]]+)\]\.(\w+)/;
     match = fieldName.match(dotRegex);
-
     if (match) {
-      return {
-        arrayName: match[1],
-        index: match[2],
-        field: match[3]
-      };
+      return { arrayName: match[1], index: match[2], field: match[3] };
     }
 
     return null;
   }
-
   formatDisplayName(fieldName) {
     return fieldName
       .replace(/[_\-]/g, " ")

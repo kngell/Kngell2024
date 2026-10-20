@@ -7,7 +7,7 @@
   padding: 3.2rem 2.4rem;
   width: 100%;
   box-shadow: $shadow-s;
-  height: 100%;
+  // max-height: 100vh;
 
   @include respond-above(md) {
     grid-template-columns: repeat(4, 1fr);

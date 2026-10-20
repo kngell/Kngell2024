@@ -26,10 +26,10 @@ abstract class AbstractBaseModalController extends Controller
                     isAjax: $isAjax,
                     message: 'Modal not Found',
                     redirect: $redirectUrl,
-                    flashType: FlashType::INFO,
+                    messageType: MessageType::INFO,
                 );
             }
-            $this->flash->add('Modal not Found', FlashType::DANGER);
+            $this->flash->add('Modal not Found', MessageType::ERROR);
             return $this->redirect($redirectUrl);
         }
 

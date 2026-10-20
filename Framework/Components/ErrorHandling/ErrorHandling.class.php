@@ -290,7 +290,7 @@ class ErrorHandling
         $route = self::resolveErrorRoute($exception, $code);
 
         try {
-            $appInstance = App::getInstance();
+            $appInstance = self::$app;
             if (method_exists($appInstance, 'isFullyBooted')
                 && $appInstance->isFullyBooted()
             ) {

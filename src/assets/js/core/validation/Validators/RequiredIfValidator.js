@@ -2,19 +2,18 @@ import BaseValidator from "../BaseValidator";
 
 export default class RequiredIfValidator extends BaseValidator {
   validate(formData = {}) {
-    const [targetFieldName, expectedValue] = this.parseRuleValue(this.ruleValue);
+    if (formData && Object.keys(formData).length > 0) this.formData = formData;
+    const conditions = this.parseConditions(this.ruleValue);
 
-    const actualValue = this.resolveFieldValue(targetFieldName);
+    for (const [targetFieldName, expectedValue] of conditions) {
+      const actualValue = this.resolveFieldValue(targetFieldName);
 
-    if (expectedValue === null) {
-      if (!this.isEmpty(actualValue) && this.isEmpty(this.value)) {
-        return this.errorMessage(this.errorParams.message, this.display, targetFieldName);
-      }
-    } else {
-      const actualStr = this.convertToString(actualValue);
-      const expectedStr = this.convertToString(expectedValue);
+      const triggered =
+        expectedValue !== null
+          ? this.convertToString(actualValue) === this.convertToString(expectedValue)
+          : !this.isEmpty(actualValue);
 
-      if (actualStr === expectedStr && this.isEmpty(this.value)) {
+      if (triggered && this.isEmpty(this.value)) {
         return this.errorMessage(this.errorParams.message, this.display, targetFieldName);
       }
     }
@@ -22,24 +21,21 @@ export default class RequiredIfValidator extends BaseValidator {
     return null;
   }
 
-  parseRuleValue(ruleValue) {
-    if (ruleValue.includes("=")) {
-      const [field, value] = ruleValue.split("=");
-      return [field.trim(), value.trim()];
-    }
-    return [ruleValue.trim(), null];
-  }
-
-  convertToString(value) {
-    if (value === true || value === "1" || value === "true" || value === "on") return "true";
-    if (
-      value === false ||
-      value === "0" ||
-      value === "false" ||
-      value === null ||
-      value === undefined
-    )
-      return "false";
-    return String(value).trim();
+  /**
+   * Parse a rule value into a list of [field, value?] conditions.
+   * Grammar: condition = field | field=value; rule = condition ("|" condition)*
+   */
+  parseConditions(ruleValue) {
+    return String(ruleValue)
+      .split("|")
+      .map((part) => part.trim())
+      .filter((part) => part !== "")
+      .map((part) => {
+        const eqIndex = part.indexOf("=");
+        if (eqIndex !== -1) {
+          return [part.slice(0, eqIndex).trim(), part.slice(eqIndex + 1).trim()];
+        }
+        return [part, null];
+      });
   }
 }

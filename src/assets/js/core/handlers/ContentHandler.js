@@ -1,6 +1,4 @@
-import BrowserLogger from "js/core/utils/BrowserLogger";
 import AjaxHandler from "js/core/utils/AjaxHandler";
-import { getFlashChannel } from "js/components/FeedbackChannel/FlashManager";
 import BaseHandler from "./BaseHandler";
 
 export default class ContentHandler extends BaseHandler {
@@ -11,46 +9,27 @@ export default class ContentHandler extends BaseHandler {
     });
 
     this.options = {
-      feedbackChannel: options.feedbackChannel || getFlashChannel(),
-
       processors: {
         enabled: true,
-        notification: {
-          enabled: true,
-          config: {
-            permanentErrors: true
-          }
-        },
+        // Feedback is enabled by the presence of `feedbackService`.
+        // BaseHandler.buildProcessors() adds a FeedbackProcessor when
+        // that option exists. No channel config here — the service
+        // owns the transports.
         redirect: {
           enabled: true,
           config: {
             redirectOnInsert: true,
             redirectOnUpdate: false,
             redirectOnDelete: true,
-            operationDelays: {
-              insert: 1500,
-              update: 0,
-              delete: 1500
-            }
+            operationDelays: { insert: 1500, update: 0, delete: 1500 }
           }
         },
         custom: []
       },
-
-      entitySavedEvent: options.entitySavedEvent || "entity:saved",
-      entitySaveErrorEvent: options.entitySaveErrorEvent || "entity:save-error",
-      entityDeletedEvent: options.entityDeletedEvent || "entity:deleted",
-      entityDeleteErrorEvent: options.entityDeleteErrorEvent || "entity:delete-error",
-
       onSuccess: options.onSuccess || null,
       onError: options.onError || null,
-
-      ajaxOptions: options.ajaxOptions || {
-        timeout: 30000,
-        json: true,
-        headers: {}
-      },
-
+      ajaxOptions: options.ajaxOptions || { timeout: 30000, json: true, headers: {} },
+      feedbackService: options.feedbackService || null,
       ...this.options,
       ...options
     };

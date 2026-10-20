@@ -1,0 +1,16 @@
+@use "css/globals/variables" as *;
+
+// =====================================================
+// TABS ACTIVE — PILLS
+// Solid filled background, used by: pills, cards, segmented
+// =====================================================
+
+@mixin tabs-active-pills {
+  background: $background-brand-primary;
+  color: $text-brand-inverse;
+  box-shadow: $shadow-s;
+
+  .tab__text {
+    color: inherit;
+  }
+}

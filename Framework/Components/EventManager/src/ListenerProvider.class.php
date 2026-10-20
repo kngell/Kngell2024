@@ -11,13 +11,16 @@ final class ListenerProvider implements ListenerProviderInterface
      */
     private array $materializedEvents = [];
 
-    /** @var array<string, array> Cache of parsed entity listener files. */
+    /** @var array<string, array<string, array>> Cache of parsed entity listener files. */
     private array $entityFileCache = [];
 
     public function __construct(private array $listeners = [])
     {
     }
 
+    /**
+     * @return array<int, array{callback: string, priority: int}>
+     */
     public function getListenersForEvent(EventInterface $event): iterable
     {
         $eventName = $event->getName();
@@ -29,7 +32,6 @@ final class ListenerProvider implements ListenerProviderInterface
 
         $listeners = $this->listeners[$eventName];
 
-        // ✅ Warn on registered but empty event
         if ($listeners === []) {
             trigger_error(
                 "Event [$eventName] is registered but has no active listeners.",
@@ -38,7 +40,11 @@ final class ListenerProvider implements ListenerProviderInterface
             return [];
         }
 
-        uasort($listeners, static fn (array $a, array $b) => $b['priority'] - $a['priority']);
+        // Convention: HIGHER priority = runs EARLIER.
+        uasort(
+            $listeners,
+            static fn (array $a, array $b): int => ($b['priority'] ?? 0) <=> ($a['priority'] ?? 0),
+        );
 
         return $listeners;
     }
@@ -47,40 +53,43 @@ final class ListenerProvider implements ListenerProviderInterface
     {
         $this->materializeEventListeners($eventName);
 
-        if (!isset($this->listeners[$eventName])) {
-            $this->listeners[$eventName] = [];
-        }
-
+        $this->listeners[$eventName] ??= [];
         $this->listeners[$eventName][] = [
             'callback' => $listener::class,
             'priority' => $priority,
         ];
     }
 
-    public function assertEventExists(string $eventName): void
-    {
-        if (!$this->exists($eventName)) {
-            return;
-            // throw new EventNotFoundException(
-            //     "No event has been registered under [$eventName]. Please check your configuration.",
-            // );
-        }
-    }
-
+    /**
+     * Add a batch of listener descriptors (typically from YAML).
+     * Each entry MUST contain a 'callback' key; 'priority' is optional (default 0).
+     *
+     * @param array<int, array{callback: string, priority?: int}> $listeners
+     */
     public function append(string $eventName, array $listeners): void
     {
         $this->materializeEventListeners($eventName);
-        $this->assertEventExists($eventName);
 
-        foreach ($listeners as $listener) {
-            $this->listeners[$eventName][] = $listener;
+        foreach ($listeners as $index => $listener) {
+            if (!is_array($listener) || !isset($listener['callback']) || !is_string($listener['callback'])) {
+                throw new InvalidListenerException(sprintf(
+                    'Invalid listener entry #%s for event [%s]: missing string "callback" key.',
+                    (string) $index,
+                    $eventName,
+                ));
+            }
+
+            $this->listeners[$eventName] ??= [];
+            $this->listeners[$eventName][] = [
+                'callback' => $listener['callback'],
+                'priority' => (int) ($listener['priority'] ?? 0),
+            ];
         }
     }
 
     public function removeAll(string $eventName): void
     {
         $this->materializeEventListeners($eventName);
-        $this->assertEventExists($eventName);
         unset($this->listeners[$eventName]);
     }
 
@@ -88,7 +97,10 @@ final class ListenerProvider implements ListenerProviderInterface
     {
         $eventName = $event->getName();
         $this->materializeEventListeners($eventName);
-        $this->assertEventExists($eventName);
+
+        if (!isset($this->listeners[$eventName])) {
+            return;
+        }
 
         foreach ($this->listeners[$eventName] as $key => $item) {
             if ($item['callback'] === $listenerClass) {
@@ -117,7 +129,6 @@ final class ListenerProvider implements ListenerProviderInterface
             return false;
         }
 
-        // ✅ Fixed: was comparing string against full array item
         foreach ($this->listeners[$eventName] as $item) {
             if ($item['callback'] === $listenerClass) {
                 return true;
@@ -128,22 +139,26 @@ final class ListenerProvider implements ListenerProviderInterface
     }
 
     /**
-     * Pull an event's owning entity listener file into the shared map once.
-     *
-     * The owner file is derived by convention: the part of the event name
-     * before the first dot (orders.saved -> orders.yaml, category.deleted ->
-     * category.yaml). When that Entity Listeners file exists and declares the
-     * event, its bucket becomes the event's single source of truth. Otherwise
-     * the global eventListener.yml registry stays authoritative, so an entity
-     * file can never run listeners for an event it does not own.
+     * Resolve the owning entity's listener config exactly once per event.
+     * Never throws: a missing/broken config file simply means "no listeners".
      */
     private function materializeEventListeners(string $eventName): void
     {
         if (isset($this->materializedEvents[$eventName])) {
             return;
         }
-        $this->materializedEvents[$eventName] = true;
 
+        try {
+            $this->doMaterializeEventListeners($eventName);
+        } finally {
+            // Mark as resolved regardless of outcome so we never re-attempt
+            // on a broken file within the same request.
+            $this->materializedEvents[$eventName] = true;
+        }
+    }
+
+    private function doMaterializeEventListeners(string $eventName): void
+    {
         $fileStem = $this->entityFileStemForEvent($eventName);
         if ($fileStem === null) {
             return;
@@ -151,9 +166,31 @@ final class ListenerProvider implements ListenerProviderInterface
 
         $entityListeners = $this->loadEntityFile($fileStem);
 
-        if (array_key_exists($eventName, $entityListeners)) {
-            $this->listeners[$eventName] = $entityListeners[$eventName];
+        // Legacy alias: orders.yaml owns both `orders.*` and `order.*`
+        if ($entityListeners === [] && $fileStem === 'order') {
+            $entityListeners = $this->loadEntityFile('orders');
+        } elseif ($entityListeners === [] && $fileStem === 'orders') {
+            $entityListeners = $this->loadEntityFile('order');
         }
+
+        if ($entityListeners === []) {
+            return;
+        }
+
+        $normalizedEvent = strtolower($eventName);
+
+        $bucket = $entityListeners[$normalizedEvent]
+            ?? $entityListeners[$eventName]
+            ?? null;
+
+        if ($bucket === null || $bucket === []) {
+            // Do NOT register an empty bucket. An event with no listeners
+            // should simply not appear in $this->listeners so that the
+            // dispatcher's "no listeners" path stays cheap.
+            return;
+        }
+
+        $this->listeners[$eventName] = $bucket;
     }
 
     private function entityFileStemForEvent(string $eventName): ?string
@@ -165,23 +202,105 @@ final class ListenerProvider implements ListenerProviderInterface
         return strtolower(explode('.', $eventName, 2)[0]);
     }
 
+    /**
+     * @return array<string, array<int, array{callback: string, priority: int}>>
+     */
     private function loadEntityFile(string $fileStem): array
     {
-        if (!array_key_exists($fileStem, $this->entityFileCache)) {
-            if (!defined('CONFIG_PATH')) {
-                return $this->entityFileCache[$fileStem] = [];
-            }
+        if (array_key_exists($fileStem, $this->entityFileCache)) {
+            return $this->entityFileCache[$fileStem];
+        }
 
-            try {
-                $this->entityFileCache[$fileStem] = YamlFile::loadFile(
-                    $fileStem,
-                    CONFIG_PATH . DS . 'Entity Listeners' . DS,
-                );
-            } catch (Throwable $e) {
-                $this->entityFileCache[$fileStem] = [];
+        if (!defined('CONFIG_PATH')) {
+            return $this->entityFileCache[$fileStem] = [];
+        }
+
+        // 1) New location: App/Config/Entities/<stem>.yaml with `listeners:` block
+        $raw = $this->tryLoadYaml($fileStem, 'Entities');
+        if ($raw !== null) {
+            $normalized = $this->normalizeListenerMap($raw);
+            if ($normalized !== []) {
+                return $this->entityFileCache[$fileStem] = $normalized;
             }
         }
 
-        return $this->entityFileCache[$fileStem];
+        // 2) Legacy: App/Config/Entity Listeners/<stem>.yaml (flat map)
+        $raw = $this->tryLoadYaml($fileStem, 'Entity Listeners');
+        if ($raw !== null) {
+            $normalized = $this->normalizeListenerMap($raw);
+            return $this->entityFileCache[$fileStem] = $normalized;
+        }
+
+        return $this->entityFileCache[$fileStem] = [];
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function tryLoadYaml(string $fileStem, string $subDir): ?array
+    {
+        try {
+            $raw = YamlFile::loadFile(
+                $fileStem,
+                CONFIG_PATH . DS . $subDir . DS,
+            );
+        } catch (Throwable) {
+            return null;
+        }
+
+        return is_array($raw) ? $raw : null;
+    }
+
+    /**
+     * Accepts either:
+     *   - { listeners: { event.name: [ ... ] } }   ← new embedded shape
+     *   - { event.name: [ ... ] }                  ← flat event map (BC)
+     *
+     * @param array<string, mixed> $raw
+     *
+     * @return array<string, array<int, array{callback: string, priority: int}>>
+     */
+    private function normalizeListenerMap(array $raw): array
+    {
+        $source = [];
+
+        if (isset($raw['listeners']) && is_array($raw['listeners'])) {
+            $source = $raw['listeners'];
+        } else {
+            foreach ($raw as $key => $value) {
+                if (is_string($key) && str_contains($key, '.')) {
+                    $source[$key] = $value;
+                }
+            }
+        }
+
+        if ($source === []) {
+            return [];
+        }
+
+        $normalized = [];
+
+        foreach ($source as $eventName => $entries) {
+            if (!is_string($eventName) || !is_array($entries)) {
+                continue;
+            }
+
+            $clean = [];
+            foreach ($entries as $entry) {
+                if (!is_array($entry) || !isset($entry['callback']) || !is_string($entry['callback'])) {
+                    continue;
+                }
+                $clean[] = [
+                    'callback' => $entry['callback'],
+                    'priority' => (int) ($entry['priority'] ?? 0),
+                ];
+            }
+
+            if ($clean !== []) {
+                $normalized[strtolower($eventName)] = $clean;
+            }
+        }
+
+        return $normalized;
     }
 }

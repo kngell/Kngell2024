@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 trait AriaAttributesTrait
 {
-    protected array $aria = [];
+    protected array $aria;
     protected string $ariaLabel;
     protected bool $ariaHaspopup;
     protected bool $ariaExpanded;
@@ -20,6 +20,9 @@ trait AriaAttributesTrait
         }
         foreach ($props as $name => $prop) {
             $aria['aria-' . $name] = $prop;
+        }
+        if (!isset($this->aria)) {
+            $this->aria = [];
         }
         $this->aria = array_merge($this->aria, $aria);
         return $this;

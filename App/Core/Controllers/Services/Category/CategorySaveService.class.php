@@ -95,9 +95,6 @@ class CategorySaveService extends AbstractSaveService
         return isset($formData['category_id']) ? (int) $formData['category_id'] : null;
     }
 
-    /**
-     * Additional write operations specific to categories.
-     */
     public function updateOrderIndex(array $categoryOrder): bool
     {
         foreach ($categoryOrder as $index => $categoryId) {
@@ -117,7 +114,7 @@ class CategorySaveService extends AbstractSaveService
         return $result->isSuccess();
     }
 
-    protected function getAddUrl(): string
+    public function getAddUrl(): string
     {
         return '/admin/category-page/add';
     }

@@ -1,7 +1,7 @@
 <?php declare(strict_types=1);
 $this->start('head'); ?>
-<!-------Custom-------->
-<?= $this->css('css/frontend/ecommerce/pages/markup') ?>
+<!-- Custom -->
+<?= $this->css('css/frontend/ecommerce/pages/markup'); ?>
 <style>
 /* ============================================
    ORDER REVIEW - PROFESSIONAL STYLES
@@ -922,7 +922,7 @@ $this->start('head'); ?>
             <input type="radio" name="step" id="step5" value="review" hidden>
 
             <!-- CSRF Token -->
-            <input type="hidden" name="csrf_token" value="<?= $this->token() ?>" hidden>
+            <input type="hidden" name="csrf_token" value="<?= $this->token(); ?>" hidden>
 
             <!-- Progress Bar -->
             <div class="checkout__progress" role="progressbar" aria-valuenow="1" aria-valuemin="1" aria-valuemax="5">
@@ -930,7 +930,7 @@ $this->start('head'); ?>
                     <div class="progress__step-content">
                         <div class="progress__icon-wrapper">
                             <svg class="icon icon--options" aria-label="Options" role="img">
-                                <use href="<?= $this->asset('img/icons-sprite.svg') ?>#icon-user-check"></use>
+                                <use href="<?= $this->asset('img/icons-sprite.svg'); ?>#icon-user-check"></use>
                             </svg>
                             <span class="progress__step-number">1</span>
                         </div>
@@ -945,7 +945,7 @@ $this->start('head'); ?>
                     <div class="progress__step-content">
                         <div class="progress__icon-wrapper">
                             <svg class="icon icon--address" aria-label="Address" role="img">
-                                <use href="<?= $this->asset('img/icons-sprite.svg') ?>#icon-address"></use>
+                                <use href="<?= $this->asset('img/icons-sprite.svg'); ?>#icon-address"></use>
                             </svg>
                             <span class="progress__step-number">2</span>
                         </div>
@@ -960,7 +960,7 @@ $this->start('head'); ?>
                     <div class="progress__step-content">
                         <div class="progress__icon-wrapper">
                             <svg class="icon icon--shipping" aria-label="Shipping" role="img">
-                                <use href="<?= $this->asset('img/icons-sprite.svg') ?>#icon-shipping"></use>
+                                <use href="<?= $this->asset('img/icons-sprite.svg'); ?>#icon-shipping"></use>
                             </svg>
                             <span class="progress__step-number">3</span>
                         </div>
@@ -975,7 +975,7 @@ $this->start('head'); ?>
                     <div class="progress__step-content">
                         <div class="progress__icon-wrapper">
                             <svg class="icon icon--payment" aria-label="Payment" role="img">
-                                <use href="<?= $this->asset('img/icons-sprite.svg') ?>#icon-payment"></use>
+                                <use href="<?= $this->asset('img/icons-sprite.svg'); ?>#icon-payment"></use>
                             </svg>
                             <span class="progress__step-number">4</span>
                         </div>
@@ -990,7 +990,7 @@ $this->start('head'); ?>
                     <div class="progress__step-content">
                         <div class="progress__icon-wrapper">
                             <svg class="icon icon--review" aria-label="Review" role="img">
-                                <use href="<?= $this->asset('img/icons-sprite.svg') ?>#icon-review"></use>
+                                <use href="<?= $this->asset('img/icons-sprite.svg'); ?>#icon-review"></use>
                             </svg>
                             <span class="progress__step-number">5</span>
                         </div>
@@ -1117,7 +1117,7 @@ $this->start('head'); ?>
                             <div class="order-summary__items">
                                 <div class="cart-item">
                                     <div class="cart-item__image">
-                                        <img src="<?= $this->asset('img/ecommerce/product-img.png') ?>" alt="Product"
+                                        <img src="<?= $this->asset('img/ecommerce/product-img.png'); ?>" alt="Product"
                                             loading="lazy">
                                     </div>
                                     <div class="cart-item__details">
@@ -1175,14 +1175,14 @@ $this->start('head'); ?>
                                         <button type="button" class="address-card__action address-card__action--edit"
                                             data-modal="addressModal" aria-label="Edit address">
                                             <svg class="icon icon--edit" aria-hidden="true">
-                                                <use href="<?= $this->asset('img/icons-sprite.svg') ?>#icon-edit">
+                                                <use href="<?= $this->asset('img/icons-sprite.svg'); ?>#icon-edit">
                                                 </use>
                                             </svg>
                                         </button>
                                         <button type="button" class="address-card__action address-card__action--delete"
                                             aria-label="Delete address">
                                             <svg class="icon icon--delete" aria-hidden="true">
-                                                <use href="<?= $this->asset('img/icons-sprite.svg') ?>#icon-cancel">
+                                                <use href="<?= $this->asset('img/icons-sprite.svg'); ?>#icon-cancel">
                                                 </use>
                                             </svg>
                                         </button>
@@ -1211,14 +1211,14 @@ $this->start('head'); ?>
                                         <button type="button" class="address-card__action address-card__action--edit"
                                             data-modal="addressModal" aria-label="Edit address">
                                             <svg class="icon icon--edit" aria-hidden="true">
-                                                <use href="<?= $this->asset('img/icons-sprite.svg') ?>#icon-edit">
+                                                <use href="<?= $this->asset('img/icons-sprite.svg'); ?>#icon-edit">
                                                 </use>
                                             </svg>
                                         </button>
                                         <button type="button" class="address-card__action address-card__action--delete"
                                             aria-label="Delete address">
                                             <svg class="icon icon--delete" aria-hidden="true">
-                                                <use href="<?= $this->asset('img/icons-sprite.svg') ?>#icon-cancel">
+                                                <use href="<?= $this->asset('img/icons-sprite.svg'); ?>#icon-cancel">
                                                 </use>
                                             </svg>
                                         </button>
@@ -1229,7 +1229,7 @@ $this->start('head'); ?>
                             <button type="button" class="btn btn--outline btn--full address-section__add"
                                 data-modal="addressModal">
                                 <svg class="icon icon--plus" aria-hidden="true" width="20" height="20">
-                                    <use href="<?= $this->asset('img/icons-sprite.svg') ?>#icon-plus-solid"></use>
+                                    <use href="<?= $this->asset('img/icons-sprite.svg'); ?>#icon-plus-solid"></use>
                                 </svg>
                                 <span>Add New Address</span>
                             </button>
@@ -1320,7 +1320,7 @@ $this->start('head'); ?>
                             <div class="order-summary__items">
                                 <div class="cart-item">
                                     <div class="cart-item__image">
-                                        <img src="<?= $this->asset('img/ecommerce/product-img.png') ?>" alt="Product"
+                                        <img src="<?= $this->asset('img/ecommerce/product-img.png'); ?>" alt="Product"
                                             loading="lazy">
                                     </div>
                                     <div class="cart-item__details">
@@ -1453,7 +1453,7 @@ $this->start('head'); ?>
                                     <label for="paymentCredit" class="tab__label tab__label--active" data-tab="credit"
                                         role="tab" aria-controls="payment-panel-credit" aria-selected="true">
                                         <svg class="icon icon--credit" aria-hidden="true" width="20" height="20">
-                                            <use href="<?= $this->asset('img/icons-sprite.svg') ?>#icon-credit-card">
+                                            <use href="<?= $this->asset('img/icons-sprite.svg'); ?>#icon-credit-card">
                                             </use>
                                         </svg>
                                         Credit Card
@@ -1462,7 +1462,7 @@ $this->start('head'); ?>
                                     <label for="paymentPaypal" class="tab__label" data-tab="paypal" role="tab"
                                         aria-controls="payment-panel-paypal">
                                         <svg class="icon icon--paypal" aria-hidden="true" width="20" height="20">
-                                            <use href="<?= $this->asset('img/icons-sprite.svg') ?>#icon-paypal">
+                                            <use href="<?= $this->asset('img/icons-sprite.svg'); ?>#icon-paypal">
                                             </use>
                                         </svg>
                                         PayPal
@@ -1471,7 +1471,7 @@ $this->start('head'); ?>
                                     <label for="paymentBank" class="tab__label" data-tab="bank" role="tab"
                                         aria-controls="payment-panel-bank">
                                         <svg class="icon icon--bank" aria-hidden="true" width="20" height="20">
-                                            <use href="<?= $this->asset('img/icons-sprite.svg') ?>#icon-bank-transfer">
+                                            <use href="<?= $this->asset('img/icons-sprite.svg'); ?>#icon-bank-transfer">
                                             </use>
                                         </svg>
                                         Bank Transfer
@@ -2027,7 +2027,7 @@ $this->start('head'); ?>
                     <h2 id="modalTitle">Add/Edit Address</h2>
                     <label for="addressModalToggle" class="modal-section__close" aria-label="Close modal">
                         <svg class="icon icon--close" aria-hidden="true" width="24" height="24">
-                            <use href="<?= $this->asset('img/icons-sprite.svg') ?>#icon-close"></use>
+                            <use href="<?= $this->asset('img/icons-sprite.svg'); ?>#icon-close"></use>
                         </svg>
                     </label>
                 </div>
@@ -2097,8 +2097,8 @@ $this->start('head'); ?>
 </main>
 <?php $this->end(); ?>
 
-<?php $this->start('footer') ?>
+<?php $this->start('footer'); ?>
 <!----------Custom--------->
-<?= $this->js('path') ?>
+<?= $this->js('path'); ?>
 
 <?php $this->end(); ?>

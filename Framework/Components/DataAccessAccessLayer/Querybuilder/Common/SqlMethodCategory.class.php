@@ -14,7 +14,7 @@ enum SqlMethodCategory: string
             self::POST_SELECT => [
                 'union', 'unionAll',
                 'intersect', 'intersectAll',
-                'except', 'exceptAll', 'minus',
+                'except', 'exceptAll', 'minus', 'forUpdate',
             ],
 
             self::FROM => array_merge(

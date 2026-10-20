@@ -1,0 +1,64 @@
+# Footer About entity — generic-safe.
+plural: abouts
+displayName: Footer About
+basePath: /admin/footer-about-save
+
+cache:
+  folder: footer
+  subFolder: footer_about
+  pageTtl: 3600
+  entityTtl: 3600
+
+crud:
+  validator: FooterAboutDeleteValidator
+  deleteService: FooterAboutDeleteService
+  saveService: FooterAboutSaveService
+  linksEnum: FooterLinks
+  eventClass: FooterAboutEvent
+  validationRules: footerAboutRules
+  modelClass: FooterAboutModel
+
+form:
+  title: Footer About Manager
+  breadcrumbs: [Dashboard, Footer, About]
+  formId: footer-about-form__id
+  formName: footer-about-frm
+  formClass: [footer-about-frm]
+  formContainerClass: [footer-about__body]
+  footerClass: [footer-about__footer]
+  template: /main_form
+  submitText: Save About
+  submitIcon: icon-save
+  showProgressBar: false
+  displayKey: mainForm
+  defaultInputLayoutName: input
+  defaultSectionIcon: icon-info
+  customAttributes:
+    data-validate: "true"
+    data-form-type: footer_about
+  assets:
+    js:
+      - js/librairies/librairy
+      - js/backend/main/main
+    css:
+      - css/librairies/librairy
+      - css/backend/admin/admin
+    sectionClass: footer_about
+
+table:
+  caption: Footer about entries.
+  assets:
+    js:
+      - js/librairies/librairy
+      - js/backend/main/main
+      - js/backend/pages/table-list
+    css:
+      - css/librairies/librairy
+      - css/backend/admin/admin
+      - css/backend/admin/pages/table-list
+    sectionClass: footer_about
+
+adapter:
+  sort:
+    created_at: DESC
+  searchFields: [title, description]

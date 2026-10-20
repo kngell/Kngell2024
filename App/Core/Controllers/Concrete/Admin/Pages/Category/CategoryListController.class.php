@@ -14,20 +14,20 @@ final class CategoryListController extends Controller
     {
         $this->pageTitle('Category List');
 
-        return $this->cachePage(
-            function () {
-                $list = $this->decorate(
-                    ListDecorator::class,
-                    $this,
-                    [
-                        'factory' => $this->tableFactory,
-                        'adapter' => new CategoryPaginatedAdapter($this->model),
-                    ],
-                );
-
-                return $this->render('/table-list', $list->page());
-            },
-            ttl: 3600, // 1 hour
+        // return $this->cachePage(
+        //     function () {
+        $list = $this->decorate(
+            ListDecorator::class,
+            $this,
+            [
+                'factory' => $this->tableFactory,
+                'adapter' => new CategoryPaginatedAdapter($this->model),
+            ],
         );
+
+        return $this->render('/table-list', $list->page());
+        //     },
+        //     ttl: 3600, // 1 hour
+        // );
     }
 }

@@ -67,8 +67,11 @@ abstract class AbstractEvent implements EventInterface
     public function hasDatabaseChanges(): bool
     {
         foreach ($this->results as $result) {
-            if ($result instanceof QueryResult && $result->getAffectedRows() > 0) {
-                return true;
+            if ($result instanceof QueryResult) {
+                if ($result->getAffectedRows() > 0) {
+                    return true;
+                }
+                return false;
             }
             if (is_object($result) && $result->changed) {
                 return true;
@@ -97,7 +100,7 @@ abstract class AbstractEvent implements EventInterface
         array $eventData,
         object $record,
         string $deleteOption,
-        string $operationType,
+        null|FeedbackOperation $operationType,
     ): static {
         $dto = EventDataDTO::from(
             eventName: $eventName,
@@ -121,7 +124,7 @@ abstract class AbstractEvent implements EventInterface
         array $id,
         array $eventData,
         object $record,
-        string $operationType,
+        null|FeedbackOperation $operationType,
     ): static {
         $dto = EventDataDTO::from(
             eventName: $eventName,

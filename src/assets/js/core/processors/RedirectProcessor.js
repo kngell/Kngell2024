@@ -1,5 +1,6 @@
 import BaseResponseProcessor from "./BaseResponseProcessor";
 import BrowserLogger from "js/core/utils/BrowserLogger";
+import { MessageType } from "js/core/feedback/FeedbackEnums";
 
 const logger = new BrowserLogger("RedirectProcessor");
 
@@ -21,7 +22,6 @@ export default class RedirectProcessor extends BaseResponseProcessor {
         warning: 2500,
         success: 1500,
         error: 1000,
-        danger: 1000,
         ...options.delays
       },
       ...options
@@ -62,10 +62,10 @@ export default class RedirectProcessor extends BaseResponseProcessor {
     }
 
     // ✅ Set up redirect
-    const type = result.type ? String(result.type).toLowerCase() : "";
+    const type = result.feedback?.type || "";
     const isSuccess = result.success !== false;
 
-    if (!isSuccess || type === "danger" || type === "error") {
+    if (!isSuccess || type === MessageType.ERROR) {
       logger.debug(`Not redirecting - response is not success (type: ${type})`);
       context.shouldRedirect = false;
       context.redirectSkipped = true;
@@ -74,7 +74,7 @@ export default class RedirectProcessor extends BaseResponseProcessor {
     }
 
     // ✅ CRITICAL: Set these properties for BaseHandler._executeRedirect
-    const delay = this.getOperationDelay(operation) || this.getDelay(result.type) || 1500;
+    const delay = this.getOperationDelay(operation) || this.getDelay(result.feedback.type) || 1500;
 
     context.shouldRedirect = true;
     context.redirectUrl = result.redirect; // ✅ This was the issue - using result.redirect not result.redirectUrl

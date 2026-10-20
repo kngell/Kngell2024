@@ -9,63 +9,59 @@ class ProductDeleteValidator extends AbstractDeleteValidator
     ) {
     }
 
+    #[Override]
     public function getEntityKeyfield(): ?string
     {
-        return $this->model->getEntiKeyField();
+        return $this->model->getEntityKeyfield(); // Fixed: was getEntiKeyField()
     }
 
+    #[Override]
     protected function getLabel(): string
     {
         return DeletionLabel::PRODUCT->value;
     }
 
-    protected function findRecord(array $id): ?object
+    #[Override]
+    protected function findRecord(array $id): ?Product
     {
         return $this->model->getProductById($id['value'], $id['key']);
     }
 
-    /**
-     * @param Product $record
-     *
-     * @return string
-     */
-    protected function resolveDisplayName(Entity $record): string
+    #[Override]
+    protected function resolveDisplayName(Entity $record): ?string
     {
-        /* @var Product $record */
+        if (!$record instanceof Product) {
+            return null;
+        }
         return $record->getName();
     }
 
-    /**
-     * @param Product $record
-     *
-     * @return string
-     */
+    #[Override]
     protected function resolveDisplayImage(Entity $record): ?string
     {
-        /* @var Product $record */
+        if (!$record instanceof Product) {
+            return null;
+        }
         return $record->getMainImage();
     }
 
-    /**
-     * @param Product $record
-     *
-     * @return string
-     */
-    protected function populateMetadata(
-        Entity $record,
-        DeletionValidatorResult $result,
-    ): void {
-        /* @var Product $record */
+    #[Override]
+    protected function populateMetadata(Entity $record, DeletionValidatorResult $result): void
+    {
+        if (!$record instanceof Product) {
+            return;
+        }
         $result->setMetadata('sku', $record->getSku());
         $result->setMetadata('stock_quantity', $record->getStockQuantity());
     }
 
-    protected function checkBusinessRules(
-        array $id,
-        object $record,
-        DeletionValidatorResult $result,
-    ): void {
-        /* @var Product $record */
+    #[Override]
+    protected function checkBusinessRules(array $id, Entity $record, DeletionValidatorResult $result): void
+    {
+        if (!$record instanceof Product) {
+            return;
+        }
+
         if ($this->hasActiveOrders($id)) {
             $result->addWarning(
                 'This product has active orders. '

@@ -17,16 +17,11 @@ class CategoryPageController extends Controller
     {
         $this->pageTitle('Category');
 
-        // return $this->cachePage(
-        //     function () {
         $decorated = $this->decorate(FormDecorator::class, $this, [
             'action' => '/admin/category-save/index',
             'factory' => $this->formFactory,
         ]);
         return $this->render('/components/main_form', $decorated->page());
-        //     },
-        //     ttl: 3600, // 1 hour
-        // );
     }
 
     public function edit(#[Alias(['public_id', 'cat_id'])]string $id): string|Response

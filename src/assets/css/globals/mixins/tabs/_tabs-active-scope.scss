@@ -1,0 +1,18 @@
+// =====================================================
+// TABS ACTIVE SCOPE
+// Correctly scopes styling to the single label matching the
+// checked radio (##{$id}), instead of every label inside
+// .tabs__label. Variants pass their look in via @content.
+// =====================================================
+
+@mixin tabs-active-scope($ids) {
+  @each $id in $ids {
+    ##{$id}:checked {
+      ~ .tabs__label {
+        label[for="#{$id}"] {
+          @content;
+        }
+      }
+    }
+  }
+}

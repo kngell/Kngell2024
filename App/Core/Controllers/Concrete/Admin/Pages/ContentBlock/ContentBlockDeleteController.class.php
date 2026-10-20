@@ -5,16 +5,10 @@ declare(strict_types=1);
 class ContentBlockDeleteController extends AbstractDeleteController
 {
     public function __construct(
-        private ContentBlockDeleteService $deleteService,
+        ContentBlockDeleteService $deleteService,
+        DeleteWorkflowService $deleteWorkflow,
     ) {
-        if (method_exists($this->deleteService, 'setBlocktype')) {
-            $this->deleteService->setBlocktype($this->blockType);
-        }
-    }
-
-    protected function getDeleteService(): AbstractDeleteService
-    {
-        return $this->deleteService;
+        parent::__construct($deleteWorkflow, $deleteService);
     }
 
     protected function getLabel(): string

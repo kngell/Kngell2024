@@ -13,7 +13,7 @@
        </a>
        <div class="menu-box">
            <div class="menu-box__main-menu">
-               <?= $menulist ?? '' ?>
+               <?= $menulist ?? ''; ?>
            </div>
            <div class="menu-box__secondary-menu">
 

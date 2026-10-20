@@ -83,22 +83,18 @@ abstract class AbstractApp extends Container
 
     protected function createAppProperties(): void
     {
-        // Set up application-wide parameters
         $this->setGlobalParameters([
-            'app.name' => $this->appConfig->getConfig()['app']['app_name'] ?? 'Application',
-            'app.version' => $this->appConfig->getConfig()['app']['app_version'] ?? '1.0.0',
-            'app.debug' => $this->appConfig->getConfig()['app']['debug'] ?? false,
-            'app.environment' => $this->appConfig->getConfig()['app']['environment'] ?? 'production',
-            'validationConfig' => $this->appConfig->getConfig()['validation'],
+            'app.name' => $this->appConfig->getAppName(),
+            'app.version' => $this->appConfig->getAppVersion(),
+            'app.debug' => $this->appConfig->isDebug(),
+            'app.environment' => $this->appConfig->getEnvironment(),
+            'validationConfig' => $this->appConfig->getValidationConfig(),
             'routes' => $this->appConfig->getRoutes(),
-            'defaultRegion' => $this->appConfig->getConfig()['default_region'],
-            'defaultLocale' => $this->appConfig->getConfig()['default_locale'],
-            'defaultCurrency' => $this->appConfig->getConfig()['default_currency'],
-            'previousUrlIgnore' => $this->appConfig->getConfig()['security']['excluded_paths']['previous_url_ignore'],
-            'safeRedirectExclude' => $this->appConfig->getConfig()['security']['excluded_paths']['safe_redirect_exclude'],
+            'previousUrlIgnore' => $this->appConfig->getPreviousUrlIgnoreList(),
+            'safeRedirectExclude' => $this->appConfig->getSafeRedirectExcludeList(),
+            // No regionContextConfig here — it lives in the container (Step 6).
         ]);
 
-        // Create aliases for commonly used services
         $this->alias(Request::class, 'request');
         $this->alias(Response::class, 'response');
         $this->alias(RooterInterface::class, 'router');
@@ -109,19 +105,73 @@ abstract class AbstractApp extends Container
         $this->request = $this->resolve(Request::class);
         $this->response = $this->resolve(Response::class);
         $this->rooter = $this->resolve(RooterInterface::class);
+
         $this->bootMap[__FUNCTION__] = true;
     }
 
+    // protected function createAppProperties(): void
+    // {
+    //     $config = $this->appConfig->getConfig();
+    //     // Set up application-wide parameters
+    //     $this->setGlobalParameters([
+    //         'app.name' => $config['app']['app_name'] ?? 'Application',
+    //         'app.version' => $config['app']['app_version'] ?? '1.0.0',
+    //         'app.debug' => $config['app']['debug'] ?? false,
+    //         'app.environment' => $config['app']['environment'] ?? 'production',
+    //         'validationConfig' => $config['validation'],
+    //         'routes' => $this->appConfig->getRoutes(),
+    //         'previousUrlIgnore' => $config['security']['excluded_paths']['previous_url_ignore'],
+    //         'safeRedirectExclude' => $config['security']['excluded_paths']['safe_redirect_exclude'],
+    //         'regionContextConfig' => new RegionContextConfig(
+    //             defaultRegion:   $config['default_region'] ?? 'US',
+    //             defaultLocale:   $config['default_locale'] ?? 'en_US',
+    //             defaultCurrency: $config['default_currency'] ?? 'USD',
+    //             wireDateFormat:   $config['html']['wire_date_format'] ?? 'Y-m-d',
+    //             wireDatetimeFormat:$config['html']['wire_datetime_format']
+    //                       ?? $config['html']['wire_datetime_local_format']
+    //                       ?? 'Y-m-d\TH:i',
+    //             wireTimeFormat:  $config['html']['wire_time_format'] ?? 'H:i',
+    //         ),
+    //     ]);
+
+    //     // Create aliases for commonly used services
+    //     $this->alias(Request::class, 'request');
+    //     $this->alias(Response::class, 'response');
+    //     $this->alias(RooterInterface::class, 'router');
+    //     $this->alias(SessionInterface::class, 'session');
+    //     $this->alias(CacheInterface::class, 'cache');
+    //     $this->alias(CookieInterface::class, 'cookie');
+
+    //     $this->request = $this->resolve(Request::class);
+    //     $this->response = $this->resolve(Response::class);
+    //     $this->rooter = $this->resolve(RooterInterface::class);
+    //     $this->bootMap[__FUNCTION__] = true;
+    // }
+
+    // protected function createCliProperties(): void
+    // {
+    //     $this->setGlobalParameters([
+    //         'app.name' => $this->appConfig->getConfig()['app']['app_name'] ?? 'Application',
+    //         'app.version' => $this->appConfig->getConfig()['app']['app_version'] ?? '1.0.0',
+    //         'app.debug' => $this->appConfig->getConfig()['app']['debug'] ?? false,
+    //         'app.environment' => $this->appConfig->getConfig()['app']['environment'] ?? 'production',
+    //         'defaultRegion' => $this->appConfig->getConfig()['default_region'],
+    //         'defaultLocale' => $this->appConfig->getConfig()['default_locale'],
+    //         'defaultCurrency' => $this->appConfig->getConfig()['default_currency'],
+    //     ]);
+
+    //     // Mark session/cookie as N/A for CLI
+    //     $this->bootMap['loadSession'] = true;
+    //     $this->bootMap['loadCookies'] = true;
+    //     $this->bootMap['createAppProperties'] = true;
+    // }
     protected function createCliProperties(): void
     {
         $this->setGlobalParameters([
-            'app.name' => $this->appConfig->getConfig()['app']['app_name'] ?? 'Application',
-            'app.version' => $this->appConfig->getConfig()['app']['app_version'] ?? '1.0.0',
-            'app.debug' => $this->appConfig->getConfig()['app']['debug'] ?? false,
-            'app.environment' => $this->appConfig->getConfig()['app']['environment'] ?? 'production',
-            'defaultRegion' => $this->appConfig->getConfig()['default_region'],
-            'defaultLocale' => $this->appConfig->getConfig()['default_locale'],
-            'defaultCurrency' => $this->appConfig->getConfig()['default_currency'],
+            'app.name' => $this->appConfig->getAppName(),
+            'app.version' => $this->appConfig->getAppVersion(),
+            'app.debug' => $this->appConfig->isDebug(),
+            'app.environment' => $this->appConfig->getEnvironment(),
         ]);
 
         // Mark session/cookie as N/A for CLI
@@ -144,15 +194,15 @@ abstract class AbstractApp extends Container
         $this->bootMap[__FUNCTION__] = true;
     }
 
-    /**
-     * Load the framework default environment configuration.
-     */
     protected function loadEnvironment(): void
     {
-        $settings = $this->appConfig->getConfig()['settings'];
+        $settings = $this->appConfig->getSettings();
+
         ini_set('default_charset', $settings['default_charset']);
         date_default_timezone_set($settings['default_timezone']);
+
         (new Dotenv())->load(ROOT_DIR . DS . '.env');
+
         $this->bootMap[__FUNCTION__] = true;
     }
 

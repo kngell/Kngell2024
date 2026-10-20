@@ -6,7 +6,7 @@ class CategorySaveController extends AbstractBaseSaveController
 {
     public function __construct(
         CategorySaveService $saveService,
-        SaveWorflowService $saveWorkflow,
+        SaveWorkflowService $saveWorkflow,
         FormCreatorService $frm,
     ) {
         parent::__construct($saveService, $saveWorkflow, $frm);

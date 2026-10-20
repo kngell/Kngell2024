@@ -8,16 +8,10 @@
     <meta http-equiv="x-UA-compatible" content="IE=9">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="index,follow">
-    <meta name="csrftoken" content="<?= $this->token()?>" />
-    <meta name="frm_name" content="<?=$this->getPageTitle()?>" />
-    <?= $this->getPageTitle()?>
+    <meta name="csrftoken" content="<?= $this->token(); ?>" />
+    <meta name="frm_name" content="<?=$this->getPageTitle(); ?>" />
+    <?= $this->getPageTitle(); ?>
     <link rel="shortcut icon" href="data:," type="image/x-icon" />
-    <!-- Main style -->
-    <?= $this->css('css/librairies/librairy') ?? '' ?>
-    <!-- Main style -->
-    <?= $this->css('css/backend/admin/admin') ?? '' ?>
-    <!-- CkEditor -->
-    <?= $this->css('css/ckeditor/ckeditor', 'css') ?? '' ?>
     <?= $this->content('head'); ?>
 
 </head>

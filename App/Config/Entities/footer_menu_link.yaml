@@ -1,0 +1,64 @@
+# Footer Menu Link entity — generic-safe but keep custom save/delete if needed.
+plural: menu_links
+displayName: Footer Menu Link
+basePath: /admin/footer-page
+
+cache:
+  folder: footer
+  subFolder: footer_menu_link
+  pageTtl: 3600
+  entityTtl: 3600
+
+crud:
+  validator: FooterLinkDeleteValidator
+  deleteService: FooterLinkDeleteService
+  saveService: FooterLinkSaveService
+  linksEnum: FooterLinks
+  eventClass: FooterMenuLinkEvent
+  validationRules: footerLinkRules
+  modelClass: FooterMenuLinkModel
+
+form:
+  title: Footer Menu Link Manager
+  breadcrumbs: [Dashboard, Footer, Menu Links]
+  formId: footer-menu-link-form__id
+  formName: footer-menu-link-frm
+  formClass: [footer-menu-link-frm]
+  formContainerClass: [footer-menu-link__body]
+  footerClass: [footer-menu-link__footer]
+  template: /main_form
+  submitText: Save Link
+  submitIcon: icon-save
+  showProgressBar: false
+  displayKey: mainForm
+  defaultInputLayoutName: input
+  defaultSectionIcon: icon-link
+  customAttributes:
+    data-validate: "true"
+    data-form-type: footer_menu_link
+  assets:
+    js:
+      - js/librairies/librairy
+      - js/backend/main/main
+    css:
+      - css/librairies/librairy
+      - css/backend/admin/admin
+    sectionClass: footer_menu_link
+
+table:
+  caption: Footer menu links.
+  assets:
+    js:
+      - js/librairies/librairy
+      - js/backend/main/main
+      - js/backend/pages/table-list
+    css:
+      - css/librairies/librairy
+      - css/backend/admin/admin
+      - css/backend/admin/pages/table-list
+    sectionClass: footer_menu_link
+
+adapter:
+  sort:
+    order_index: ASC
+  searchFields: [label, url]

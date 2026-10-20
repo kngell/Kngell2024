@@ -55,8 +55,14 @@ CREATE TABLE
         -- Draft-per-session guard: non-NULL only for active DRAFT orders so a
         -- unique key allows one live draft per checkout session while leaving
         -- completed/archived orders free to be repaid in the same session.
-        draft_session_key VARCHAR(255)
-            GENERATED ALWAYS AS (IF(status = 'draft' AND deleted_at IS NULL, checkout_session_id, NULL)) STORED,
+        draft_session_key VARCHAR(255) GENERATED ALWAYS AS (
+            IF (
+                status = 'draft'
+                AND deleted_at IS NULL,
+                checkout_session_id,
+                NULL
+            )
+        ) STORED,
         -- Indexes
         INDEX idx_user_id (user_id),
         INDEX idx_order_number (order_number),
@@ -70,6 +76,8 @@ CREATE TABLE
         FOREIGN KEY (billing_address_id) REFERENCES address (id) ON DELETE SET NULL
     ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci;
 
+-- Prevent multiple DRAFT orders per user (optional)
+-- Note: This depends on your business logic
 ALTER TABLE orders MODIFY shipping_address_id INT UNSIGNED NULL,
 MODIFY billing_address_id INT UNSIGNED NULL,
 MODIFY shipping_method_code VARCHAR(50) NULL,
@@ -103,7 +111,6 @@ DESCRIBE orders;
 --     ADD COLUMN draft_session_key VARCHAR(255)
 --         GENERATED ALWAYS AS (IF(status = 'draft' AND deleted_at IS NULL, checkout_session_id, NULL)) STORED,
 --     ADD UNIQUE KEY uq_orders_active_draft_session (draft_session_key);
-
 DROP TABLE IF EXISTS order_item;
 
 CREATE TABLE
@@ -141,6 +148,14 @@ MODIFY product_description TEXT NULL,
 MODIFY product_image_url VARCHAR(500) NULL,
 MODIFY attributes JSON NULL,
 ADD INDEX idx_variant_id (variant_id);
+
+-- Instead of warehouse_id on orders table
+ALTER TABLE order_item
+ADD COLUMN assigned_warehouse_id INT NULL,
+ADD COLUMN picked_by INT NULL,
+ADD COLUMN picked_at DATETIME NULL,
+ADD COLUMN fulfilled_from_warehouse_id INT NULL,
+ADD FOREIGN KEY (assigned_warehouse_id) REFERENCES warehouse (id);
 
 DROP TABLE IF EXISTS payment_attempt;
 

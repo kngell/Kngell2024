@@ -8,7 +8,6 @@ class ContentBlockDeleteService extends AbstractDeleteService
 
     public function __construct(
         private ContentBlockModel $model,
-        private readonly EventDispatcherInterface $dispatcher,
     ) {
     }
 
@@ -17,24 +16,17 @@ class ContentBlockDeleteService extends AbstractDeleteService
         return $this->model->getEntityKeyfield();
     }
 
-    /**
-     * @param null|BlockType $blocktype
-     *
-     * @return ContentBlockDeleteService
-     */
-    public function setBlocktype(?BlockType $blocktype): ContentBlockDeleteService
+    public function setBlockType(?BlockType $blockType = null): void
     {
-        $this->blocktype = $blocktype;
-
-        return $this;
+        $this->blocktype = $blockType;
     }
 
-    protected function findRecord(array $id): ?object
+    public function findRecord(array $id): ?ContentBlock
     {
-        return $this->model->getById($id['value']);
+        return $this->model->getById($id['value'])?->asClass();
     }
 
-    protected function getLabel(): string
+    public function getLabel(): string
     {
         if ($this->blocktype === null) {
             throw new InvalidArgumentException('Invalid block type: ' . $this->blocktype?->value);
@@ -42,29 +34,24 @@ class ContentBlockDeleteService extends AbstractDeleteService
         return DeletionLabel::CONTENT_BLOCK->getLabel($this->blocktype);
     }
 
-    protected function getEventName(): string
+    public function getEventName(): string
     {
         return 'contentblock.deleted';
     }
 
-    protected function getEventDispatcher(): ?EventDispatcherInterface
-    {
-        return $this->dispatcher;
-    }
-
-    protected function resolveDisplayName(object $record): string
+    public function resolveDisplayName(object $record): string
     {
         /* @var ContentBlock $record */
         return $record->getTitle();
     }
 
-    protected function buildDeletionEvent(
+    public function buildDeletionEvent(
         EventDataDTO $dto,
     ): AbstractEvent {
         return new ContentBlockEvent($dto);
     }
 
-    protected function performDelete(Entity $entity, string $deleteOption): QueryResult
+    public function performDelete(Entity $entity, string $deleteOption): QueryResult
     {
         return $this->model->deleteWithOptions([
             'key' => $entity->getEntityKeyField(),
@@ -72,12 +59,12 @@ class ContentBlockDeleteService extends AbstractDeleteService
         ], $deleteOption);
     }
 
-    protected function getEntityManager(): mixed
+    public function getEntityManager(): mixed
     {
         return $this->model->getEntityManager();
     }
 
-    protected function clearModelState(): void
+    public function clearModelState(): void
     {
         $this->model->clearState();
     }

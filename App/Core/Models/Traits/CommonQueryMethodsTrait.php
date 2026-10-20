@@ -7,8 +7,6 @@ use Ramsey\Uuid\UuidInterface;
 
 trait CommonQueryMethodsTrait
 {
-    protected ?string $entiKeyField = null;
-
     public function getById(int|string $id, ?string $field = null): ?QueryResult
     {
         if ($field !== null) {
@@ -49,9 +47,7 @@ trait CommonQueryMethodsTrait
     {
         $conditions = array_merge(
             $extraConditions,
-            [
-                ConditionListMode::MODE_ADMIN->value => true,
-            ],
+            [ConditionListMode::MODE_ADMIN->value => true],
         );
 
         $result = $this->ids($page, $perPage, $conditions);
@@ -60,10 +56,7 @@ trait CommonQueryMethodsTrait
             return [];
         }
 
-        // Store entity key field if needed elsewhere
-        $this->entiKeyField = $result->getEntityKeyField();
-
-        return $result->asArray();
+        return array_column($result->asArray(), $this->qualifiedKeyField($result));
     }
 
     public function getAllByKeysForAdmin(array $keys): array
@@ -123,11 +116,12 @@ trait CommonQueryMethodsTrait
     public function getAllKeys(null|int|string $page = null, ?int $perPage = null, array $conditions = []): array
     {
         $ids = $this->ids($page, $perPage, $conditions);
-        if ($ids->isSuccess()) {
-            $this->entiKeyField = $ids->getEntityKeyField();
-            return $ids->asArray();
+
+        if (!$ids->isSuccess() || $ids->isEmpty()) {
+            return [];
         }
-        return [];
+
+        return array_column($ids->asArray(), $this->qualifiedKeyField($ids));
     }
 
     public function hasRelationShips(): bool
@@ -140,10 +134,7 @@ trait CommonQueryMethodsTrait
      */
     public function getEntiKeyField(): ?string
     {
-        if ($this->entiKeyField === null) {
-            return $this->entity?->getEntityKeyField();
-        }
-        return $this->entiKeyField;
+        return $this->entity?->getEntityKeyField();
     }
 
     public function getAllByKeys(array $keys): array
@@ -179,6 +170,30 @@ trait CommonQueryMethodsTrait
         return $orderedEntities;
     }
 
+    // In Model base class
+    protected function qualifiedKeyField(QueryResult $ids): string
+    {
+        $raw = $ids->getEntityKeyField();
+
+        if (!$ids->hasJoins()) {
+            return $raw;
+        }
+
+        $mainTable = $this->entity->table();              // 'product'
+        $tableAlias = $ids->getTableAlias();
+        $alias = $tableAlias[$mainTable] ?? null;
+
+        if ($alias === null || $alias === '') {
+            return $raw;
+        }
+        $prefix = $alias . '_' . $raw;
+        if (array_key_exists($prefix, array_values($tableAlias))) {
+            return $prefix;
+        }
+
+        return $raw;
+    }
+
     protected function generateUniqueSlug(string $name): string
     {
         $baseSlug = $this->slugify($name);
@@ -199,9 +214,9 @@ trait CommonQueryMethodsTrait
             return $data->toArray();
         }
 
-        if (!ArrayUtils::isAssoc($data)) {
-            throw new InvalidArgumentException('Save data should be an associative array.');
-        }
+        // if (!ArrayUtils::isAssoc($data)) {
+        //     throw new InvalidArgumentException('Save data should be an associative array.');
+        // }
 
         return $data;
     }

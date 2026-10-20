@@ -56,7 +56,7 @@
              <button class="button">Shop Now</button>
           </div>
           <div class="macbook-image">
-             <img src="../../../assets/img/ecommerce/MacBook Pro 14.jpg" alt="">
+             <img src="../../../assets/img/ecommerce/MacBook Pro 14.png" alt="">
           </div>
        </div>
     </div>

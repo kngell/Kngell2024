@@ -65,6 +65,13 @@ class SqlSelectQuery extends SqlQuery implements SqlSelectQueryBuilderInterface
         return $this;
     }
 
+    public function forUpdate(): static
+    {
+        $this->queryFlow[] = __FUNCTION__;
+        $this->selectMap[__FUNCTION__] = 'FOR UPDATE';
+        return $this;
+    }
+
     public function distinct(bool $enable = true): static
     {
         $this->distinct = $enable;

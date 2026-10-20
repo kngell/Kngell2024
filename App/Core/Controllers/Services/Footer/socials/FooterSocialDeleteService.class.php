@@ -6,7 +6,6 @@ final class FooterSocialDeleteService extends AbstractDeleteService
 {
     public function __construct(
         private readonly FooterSocialModel $model,
-        private readonly EventDispatcherInterface $dispatcher,
     ) {
     }
 
@@ -15,22 +14,17 @@ final class FooterSocialDeleteService extends AbstractDeleteService
         return $this->model->getEntityKeyfield();
     }
 
-    protected function getEventDispatcher(): ?EventDispatcherInterface
-    {
-        return $this->dispatcher;
-    }
-
-    protected function findRecord(array $id): ?object
+    public function findRecord(array $id): ?object
     {
         return $this->model->getById($id['value'])?->asClass();
     }
 
-    protected function getLabel(): string
+    public function getLabel(): string
     {
         return DeletionLabel::FOOTER_SOCIAL->value;
     }
 
-    protected function getEventName(): string
+    public function getEventName(): string
     {
         return strtolower($this->entityClass()) . '.deleted';
     }
@@ -40,7 +34,7 @@ final class FooterSocialDeleteService extends AbstractDeleteService
      *
      * @return string
      */
-    protected function resolveDisplayName(Entity $record): string
+    public function resolveDisplayName(Entity $record): string
     {
         return $record->getName();
     }
@@ -51,7 +45,7 @@ final class FooterSocialDeleteService extends AbstractDeleteService
      *
      * @return QueryResult
      */
-    protected function performDelete(Entity $entity, string $deleteOption): QueryResult
+    public function performDelete(Entity $entity, string $deleteOption): QueryResult
     {
         return $this->model->deleteWithOptions([
             'key' => $entity->getEntityKeyField(),
@@ -59,12 +53,12 @@ final class FooterSocialDeleteService extends AbstractDeleteService
         ], $deleteOption);
     }
 
-    protected function getEntityManager(): mixed
+    public function getEntityManager(): mixed
     {
         return $this->model->getEntityManager();
     }
 
-    protected function clearModelState(): void
+    public function clearModelState(): void
     {
         $this->model->clearState();
     }
@@ -82,7 +76,7 @@ final class FooterSocialDeleteService extends AbstractDeleteService
         ];
     }
 
-    protected function buildDeletionEvent(
+    public function buildDeletionEvent(
         EventDataDTO $dto,
     ): AbstractEvent {
         return new FooterSocialEvent($dto);

@@ -9,59 +9,59 @@ class CategoryDeleteValidator extends AbstractDeleteValidator
     ) {
     }
 
+    #[Override]
     public function getEntityKeyfield(): ?string
     {
         return $this->model->getEntityKeyfield();
     }
 
+    #[Override]
     protected function getLabel(): string
     {
         return DeletionLabel::CATEGORY->value;
     }
 
+    #[Override]
     protected function findRecord(array $id): ?Category
     {
         return $this->model->one([$id['key'] => $id['value']])?->asClass();
     }
 
-    /** @param Category $record */
-    protected function resolveDisplayName(Entity $record): string
+    #[Override]
+    protected function resolveDisplayName(Entity $record): ?string
     {
+        if (!$record instanceof Category) {
+            return null;
+        }
         return $record->getName();
     }
 
-    /** @param Category $record */
+    #[Override]
     protected function resolveDisplayImage(Entity $record): ?string
     {
+        if (!$record instanceof Category) {
+            return null;
+        }
         return $record->getImageUrl();
     }
 
-    /**
-     * @param Category $record
-     * @param DeletionValidatorResult $result
-     *
-     * @return void
-     */
-    protected function populateMetadata(
-        Entity $record,
-        DeletionValidatorResult $result,
-    ): void {
+    #[Override]
+    protected function populateMetadata(Entity $record, DeletionValidatorResult $result): void
+    {
+        if (!$record instanceof Category) {
+            return;
+        }
         $result->setMetadata('title', $record->getName());
         $result->setMetadata('page_target', '');
     }
 
-    /**
-     * @param array $id
-     * @param Category $record
-     * @param DeletionValidatorResult $result
-     *
-     * @return void
-     */
-    protected function checkBusinessRules(
-        array $id,
-        Entity $record,
-        DeletionValidatorResult $result,
-    ): void {
+    #[Override]
+    protected function checkBusinessRules(array $id, Entity $record, DeletionValidatorResult $result): void
+    {
+        if (!$record instanceof Category) {
+            return;
+        }
+
         if ($this->isLinkedToActivePage($id)) {
             $result->addWarning(
                 'This Category section is linked to an active page. '

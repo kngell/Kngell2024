@@ -19,10 +19,10 @@ class Orders extends Entity implements TimestampableInterface, SoftDeletableInte
 
     private int $userId;
     private string $orderNumber;
-    private OrderStatus $status = OrderStatus::DRAFT;
+    private OrderStatus $orderStatus = OrderStatus::DRAFT;
 
     // Financials - NEVER nullable
-    private Money $subtotal;
+    private Money $orderSubtotal;
     private Money $taxAmount;  // ✅ Fixed typo: was "taxAmout"
     private Money $shippingAmount;
     private Money $discountAmount;
@@ -65,12 +65,12 @@ class Orders extends Entity implements TimestampableInterface, SoftDeletableInte
 
     public function __construct(
         EntityDependenciesFactoryInterface $dependencies,
-        string $currency = 'EUR',
         array $tableAlias = [],
         array $tableMap = [],
+        string $currency = 'EUR',
     ) {
         $this->currency = $currency;
-        $this->subtotal = Money::zero($currency);
+        $this->orderSubtotal = Money::zero($currency);
         $this->taxAmount = Money::zero($currency);      // ✅ Fixed typo
         $this->shippingAmount = Money::zero($currency);
         $this->discountAmount = Money::zero($currency);
@@ -135,46 +135,6 @@ class Orders extends Entity implements TimestampableInterface, SoftDeletableInte
     public function setOrderNumber(string $orderNumber): Orders
     {
         $this->orderNumber = $orderNumber;
-
-        return $this;
-    }
-
-    /**
-     * @return OrderStatus
-     */
-    public function getStatus(): OrderStatus
-    {
-        return $this->status;
-    }
-
-    /**
-     * @param OrderStatus $status
-     *
-     * @return Orders
-     */
-    public function setStatus(OrderStatus $status): Orders
-    {
-        $this->status = $status;
-
-        return $this;
-    }
-
-    /**
-     * @return Money
-     */
-    public function getSubtotal(): Money
-    {
-        return $this->subtotal;
-    }
-
-    /**
-     * @param Money $subtotal
-     *
-     * @return Orders
-     */
-    public function setSubtotal(Money $subtotal): Orders
-    {
-        $this->subtotal = $subtotal;
 
         return $this;
     }
@@ -715,6 +675,46 @@ class Orders extends Entity implements TimestampableInterface, SoftDeletableInte
     public function setNotes(?string $notes): Orders
     {
         $this->notes = $notes;
+
+        return $this;
+    }
+
+    /**
+     * @return OrderStatus
+     */
+    public function getOrderStatus(): OrderStatus
+    {
+        return $this->orderStatus;
+    }
+
+    /**
+     * @param OrderStatus $orderStatus
+     *
+     * @return Orders
+     */
+    public function setOrderStatus(OrderStatus $orderStatus): Orders
+    {
+        $this->orderStatus = $orderStatus;
+
+        return $this;
+    }
+
+    /**
+     * @return Money
+     */
+    public function getOrderSubtotal(): Money
+    {
+        return $this->orderSubtotal;
+    }
+
+    /**
+     * @param Money $orderSubtotal
+     *
+     * @return Orders
+     */
+    public function setOrderSubtotal(Money $orderSubtotal): Orders
+    {
+        $this->orderSubtotal = $orderSubtotal;
 
         return $this;
     }

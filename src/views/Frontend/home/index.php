@@ -1,14 +1,14 @@
 <?php declare(strict_types=1);
 $this->start('head'); ?>
-<!-------Custom-------->
-<?= $this->css('path') ?>
+<!-- Custom -->
+<?= $this->css('path'); ?>
 <?php $this->end(); ?>
 <?php $this->start('body'); ?>
 <main id="main-site" class="main">
     <!-- Content -->
     <?php foreach ($message ?? [] as $msg) :?>
     <div class="container">
-        <?=$msg ?? ''?>
+        <?=$msg ?? ''; ?>
         Here is home index page
     </div>
     <?php endforeach; ?>
@@ -24,8 +24,8 @@ $this->start('head'); ?>
 
 </main>
 <?php $this->end(); ?>
-<?php $this->start('footer') ?>
+<?php $this->start('footer'); ?>
 <!----------custom--------->
-<?= $this->js('js/Frontend/Home/index') ?>
+<?= $this->js('js/Frontend/Home/index'); ?>
 
 <?php $this->end();

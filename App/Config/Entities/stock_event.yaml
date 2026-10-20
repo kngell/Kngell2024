@@ -1,0 +1,104 @@
+# stock_event.yaml
+
+plural: stock_events
+displayName: Stock Event
+basePath: /admin/stock-event
+
+# ─── Cache ──────────────────────────────────────────────────────
+cache:
+  folder: stock
+  subFolder: stock_event_section
+  pageTtl: 3600
+  entityTtl: 3600
+
+# ─── CRUD wiring ────────────────────────────────────────────────
+crud:
+  validator: StockEventDeleteValidator
+  deleteService: StockEventDeleteService
+  saveService: SaveService # ← the generic one
+  linksEnum: StockEventLinks
+  eventClass: StockEventEvent # ← must exist
+  validationRules: stockEventRules # ← YAML rules file name
+  modelClass: StockEventModel
+
+  tableFactory: StockEventTableConfigFactory
+  # formFactory: StockInFormConfigFactory  # when it exists
+  variantEnumClass: StockEventType
+  variantRequestKey: stock_event_type
+  variantRequired: true
+
+# ─── Form ───────────────────────────────────────────────────────
+form:
+  title: Stock Movement
+  breadcrumbs: [Dashboard, Inventory, Stock Movement]
+  sectionEnum: StockInSections
+  formId: stock-event-form-id
+  formName: stock-event-form
+  formClass: [stock-form]
+  headerClass: [stock-event__header]
+  headerClassTop: [stock-event__header-top]
+  headerClassBottom: [stock-event__header-bottom]
+  bodyClass: [stock-event__body]
+  footerClass: [stock-event__footer]
+
+  template: /main_form
+  submitText: Save Stock
+  submitIcon: icon-save
+  showProgressBar: true
+  displayKey: mainForm
+  defaultInputLayoutName: input
+  defaultSectionIcon: icon-edit
+
+  customAttributes:
+    data-validate: "true"
+    data-validation-rules: stockEventRules
+    data-form-type: stock-event
+
+  assets:
+    js:
+      - js/librairies/librairy
+      - js/backend/main/main
+      - js/backend/pages/stock-event-main
+    css:
+      - css/librairies/librairy
+      - css/backend/admin/admin
+      - css/backend/admin/pages/stock-event
+      - css/backend/admin/pages/table-list
+      - css/backend/admin/pages/confirm-deletion
+    sectionClass: stock-event
+
+# ─── Table ──────────────────────────────────────────────────────
+table:
+  caption: >-
+    Lists stock events with their reference, warehouse, performer, and date.
+  assets:
+    js:
+      - js/librairies/librairy
+      - js/backend/main/main
+      - js/backend/pages/table-list
+    css:
+      - css/librairies/librairy
+      - css/backend/admin/admin
+      - css/backend/admin/pages/table-list
+      - css/backend/admin/pages/confirm-deletion
+    sectionClass: stock-event
+
+# ─── Adapter ────────────────────────────────────────────────────
+adapter:
+  sort:
+    occurred_at: DESC
+  searchFields: [stock_reference_number]
+  extraConditions:
+    - { column: event_type, op: eq, value: "{variant}" }
+
+# ─── Listeners (entity-scoped, merged from former Entity Listeners/stock_event.yaml) ─
+listeners:
+  stock_event.saved:
+    - callback: SyncStockReceiptSubtypeListener
+      priority: 90
+    - callback: SyncStockMovementsListener
+      priority: 20
+    - callback: CleanupStockEventCacheListener
+      priority: 10
+    # - callback: CleanupStockInSectionCacheListener
+    #   priority: 100

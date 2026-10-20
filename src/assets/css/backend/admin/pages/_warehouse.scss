@@ -1,0 +1,55 @@
+@use "css/globals" as *;
+@use "css/backend/admin/abstracts" as *;
+
+.warehouse {
+  &__header {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 1.6rem;
+
+    .title {
+      @include page-title();
+    }
+  }
+  &__body {
+    .warehouse-form {
+      @include input-field((select, textarea, toggle));
+
+      @include tabs(
+        $variant: cards,
+        $ids: (
+          tab-basics,
+          tab-settings
+        ),
+        $content-styles: (
+          display: flex,
+          justify-content: center,
+          align-items: flex-start,
+          flex-wrap: wrap,
+          gap: 1.6rem,
+          width: 100%
+        )
+      );
+      .tabs {
+        margin-top: 2.4rem;
+      }
+      .warehouse-form__content {
+        padding-top: 1.6rem;
+        .warehouse-form__left,
+        .warehouse-form__right,
+        .warehouse-form__full {
+          flex: 1;
+          background-color: rgba($background-brand-primary, 0.05);
+          border-radius: 0.8rem;
+          box-shadow: $shadow-s;
+        }
+      }
+    }
+  }
+  &__footer {
+    @include page-footer();
+  }
+}

@@ -1,21 +1,7 @@
 import BrowserLogger from "js/core/utils/BrowserLogger";
+import { TYPE_TO_CLASS, TYPE_TO_ICON } from "js/components/Flash/FlashContants";
 
 const logger = new BrowserLogger("FlashMessage");
-
-const TYPE_TO_CLASS = {
-  success: "success",
-  danger: "danger",
-  error: "danger",
-  warning: "warning",
-  info: "info"
-};
-
-const TYPE_TO_ICON = {
-  success: "icon-check-circle",
-  danger: "icon-error",
-  warning: "icon-warning",
-  info: "icon-info"
-};
 
 const DEFAULT_ICON_SPRITE = "/public/assets/img/icons-sprite.svg";
 const DISMISS_FALLBACK_MS = 400;
@@ -294,74 +280,6 @@ export default class FlashMessage {
 
     element.addEventListener("animationend", cleanup, { once: true });
     setTimeout(cleanup, DISMISS_FALLBACK_MS);
-  }
-
-  // ───────────────────────────────────────────────────────────
-  // Legacy static API (kept for backward compat)
-  // ───────────────────────────────────────────────────────────
-
-  static show(options = {}) {
-    const { message, type = "success", target = null, clearPrevious = true } = options;
-    let { position = "beforebegin" } = options;
-
-    if (!message) return;
-
-    let anchorElement = target;
-    if (typeof target === "string") {
-      anchorElement = document.querySelector(target);
-    }
-
-    if (!anchorElement) {
-      anchorElement =
-        document.querySelector("#flash-container") ||
-        document.querySelector("main") ||
-        document.body;
-      if (!target) position = "afterbegin";
-    }
-
-    if (clearPrevious) {
-      FlashMessage.clear(anchorElement, position);
-    }
-
-    const cssType = TYPE_TO_CLASS[type] || "info";
-    const isError = cssType === "danger";
-
-    const alertHtml = `
-      <div class="flash flash--${cssType} flash-message-js"
-           role="${isError ? "alert" : "status"}"
-           aria-live="${isError ? "assertive" : "polite"}"
-           aria-atomic="true">
-        <div class="flash__body">
-          <span class="flash__text flash-message-js__text">${FlashMessage._escapeHtml(message)}</span>
-        </div>
-        <button type="button" class="flash__close" data-flash-dismiss="true" aria-label="Close">
-          <svg class="icon" aria-hidden="true">
-            <use href="${DEFAULT_ICON_SPRITE}#icon-close"></use>
-          </svg>
-        </button>
-      </div>
-    `;
-
-    anchorElement.insertAdjacentHTML(position, alertHtml);
-  }
-
-  static clear(anchorElement, position = "beforebegin") {
-    if (!anchorElement) return;
-
-    const searchArea =
-      position === "beforebegin" || position === "afterend"
-        ? anchorElement.parentElement
-        : anchorElement;
-
-    if (searchArea) {
-      searchArea.querySelectorAll(".flash-message-js").forEach((el) => el.remove());
-    }
-  }
-
-  static _escapeHtml(str) {
-    const div = document.createElement("div");
-    div.textContent = String(str);
-    return div.innerHTML;
   }
 }
 

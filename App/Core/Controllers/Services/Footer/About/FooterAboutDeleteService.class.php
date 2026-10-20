@@ -6,7 +6,6 @@ final class FooterAboutDeleteService extends AbstractDeleteService
 {
     public function __construct(
         private readonly FooterAboutModel $model,
-        private readonly EventDispatcherInterface $dispatcher,
     ) {
     }
 
@@ -15,22 +14,17 @@ final class FooterAboutDeleteService extends AbstractDeleteService
         return $this->model->getEntityKeyfield();
     }
 
-    protected function getEventDispatcher(): ?EventDispatcherInterface
-    {
-        return $this->dispatcher;
-    }
-
-    protected function findRecord(array $id): ?object
+    public function findRecord(array $id): ?Entity
     {
         return $this->model->getById($id['value'])?->asClass();
     }
 
-    protected function getLabel(): string
+    public function getLabel(): string
     {
         return DeletionLabel::FOOTER_ABOUT->value;
     }
 
-    protected function getEventName(): string
+    public function getEventName(): string
     {
         return strtolower($this->entityClass()) . '.deleted';
     }
@@ -40,7 +34,7 @@ final class FooterAboutDeleteService extends AbstractDeleteService
      *
      * @return null|string
      */
-    protected function resolveDisplayName(Entity $record): ?string
+    public function resolveDisplayName(Entity $record): ?string
     {
         return null;
     }
@@ -51,7 +45,7 @@ final class FooterAboutDeleteService extends AbstractDeleteService
      *
      * @return QueryResult
      */
-    protected function performDelete(Entity $entity, string $deleteOption): QueryResult
+    public function performDelete(Entity $entity, string $deleteOption): QueryResult
     {
         return $this->model->deleteWithOptions([
             'key' => $entity->getEntityKeyField(),
@@ -59,14 +53,20 @@ final class FooterAboutDeleteService extends AbstractDeleteService
         ], $deleteOption);
     }
 
-    protected function getEntityManager(): mixed
+    public function getEntityManager(): mixed
     {
         return $this->model->getEntityManager();
     }
 
-    protected function clearModelState(): void
+    public function clearModelState(): void
     {
         $this->model->clearState();
+    }
+
+    public function buildDeletionEvent(
+        EventDataDTO $dto,
+    ): AbstractEvent {
+        return new FooterSocialEvent($dto);
     }
 
     /** @param FooterAbout $record */
@@ -80,12 +80,6 @@ final class FooterAboutDeleteService extends AbstractDeleteService
             'updated_at' => $record->getUpdatedAt(),
             'is_active' => $record->getIsActive(),
         ];
-    }
-
-    protected function buildDeletionEvent(
-        EventDataDTO $dto,
-    ): AbstractEvent {
-        return new FooterSocialEvent($dto);
     }
 
     private function entityClass(): string

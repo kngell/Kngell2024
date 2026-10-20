@@ -23,6 +23,10 @@ class ProductPriceResponse extends AbstractBaseEntityResponse
 
     public function getName(): ?string
     {
+        $entity = $this->getEntity();
+        if ($entity === null) {
+            return null;
+        }
         return $this->presenter->showField($this->getEntity(), 'name') ?? null;
     }
 

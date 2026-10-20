@@ -1,0 +1,125 @@
+@use "sass:map";
+@use "css/backend/admin/abstracts/variables" as *;
+@use "css/globals/functions/functions" as *;
+@use "css/globals/mixins/responsive" as *;
+@use "css/globals/mixins/icon_with_badge" as *;
+@use "search-box" as *;
+@use "breadcrumb" as *;
+
+@mixin page-header() {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: flex-start;
+  gap: 1.6rem;
+  background-color: $primary-50;
+  padding: 0.8rem;
+  border-radius: $radius-s;
+
+  &-top {
+    width: 100%;
+    display: flex;
+    align-items: flex-end;
+    gap: 2.4rem;
+
+    .title-left {
+      display: flex;
+      flex-direction: column;
+      gap: 0.8rem;
+      flex: 1 0 0;
+      &__text {
+        color: map-deep-get($color-neutral, black, black-700);
+        font: {
+          size: map-deep-get($display-m, medium, font-size);
+          weight: map-deep-get($display-m, medium, font-weight);
+        }
+        line-height: map-deep-get($display-m, medium, line-height);
+        letter-spacing: map-deep-get($display-m, medium, letter-spacing);
+      }
+      &__breadcrumbs {
+        @include breadcrumbs(
+          $padding-y: 0,
+          $color: map-deep-get($color-primary, primary-500),
+          $font-size: map-deep-get($text-m, medium, font-size),
+          $line-height: map-deep-get($text-m, medium, line-height),
+          $active-color: map-deep-get($color-neutral, black, black-500),
+          $gap: 0.8rem,
+          $separator-size: 1.8rem
+        );
+      }
+    }
+    .title-right {
+      display: flex;
+      align-items: flex-start;
+      gap: 1.6rem;
+      .btn {
+        gap: 0.4rem;
+      }
+    }
+
+    .user-action {
+      display: flex;
+      gap: 1.6rem;
+
+      .btn {
+        gap: 0.4rem;
+      }
+    }
+
+    @include respond-above(md) {
+      grid-column: 1 / -1;
+    }
+  }
+  &-bottom {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+
+    .search-form {
+      flex: 0 0 32rem;
+      max-width: 100%;
+      @include search-component(
+        $search-width: 100%,
+        $padding: 0.8rem 1.2rem,
+        $gap: 0.4rem,
+        $border: 1px solid map-deep-get($color-neutral, gray, gray-100),
+        $background: map-deep-get($color-neutral, white),
+        $icon-color: map-deep-get($color-neutral, black, black-500),
+        $color: map-deep-get($color-neutral, gray, gray-400),
+        $input-height: 2.4rem,
+        $font-size: map-deep-get($text-m, regular, font-size),
+        $font-weight: map-deep-get($text-m, regular, font-weight),
+        $line-height: map-deep-get($text-m, regular, line-height),
+        $letter-spacing: map-deep-get($text-m, regular, letter-spacing)
+      );
+    }
+
+    .right {
+      display: flex;
+      gap: 1.6rem;
+
+      &__date-picker,
+      &__filter {
+        display: flex;
+        padding: 1rem 1.4rem;
+        align-items: center;
+        gap: 0.8rem;
+        border-radius: 8px;
+        border: 1px solid map-deep-get($color-neutral, gray, gray-100);
+        background: map-deep-get($color-neutral, white);
+
+        .icon-container {
+          @include icon-with-badge($with-badge: false, $icon-size: 2rem, $padding: 0);
+        }
+
+        .icon-text {
+          font-size: map-deep-get($text-m, medium, font-size);
+          font-weight: map-deep-get($text-m, medium, font-weight);
+          line-height: map-deep-get($text-m, medium, line-height);
+          letter-spacing: map-deep-get($text-m, medium, letter-spacing);
+        }
+      }
+    }
+  }
+}

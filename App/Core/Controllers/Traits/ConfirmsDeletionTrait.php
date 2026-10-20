@@ -19,7 +19,7 @@ trait ConfirmsDeletionTrait
                 $isAjax,
                 'No ' . strtolower($this->getLabel()) . ' selected.',
                 $redirectUrl,
-                FlashType::WARNING,
+                MessageType::WARNING,
                 HttpStatusCode::HTTP_BAD_REQUEST,
             );
         }
@@ -42,7 +42,7 @@ trait ConfirmsDeletionTrait
                 $isAjax,
                 $validationResult->getErrorMessage(),
                 $redirectUrl,
-                FlashType::DANGER,
+                MessageType::ERROR,
                 HttpStatusCode::HTTP_BAD_REQUEST,
             );
         }
@@ -111,7 +111,7 @@ trait ConfirmsDeletionTrait
                     true,
                     'Failed to generate deletion confirmation modal.',
                     $this->resolveRedirectUrl(),
-                    FlashType::DANGER,
+                    MessageType::ERROR,
                     HttpStatusCode::HTTP_INTERNAL_SERVER_ERROR,
                 );
             }

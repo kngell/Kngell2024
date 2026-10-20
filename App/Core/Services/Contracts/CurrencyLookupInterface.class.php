@@ -10,7 +10,11 @@ interface CurrencyLookupInterface
      *
      * @param int $currencyId
      *
-     * @return object|null A Currency entity object.
+     * @return Entity|null A Currency entity object.
      */
-    public function findCurrencyById(int $currencyId): ?object;
+    public function findCurrencyById(int $currencyId): ?Entity;
+
+    public function getActiveCurrencies(): array;
+
+    public function getDefaultCurrency(): ?Currency;
 }

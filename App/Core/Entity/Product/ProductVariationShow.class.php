@@ -24,6 +24,11 @@ class ProductVariationShow extends Entity implements TimestampableInterface
         ],
     ];
 
+    #[DisplayFormat(
+        obfuscate: true,
+        obfuscationStrategy: 'hashid',
+        nullPlaceholder: 'No ID',
+    )]
     #[EntityFieldId()]
     private int $id;
 

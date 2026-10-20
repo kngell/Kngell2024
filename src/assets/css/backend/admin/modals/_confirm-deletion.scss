@@ -10,12 +10,12 @@
   .deletion-options,
   .deletion-impact,
   .checkbox-section {
-    display: flex;
-    padding: 0.8rem 0.8rem;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.4rem;
-    align-self: stretch;
+    // display: flex;
+    // padding: 0.8rem 0.8rem;
+    // flex-direction: column;
+    // align-items: flex-start;
+    // gap: 0.4rem;
+    // align-self: stretch;
 
     .title {
       display: flex;
@@ -32,7 +32,9 @@
       border-bottom: 1px solid $gray-100;
     }
   }
-
+  .confirm-deletion-frm {
+    width: 100%;
+  }
   .entity-summary {
     .details {
       display: flex;
@@ -86,7 +88,7 @@
     }
   }
   .deletion-options {
-    .options {
+    .option {
       @include options-container;
       &-box {
         @include options-box;
@@ -141,7 +143,10 @@
       }
     }
   }
-
+  .checkbox-section {
+    margin-top: 1.6rem;
+    @include input-field((input, checkbox));
+  }
   // Responsive
   @include respond-below(md) {
     padding: 0.6rem 1.5rem;

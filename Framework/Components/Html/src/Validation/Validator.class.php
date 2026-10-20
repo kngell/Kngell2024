@@ -10,31 +10,25 @@ final class Validator implements ValidatorInterface
     private const bool DEFAULT_VALIDATE_ALL_FIELDS = false;
     private const bool DEFAULT_SKIP_MISSING_FIELDS = true;
 
+    private const array STRUCTURAL_KEYS = ['display', 'when', 'type'];
+
     private array $inputRules = [];
     private ?AbstractValidatorCreator $validatorCreator = null;
     private array $inputFields = [];
     private array $validatedData = [];
     private ?ValidationResult $lastResult = null;
-    private static FileSearchInterface $searchManager;
 
     public function __construct(
         private readonly ValidationConfig $config,
-        private readonly FileSearchInterface $file,
+        private readonly FormValidationRuleProcessor $ruleProcessor,
     ) {
-        self::$searchManager = $this->file;
     }
 
     public function validate(array $inputFields, string $rules, ?Model $model = null): ValidationResult
     {
-        try {
-            $this->initializeValidation($inputFields, $rules, $model);
-            $this->lastResult = $this->performValidation();
-            return $this->lastResult;
-        } catch (ValidationException $e) {
-            throw $e;
-        } catch (Throwable $th) {
-            throw ValidationException::rulesFileNotFound($rules);
-        }
+        $this->initializeValidation($inputFields, $rules, $model);
+        $this->lastResult = $this->performValidation();
+        return $this->lastResult;
     }
 
     public function validateLegacy(array $inputFields, string $rules, ?Model $model = null): array|bool
@@ -58,11 +52,9 @@ final class Validator implements ValidatorInterface
         if ($this->validatorCreator === null) {
             throw new LogicException('Validator creator not initialized. Call validate() first.');
         }
-
         if (!method_exists($this->validatorCreator, 'addCustomRule')) {
             throw new LogicException('Current validator creator does not support custom rules');
         }
-
         $this->validatorCreator->addCustomRule($ruleName, $validator);
     }
 
@@ -71,12 +63,21 @@ final class Validator implements ValidatorInterface
         $display = $fieldRules['display'] ?? $this->generateDisplayName($fieldName);
         $errors = [];
 
-        foreach ($fieldRules as $ruleName => $ruleValue) {
-            if (in_array($ruleName, ['display', 'when'], true)) {
+        foreach ($fieldRules as $ruleName => $ruleValueArray) {
+            if (in_array($ruleName, self::STRUCTURAL_KEYS, true)) {
                 continue;
             }
 
-            $error = $this->executeValidationRule($ruleName, $display, $value, $ruleValue, $fieldName);
+            $meta = RuleMetaConfig::fromArray($ruleValueArray);
+
+            $error = $this->executeValidationRule(
+                $ruleName,
+                $display,
+                $value,
+                $meta->ruleValue,
+                $fieldName,
+                $meta->message,
+            );
 
             if (is_string($error) && $error !== '') {
                 $errors[] = $error;
@@ -88,17 +89,7 @@ final class Validator implements ValidatorInterface
 
     private function initializeValidation(array $inputFields, string $ruleFileName, ?Model $model): void
     {
-        $rulesFile = $this->file->findFile(APP . 'Html', $ruleFileName . '.yaml')->getPathname();
-
-        if (!$rulesFile || !file_exists($rulesFile)) {
-            throw ValidationException::rulesFileNotFound($ruleFileName);
-        }
-
-        $this->inputRules = YamlFile::loadFile($rulesFile);
-
-        if (!is_array($this->inputRules)) {
-            throw ValidationException::invalidRulesFormat($ruleFileName);
-        }
+        $this->inputRules = $this->ruleProcessor->process($ruleFileName);
 
         $this->validatorCreator = ValidatorCreatorFactory::create(
             $ruleFileName,
@@ -140,7 +131,6 @@ final class Validator implements ValidatorInterface
                     break;
                 }
             } else {
-                // Store validated data for successful fields
                 $this->storeValidatedData($fieldName, $this->inputFields[$fieldName] ?? null);
             }
         }
@@ -201,23 +191,28 @@ final class Validator implements ValidatorInterface
         $errors = [];
         $display = $fieldRules['display'] ?? $this->generateDisplayName($fieldName);
         $inputValue = $this->inputFields[$fieldName] ?? null;
-        $customMessage = $fieldRules['custom_message'] ?? null;
-        $validationRules = $fieldRules;
-        unset($validationRules['display'], $validationRules['custom_message'], $validationRules['when']);
 
-        // Check validation groups
+        $validationRules = $fieldRules;
+        unset(
+            $validationRules['display'],
+            $validationRules['when'],
+            $validationRules['type'],
+        );
+
         if ($this->config->hasValidationGroups()) {
             $validationRules = $this->filterRulesByGroups($validationRules);
         }
 
-        foreach ($validationRules as $ruleName => $ruleValue) {
+        foreach ($validationRules as $ruleName => $ruleValueArray) {
+            $meta = RuleMetaConfig::fromArray($ruleValueArray);
+
             $error = $this->executeValidationRule(
                 $ruleName,
                 $display,
                 $inputValue,
-                $ruleValue,
+                $meta->ruleValue,
                 $fieldName,
-                $customMessage, // ✅ Pass custom message
+                $meta->message,
             );
 
             if ($error !== false && $error !== null && $error !== '') {
@@ -236,22 +231,33 @@ final class Validator implements ValidatorInterface
         return $errors;
     }
 
-    private function executeValidationRule(string $ruleName, string $display, mixed $inputValue, mixed $ruleValue, string $fieldName, ?string $customMessage = null): array|string|bool|null
-    {
+    private function executeValidationRule(
+        string $ruleName,
+        string $display,
+        mixed $inputValue,
+        mixed $ruleValue,
+        string $fieldName,
+        string $message,
+    ): array|string|bool|null {
         if ($this->validatorCreator === null) {
             throw ValidationException::validatorCreatorNotInitialized();
         }
 
         try {
-            return $this->validatorCreator->run($ruleName, $display, $inputValue, $ruleValue, $fieldName, $customMessage);
+            return $this->validatorCreator->run(
+                $ruleName,
+                $display,
+                $inputValue,
+                $ruleValue,
+                $fieldName,
+                $message,
+            );
         } catch (InvalidArgumentException $e) {
-            // Unknown rule - log and skip
             error_log("Unknown validation rule '{$ruleName}' for field '{$fieldName}': " . $e->getMessage());
             return null;
         } catch (ValidationException $e) {
             throw $e;
         } catch (Throwable $th) {
-            // System errors - log and return generic message
             error_log("Validation rule '{$ruleName}' failed for field '{$fieldName}': " . $th->getMessage());
             return $this->formatSystemError($display);
         }
@@ -347,22 +353,22 @@ final class Validator implements ValidatorInterface
         return $result;
     }
 
-    public static function create(?ValidationConfig $config = null): self
+    public static function create(ValidationConfig $config, FormValidationRuleProcessor $ruleProcessor): self
     {
-        return new self($config ?? self::createDefaultConfig(), self::$searchManager);
+        return new self($config ?? self::createDefaultConfig(), $ruleProcessor);
     }
 
-    public static function quick(): self
+    public static function quick(FormValidationRuleProcessor $ruleProcessor): self
     {
         return new self(new ValidationConfig(
             sanitizeInput: self::DEFAULT_SANITIZE,
             stopOnFirstError: true, // Override default
             validateAllFields: self::DEFAULT_VALIDATE_ALL_FIELDS,
             skipMissingFields: self::DEFAULT_SKIP_MISSING_FIELDS,
-        ), self::$searchManager);
+        ), $ruleProcessor);
     }
 
-    public static function withGroups(array $groups): self
+    public static function withGroups(array $groups, FormValidationRuleProcessor $ruleProcessor): self
     {
         return new self(new ValidationConfig(
             sanitizeInput: self::DEFAULT_SANITIZE,
@@ -370,17 +376,17 @@ final class Validator implements ValidatorInterface
             validateAllFields: self::DEFAULT_VALIDATE_ALL_FIELDS,
             skipMissingFields: self::DEFAULT_SKIP_MISSING_FIELDS,
             validationGroups: $groups,
-        ), self::$searchManager);
+        ), $ruleProcessor);
     }
 
-    public static function strict(): self
+    public static function strict(FormValidationRuleProcessor $ruleProcessor): self
     {
         return new self(new ValidationConfig(
             sanitizeInput: self::DEFAULT_SANITIZE,
             stopOnFirstError: self::DEFAULT_STOP_ON_ERROR,
             validateAllFields: true, // Override default
             skipMissingFields: false, // Override default
-        ), self::$searchManager);
+        ), $ruleProcessor);
     }
 
     public static function addGlobalCustomRule(string $ruleSet, string $ruleName, callable $validator): void

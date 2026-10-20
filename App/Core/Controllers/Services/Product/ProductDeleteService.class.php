@@ -6,11 +6,10 @@ class ProductDeleteService extends AbstractDeleteService
 {
     public function __construct(
         private ProductModel $model,
-        private readonly EventDispatcherInterface $dispatcher,
     ) {
     }
 
-    protected function findRecord(array $id): ?object
+    public function findRecord(array $id): ?Entity
     {
         $product = $this->model->getProductById($id['value'], $id['key']);
         if (!$product->isTracking()) {
@@ -20,28 +19,23 @@ class ProductDeleteService extends AbstractDeleteService
         return $product;
     }
 
-    protected function getLabel(): string
+    public function getLabel(): string
     {
         return DeletionLabel::PRODUCT->value;
     }
 
-    protected function getEventName(): string
+    public function getEventName(): string
     {
         return 'product.deleted';
     }
 
-    protected function getEventClassName(): ?string
-    {
-        return ProductEvent::class;
-    }
-
-    protected function resolveDisplayName(object $record): string
+    public function resolveDisplayName(object $record): string
     {
         /* @var Product $record */
         return $record->getName();
     }
 
-    protected function buildDeletionEvent(
+    public function buildDeletionEvent(
         EventDataDTO $dto,
     ): AbstractEvent {
         return new ProductEvent($dto);
@@ -53,25 +47,25 @@ class ProductDeleteService extends AbstractDeleteService
      *
      * @return QueryResult
      */
-    protected function performDelete(
+    public function performDelete(
         Entity $product,
         string $deleteOption,
     ): QueryResult {
         return $this->model->deleteEntity($product, $deleteOption);
     }
 
-    protected function getEntityManager(): mixed
+    public function getEntityManager(): mixed
     {
         return $this->model->getEntityManager();
     }
 
-    protected function clearModelState(): void
+    public function clearModelState(): void
     {
         $this->model->clearState();
     }
 
-    protected function getEventDispatcher(): ?EventDispatcherInterface
+    protected function getEventClassName(): ?string
     {
-        return $this->dispatcher;
+        return ProductEvent::class;
     }
 }

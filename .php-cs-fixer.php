@@ -95,7 +95,6 @@ $rules = [
     'single_line_after_imports' => true,
     'single_line_comment_style' => ['comment_types' => ['hash']],
     'single_quote' => true,
-    'space_after_semicolon' => true,
     'standardize_not_equals' => true,
     'switch_case_semicolon_to_colon' => true,
     'switch_case_space' => true,
@@ -214,7 +213,8 @@ $finder = Finder::create()
     ->name('*.php')
     ->notName('*.blade.php')
     ->ignoreDotFiles(true)
-    ->ignoreVCS(true);
+    ->ignoreVCS(true)
+    ->exclude(['vendor']);
 
 $config = new Config();
 

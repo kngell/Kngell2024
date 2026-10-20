@@ -21,6 +21,7 @@ class DefaultModelFactory implements ModelFactoryInterface
             'ids' => new ModelQueryIds($this->utils),
             'get' => new ModelQueryGet($this->utils),
             'count' => new ModelQueryCount($this->utils),
+            'lockForUpdate' => new ModelQueryLockForUpdate($this->utils),
 
             // Operation strategies
             'insert' => new ModelOperationInsert($this->utils, $this->md),
@@ -35,7 +36,7 @@ class DefaultModelFactory implements ModelFactoryInterface
     {
         $supported = [
             'all', 'one', 'find', 'first', 'last', 'page', 'get',
-            'insert', 'update', 'delete', 'count', 'ids',
+            'insert', 'update', 'delete', 'count', 'ids', 'lockForUpdate',
         ];
 
         return in_array($type, $supported);

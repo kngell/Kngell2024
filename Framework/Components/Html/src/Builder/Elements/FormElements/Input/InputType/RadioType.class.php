@@ -8,6 +8,12 @@ class RadioType extends AbstractInput
 
     protected function populateField(): void
     {
+        $strErrors = '';
+        if (isset($this->name) && $this->name !== '') {
+            $strErrors = $this->inputErrors($this->name);
+        }
+        $this->errorMessage = $strErrors;
+
         $submittedValue = $this->inputValue($this->name, $this->defaultValue ?? '');
         $radioValue = $this->value ?? '';
 

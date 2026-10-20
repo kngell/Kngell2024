@@ -1,6 +1,5 @@
 import BrowserLogger from "js/core/utils/BrowserLogger";
 import { getModalRegistry } from "js/components/Modals/ModalRegistry";
-import { getFlashChannel } from "js/components/FeedbackChannel/FlashManager";
 
 export default class BaseFormManager {
   constructor(options = {}) {
@@ -31,7 +30,7 @@ export default class BaseFormManager {
 
     this.formHandler = null;
     this.logger = new BrowserLogger(this.constructor.name);
-    this.flash = getFlashChannel(this.constructor.name);
+    this.feedbackService = null;
     this.modalRegistry = getModalRegistry();
     this._deletionModalPromise = null;
     this._isInitialized = false;
@@ -115,8 +114,7 @@ export default class BaseFormManager {
     const overrides = this.getDeletionModalConfig();
     this._deletionModalPromise = this.modalRegistry.getModal("deletion", {
       ...baseConfig,
-      ...overrides,
-      feedbackChannel: this.flash
+      ...overrides
     });
     return this._deletionModalPromise;
   }
@@ -170,6 +168,37 @@ export default class BaseFormManager {
         this.logger.error("Failed to load FormHandler");
         return;
       }
+
+      // ── Build feedback service ────────────────────────────────────
+      if (!this.feedbackService) {
+        const { default: TransportRegistry } = await import("js/core/feedback/TransportRegistry");
+        const { default: FeedbackService } = await import("js/core/feedback/FeedbackService");
+        const { default: InlineFlashTransport } =
+          await import("js/core/feedback/transports/InlineFlashTransport");
+        const { default: ToastTransport } =
+          await import("js/core/feedback/transports/ToastTransport");
+        const { default: SilentTransport } =
+          await import("js/core/feedback/transports/SilentTransport");
+
+        const registry = new TransportRegistry();
+        registry
+          .register(
+            new InlineFlashTransport({
+              selector: this.getFormSelector(),
+              containerClass: "flash-container",
+              ...(this.options.flash || {})
+            })
+          )
+          .register(new ToastTransport(this.options.notification || {}))
+          .register(new SilentTransport({ logger: this.logger }));
+
+        this.feedbackService = new FeedbackService(
+          this.options.feedbackPolicy || {},
+          null,
+          registry
+        );
+      }
+      // ── Build plugin + custom data processors (unchanged) ────────
       const pluginProcessors = [];
       this._pluginInstances.forEach((plugin) => {
         if (plugin.getDataProcessor) {
@@ -177,42 +206,37 @@ export default class BaseFormManager {
         }
       });
       const customDataProcessors = [...this.getCustomDataProcessors(), ...pluginProcessors];
+
       this.formHandler = new FormHandler(form, {
         rulesName: form.dataset.validationRules || this.getValidationRules(),
         enableRealTime: true,
         submissionMode: "ajax",
         ajaxHandler: true,
         processors: this.options.processors,
-        feedbackChannel: this.flash,
+        feedbackService: this.feedbackService, // ← new
         ajaxOptions: {
           timeout: 300000,
-          json: false,
-          contentType: false,
-          processData: false,
           headers: {
             "X-Requested-With": "XMLHttpRequest",
             Accept: "application/json"
           }
         },
         enableRedirectProcessor: true,
-        customDataProcessors: customDataProcessors,
+        customDataProcessors,
         onSuccess: (result, context) => {
           this._pluginInstances.forEach((plugin) => {
-            if (plugin.onFormSuccess) {
-              plugin.onFormSuccess(result, context);
-            }
+            if (plugin.onFormSuccess) plugin.onFormSuccess(result, context);
           });
           this.onSuccess(result, context);
         },
         onError: (error) => {
           this._pluginInstances.forEach((plugin) => {
-            if (plugin.onFormError) {
-              plugin.onFormError(error);
-            }
+            if (plugin.onFormError) plugin.onFormError(error);
           });
           this.onError(error);
         }
       });
+
       await this.formHandler.initialize();
     } catch (error) {
       this.logger.error("Failed to dynamically import FormHandler:", error);
@@ -221,21 +245,39 @@ export default class BaseFormManager {
   }
 
   async _initPlugins(form) {
+    this._initErrors = [];
+
     for (const pluginDef of this._plugins) {
       const PluginClass = pluginDef.class;
       const config = pluginDef.config;
+
+      if (typeof PluginClass !== "function") {
+        this._initErrors.push({
+          plugin: String(PluginClass),
+          error: new TypeError(`Plugin is not a constructor: ${PluginClass}`)
+        });
+        this.logger.error(`Plugin is not a constructor: ${PluginClass}`);
+        continue;
+      }
+
+      const name = PluginClass.name || "AnonymousPlugin";
+
       try {
-        if (typeof PluginClass !== "function") {
-          this.logger.error(`Plugin is not a constructor: ${PluginClass}`);
-          continue;
-        }
         const plugin = new PluginClass(form, config, this);
         await plugin.init();
         this._pluginInstances.set(plugin.constructor.name, plugin);
-        this.logger.debug(`Plugin "${plugin.constructor.name}" initialized`);
+        this.logger.debug(`Plugin "${name}" initialized`);
       } catch (error) {
-        this.logger.error(`Failed to initialize plugin:`, error);
+        this._initErrors.push({ plugin: name, error });
+        this.logger.error(`Failed to initialize plugin: ${name}`, error);
       }
+    }
+
+    if (this._initErrors.length > 0) {
+      this.logger.warn(
+        `${this.constructor.name} initializing with ${this._initErrors.length} plugin error(s)`,
+        { failed: this._initErrors.map((e) => e.plugin) }
+      );
     }
   }
 
@@ -261,14 +303,17 @@ export default class BaseFormManager {
 
   destroy() {
     this._pluginInstances.forEach((plugin) => {
-      if (plugin.destroy) {
-        plugin.destroy();
-      }
+      if (plugin.destroy) plugin.destroy();
     });
     this._pluginInstances.clear();
     this._plugins = [];
     this.formHandler?.destroy();
     this.formHandler = null;
+
+    // ── Tear down feedback service ────────────────────────────────
+    this.feedbackService?.registry?.destroy();
+    this.feedbackService = null;
+
     this._isInitialized = false;
     this.logger.debug(`${this.constructor.name} destroyed`);
   }

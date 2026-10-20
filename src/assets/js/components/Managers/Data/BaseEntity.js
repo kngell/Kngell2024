@@ -1,4 +1,3 @@
-// src/js/components/Managers/Data/BaseEntity.js
 import BrowserLogger from "js/core/utils/BrowserLogger";
 import PaginationManager from "js/components/List/PaginationManager.js";
 

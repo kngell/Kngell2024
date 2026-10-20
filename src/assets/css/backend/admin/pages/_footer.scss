@@ -32,7 +32,6 @@
 
   &__content-bis {
     width: 100%;
-
     @include form-tabs(
       "footer-page__content-bis",
       (
@@ -58,6 +57,9 @@
         )
       )
     );
+    .footer-page__content--columns {
+      flex-direction: column;
+    }
   }
   .footer-content {
     background-color: $background-neutral-secondary;
@@ -246,15 +248,11 @@
 }
 
 // ============================================
-// Tab Content
+// Tab Content - handled via form-tabs mixin (radio :checked), not .active
 // ============================================
 .tab-content {
   display: none;
   animation: fadeIn 0.3s ease;
-
-  &.active {
-    display: block;
-  }
 }
 
 @keyframes fadeIn {
@@ -329,6 +327,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(34rem, 1fr));
   gap: 1.6rem;
+  width: 100%;
 }
 
 .grid-item {

@@ -5,18 +5,18 @@ declare(strict_types=1);
 class ButtonElement extends AbstractHtmlElement implements HtmlAttributeProviderInterface
 {
     // ── Button-Specific Properties ──────────────────────────────────
-    private string $type = '';
+    private string $type;
     private bool $autofocus = false;
-    private string $command = '';
-    private string $commandfor = '';
-    private string $form = '';
-    private string $formaction = '';
-    private string $formenctype = '';
-    private string $formmethod = '';
+    private string $command;
+    private string $commandfor;
+    private string $form;
+    private string $formaction;
+    private string $formenctype;
+    private string $formmethod;
     private bool $formnovalidate = false;
-    private string $formtarget = '';
-    private string $popovertarget = '';
-    private string $popovertargetaction = '';
+    private string $formtarget;
+    private string $popovertarget;
+    private string $popovertargetaction;
 
     public function __construct(string $type = '')
     {

@@ -1,4 +1,3 @@
-// js/core/utils/CsrfHandler.js
 import AjaxHandler from "js/core/utils/AjaxHandler";
 import BrowserLogger from "js/core/utils/BrowserLogger";
 
@@ -12,58 +11,57 @@ export default class CsrfHandler {
     this.tokenInputName = options.tokenInputName || "csrfToken";
   }
 
+  // In CsrfHandler.js
 
-// In CsrfHandler.js
+  async refreshFormToken(form) {
+    try {
+      // Get form name from the form
+      const formNameInput = form?.querySelector('input[name="frm_name"]');
+      const formName = formNameInput ? formNameInput.value : null;
 
-async refreshFormToken(form) {
-  try {
-    // Get form name from the form
-    const formNameInput = form?.querySelector('input[name="frm_name"]');
-    const formName = formNameInput ? formNameInput.value : null;
+      // Send form name as GET parameter
+      const data = formName ? { frm_name: formName } : null;
+      const tokenResponse = await this.ajaxHandler.get(this.tokenEndpoint, data);
 
-    // Send form name as GET parameter
-    const data = formName ? { frm_name: formName } : null;
-    const tokenResponse = await this.ajaxHandler.get(this.tokenEndpoint, data);
+      if (tokenResponse && tokenResponse.token) {
+        const csrfToken = tokenResponse.token;
 
-    if (tokenResponse && tokenResponse.token) {
-      const csrfToken = tokenResponse.token;
+        // Update the specific form's CSRF token input
+        const tokenInputs = form.querySelectorAll(`input[name="${this.tokenInputName}"]`);
+        if (tokenInputs.length > 0) {
+          tokenInputs.forEach((input) => {
+            input.value = csrfToken;
+          });
+        } else {
+          const newInput = document.createElement("input");
+          newInput.type = "hidden";
+          newInput.name = this.tokenInputName;
+          newInput.value = csrfToken;
+          form.prepend(newInput);
+        }
 
-      // Update the specific form's CSRF token input
-      const tokenInputs = form.querySelectorAll(`input[name="${this.tokenInputName}"]`);
-      if (tokenInputs.length > 0) {
-        tokenInputs.forEach((input) => {
-          input.value = csrfToken;
+        // Update any other token-related inputs
+        form.querySelectorAll('input[type="hidden"]').forEach((input) => {
+          if (
+            input.name &&
+            (input.name.toLowerCase().includes("token") || input.name === this.tokenInputName)
+          ) {
+            input.value = csrfToken;
+          }
         });
-      } else {
-        const newInput = document.createElement("input");
-        newInput.type = "hidden";
-        newInput.name = this.tokenInputName;
-        newInput.value = csrfToken;
-        form.prepend(newInput);
+
+        window.csrfToken = csrfToken;
+        return true;
       }
 
-      // Update any other token-related inputs
-      form.querySelectorAll('input[type="hidden"]').forEach((input) => {
-        if (
-          input.name &&
-          (input.name.toLowerCase().includes("token") || input.name === this.tokenInputName)
-        ) {
-          input.value = csrfToken;
-        }
-      });
-
-      window.csrfToken = csrfToken;
-      return true;
+      // ✅ If no token in response, return false
+      this.logger.error("No token in refresh response");
+      return false;
+    } catch (error) {
+      this.logger.error("Error refreshing token:", error);
+      return false;
     }
-
-    // ✅ If no token in response, return false
-    this.logger.error("No token in refresh response");
-    return false;
-  } catch (error) {
-    this.logger.error("Error refreshing token:", error);
-    return false;
   }
-}
 
   isTokenMismatchError(response) {
     return response.status === 419 || response.code === "token_mismatch";

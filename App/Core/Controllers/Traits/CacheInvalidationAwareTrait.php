@@ -3,7 +3,6 @@
 declare(strict_types=1);
 /**
  * @method FlashInterface getFlash()
- * @method bool invalidateCache()
  */
 trait CacheInvalidationAwareTrait
 {
@@ -12,9 +11,9 @@ trait CacheInvalidationAwareTrait
         if ($this->getFlash()->consumeFlag(FlashFlagKey::INVALIDATE_CACHE)) {
             $this->logTiming('Cache invalidation flag detected');
 
-            $this->invalidateCacheEntry(
-                controller: $controllerClass,
-                method: $method,
+            $this->invalidateCache(
+                controllerClass: $controllerClass,
+                action: $method,
             );
 
             $this->logTiming('Cache invalidated for: ' . $controllerClass . '::' . $method);

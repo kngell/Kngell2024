@@ -8,19 +8,21 @@ class Flash implements FlashInterface
 
     protected const FLASH_KEY = 'flash_message';
     protected const INPUT_KEY = 'old_input';
-    protected const string FLAG_KEY = 'flag_key';
+    protected const FLAG_KEY = 'flag_key';
     protected const DEFAULT_DURATION = 5000;
 
     protected string $flashKey;
-    protected ?SessionInterface $session;
+    protected string $flagKey;
+    protected SessionInterface $session;
 
-    public function __construct(?SessionInterface $session = null, ?string $flashKey = null)
+    public function __construct(SessionInterface $session, ?string $flashKey = null, ?string $flagKey = null)
     {
         $this->session = $session;
         $this->flashKey = $flashKey ?? self::FLASH_KEY;
+        $this->flagKey = $flagKey ?? self::FLAG_KEY;
     }
 
-    public function getSessionObject(object $session): self
+    public function setSession(SessionInterface $session): self
     {
         $this->session = $session;
         return $this;
@@ -31,11 +33,9 @@ class Flash implements FlashInterface
     // ───────────────────────────────────────────────────────────
 
     /**
-     * Add a flash message. Multiple messages are appended (queue).
-     *
-     * @param string         $message
-     * @param FlashType|null $type
-     * @param array          $options {
+     * @param string           $message
+     * @param MessageType|null $type
+     * @param array|FeedbackOptions $options {
      *
      *     @var string|null $title         Optional bold title.
      *     @var int|null    $duration      Auto-dismiss in ms. null/0 = sticky.
@@ -44,17 +44,16 @@ class Flash implements FlashInterface
      *     @var array       $extra         Arbitrary metadata.
      * }
      */
-    public function add(string $message, ?FlashType $type = null, array|FlashOptions $options = []): void
+    public function add(string $message, ?MessageType $type = null, array|FeedbackOptions $options = []): void
     {
-        if ($options instanceof FlashOptions) {
+        if ($options instanceof FeedbackOptions) {
             $options = $options->toArray();
         }
-        $type = $type ?? FlashType::SUCCESS;
+        $type = $type ?? MessageType::SUCCESS;
 
-        // Sensible defaults per type
         $defaultDuration = match ($type) {
-            FlashType::DANGER => null,                    // errors stick by default
-            FlashType::WARNING => self::DEFAULT_DURATION,
+            MessageType::ERROR => null, // errors stick by default
+            MessageType::WARNING => self::DEFAULT_DURATION,
             default => self::DEFAULT_DURATION,
         };
 
@@ -72,7 +71,6 @@ class Flash implements FlashInterface
             'created_at' => time(),
         ];
 
-        // Append to queue (preserves multiple flashes across one request)
         $current = $this->session->exists($this->flashKey)
             ? (array) $this->session->get($this->flashKey)
             : [];
@@ -84,54 +82,56 @@ class Flash implements FlashInterface
 
     public function addFlag(FlashFlagKey $flag): void
     {
-        $flags = $this->session->exists(self::FLAG_KEY)
-            ? (array) $this->session->get(self::FLAG_KEY)
+        $flags = $this->session->exists($this->flagKey)
+            ? (array) $this->session->get($this->flagKey)
             : [];
 
         $flagValue = $flag->value;
         if (!in_array($flagValue, $flags, true)) {
             $flags[] = $flagValue;
-            $this->session->set(self::FLAG_KEY, $flags);
+            $this->session->set($this->flagKey, $flags);
         }
     }
 
     public function hasFlag(FlashFlagKey $flag): bool
     {
-        if (!$this->session->exists(self::FLAG_KEY)) {
+        if (!$this->session->exists($this->flagKey)) {
             return false;
         }
 
-        $flags = (array) $this->session->get(self::FLAG_KEY);
+        $flags = (array) $this->session->get($this->flagKey);
         return in_array($flag->value, $flags, true);
     }
 
+    /** @return array<int, string> */
     public function getAllFlags(): array
     {
-        if (!$this->session->exists(self::FLAG_KEY)) {
+        if (!$this->session->exists($this->flagKey)) {
             return [];
         }
-        return (array) $this->session->get(self::FLAG_KEY);
+        return array_values((array) $this->session->get($this->flagKey));
     }
 
     public function consumeFlag(FlashFlagKey $flag): bool
     {
-        if (!$this->session->exists(self::FLAG_KEY)) {
+        if (!$this->session->exists($this->flagKey)) {
             return false;
         }
 
-        $flags = (array) $this->session->get(self::FLAG_KEY);
+        $flags = (array) $this->session->get($this->flagKey);
         $flagValue = $flag->value;
         $found = in_array($flagValue, $flags, true);
 
         if ($found) {
-            $flags = array_values(array_filter($flags, function ($f) use ($flagValue) {
-                return $f !== $flagValue;
-            }));
+            $flags = array_values(array_filter(
+                $flags,
+                static fn ($f) => $f !== $flagValue,
+            ));
 
             if (empty($flags)) {
-                $this->session->delete(self::FLAG_KEY);
+                $this->session->delete($this->flagKey);
             } else {
-                $this->session->set(self::FLAG_KEY, $flags);
+                $this->session->set($this->flagKey, $flags);
             }
         }
 
@@ -151,9 +151,7 @@ class Flash implements FlashInterface
 
         $messages = (array) $this->session->flush($this->flashKey);
 
-        // Backward compatibility: support legacy single-message structure
-        // (when only ['message' => ..., 'type' => ...] was stored)
-        if (isset($messages['message']) && isset($messages['type'])) {
+        if ($this->isLegacyMessage($messages)) {
             $messages = [$this->normalizeLegacyMessage($messages)];
         }
 
@@ -173,7 +171,7 @@ class Flash implements FlashInterface
 
         $messages = (array) $this->session->get($this->flashKey);
 
-        if (isset($messages['message']) && isset($messages['type'])) {
+        if ($this->isLegacyMessage($messages)) {
             $messages = [$this->normalizeLegacyMessage($messages)];
         }
 
@@ -187,70 +185,74 @@ class Flash implements FlashInterface
     }
 
     // ───────────────────────────────────────────────────────────
-    // Generic per-key data (unchanged)
+    // Generic per-key data
     // ───────────────────────────────────────────────────────────
 
     public function addData(string $key, array $data = []): void
     {
-        if (!empty($data)) {
-            $this->session->set('data_' . $this->normalizeKey($key) . '_flash_data', $data);
-        }
+        $this->session->set($this->dataKey($key), $data);
     }
 
     public function peekData(string $key): ?array
     {
-        $uniqueKey = 'data_' . md5(trim($key));
-        return $this->session->get($uniqueKey . '_flash_data');
+        if (!$this->session->exists($this->dataKey($key))) {
+            return null;
+        }
+
+        $data = $this->session->get($this->dataKey($key));
+        return is_array($data) ? $data : null;
     }
 
-    public function getData(string $key): ?array
+    /** @return array<int|string, mixed> */
+    public function getData(string $key): array
     {
-        return $this->flush('data_' . $this->normalizeKey($key) . '_flash_data');
+        $data = $this->session->flush($this->dataKey($key));
+        return is_array($data) ? $data : [];
     }
 
     public function removeData(string $key): void
     {
-        $uniqueKey = 'data_' . md5(trim($key));
-        $this->session->delete($uniqueKey . '_flash_data');
+        $this->session->delete($this->dataKey($key));
     }
 
     public function hasData(string $key): bool
     {
-        $uniqueKey = 'data_' . md5(trim($key));
-        return $this->session->exists($uniqueKey . '_flash_data');
+        return $this->session->exists($this->dataKey($key));
     }
 
-    public function addFormData(string $formAction, array $postData = [], array $formErrors = [], array $fileData = []): void
-    {
-        $formKey = 'form_' . $this->normalizeKey($formAction);
+    // ───────────────────────────────────────────────────────────
+    // Form data
+    // ───────────────────────────────────────────────────────────
 
-        if (!empty($postData)) {
-            $this->session->set($formKey . '_values', $postData);
-        }
-        if (!empty($formErrors)) {
-            $this->session->set($formKey . '_errors', $formErrors);
-        }
-        if (!empty($fileData)) {
-            $this->session->set($formKey . '_files', $fileData);
-        }
+    public function addFormData(
+        string $formAction,
+        array $postData = [],
+        array $formErrors = [],
+        array $fileData = [],
+    ): void {
+        $formKey = $this->formKey($formAction);
+
+        $this->session->set($formKey . '_values', $postData);
+        $this->session->set($formKey . '_errors', $formErrors);
+        $this->session->set($formKey . '_files', $fileData);
     }
 
+    /** @return array{values: array, errors: array, files: array} */
     public function getFormData(string $formAction): array
     {
-        $formKey = 'form_' . $this->normalizeKey($formAction);
+        $formKey = $this->formKey($formAction);
 
         return [
-            'values' => $this->flush($formKey . '_values') ?? [],
-            'errors' => $this->flush($formKey . '_errors') ?? [],
-            'files' => $this->flush($formKey . '_files') ?? [],
+            'values' => $this->pullArray($formKey . '_values'),
+            'errors' => $this->pullArray($formKey . '_errors'),
+            'files' => $this->pullArray($formKey . '_files'),
         ];
     }
 
     public function flush(?string $key = null): array
     {
         $targetKey = $key ?? self::INPUT_KEY;
-        $data = $this->session->flush($targetKey);
-        return is_array($data) ? $data : [];
+        return $this->pullArray($targetKey);
     }
 
     public function getSession(): SessionInterface
@@ -259,26 +261,45 @@ class Flash implements FlashInterface
     }
 
     // ───────────────────────────────────────────────────────────
-    // Form data (unchanged)
-    // ───────────────────────────────────────────────────────────
-    private function normalizeKey(string $key): string
-    {
-        return md5(trim($key, " \t\n\r\0\x0B/" . DS));
-    }
-
-    // ───────────────────────────────────────────────────────────
     // Internal helpers
     // ───────────────────────────────────────────────────────────
+
+    private function pullArray(string $key): array
+    {
+        $data = $this->session->flush($key);
+        return is_array($data) ? $data : [];
+    }
+
+    private function dataKey(string $key): string
+    {
+        return 'data_' . $this->normalizeKey($key) . '_flash_data';
+    }
+
+    private function formKey(string $formAction): string
+    {
+        return 'form_' . $this->normalizeKey($formAction);
+    }
+
+    private function normalizeKey(string $key): string
+    {
+        return hash('xxh128', trim($key, " \t\n\r\0\x0B/" . DIRECTORY_SEPARATOR));
+    }
+
+    private function isLegacyMessage(array $data): bool
+    {
+        return !array_is_list($data)
+            && isset($data['message'], $data['type']);
+    }
+
     private function normalizeLegacyMessage(array $legacy): array
     {
-        $type = $legacy['type'] instanceof FlashType
+        $type = $legacy['type'] instanceof MessageType
             ? $legacy['type']->value
             : (string) $legacy['type'];
 
-        $duration = match ($type) {
-            FlashType::DANGER->value => null,
-            default => self::DEFAULT_DURATION,
-        };
+        $duration = $type === MessageType::ERROR->value
+            ? null
+            : self::DEFAULT_DURATION;
 
         return [
             'type' => $type,

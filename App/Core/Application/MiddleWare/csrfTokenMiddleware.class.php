@@ -78,7 +78,7 @@ class CsrfTokenMiddleware extends AbstractMiddleware implements MiddlewareInterf
         }
 
         $message = 'Security token mismatch. Your uploaded files have been preserved. Please try again.';
-        $this->flash->add($message, FlashType::DANGER);
+        $this->flash->add($message, MessageType::ERROR);
 
         $redirectUrl = $this->navigationHistory->getIntendedUrl();
         if ($request->isAjax()) {
@@ -86,7 +86,7 @@ class CsrfTokenMiddleware extends AbstractMiddleware implements MiddlewareInterf
                 isAjax: $request->isAjax(),
                 message: $message,
                 redirect: $referedUrl ?? $referedUrl,
-                flashType: FlashType::DANGER,
+                messageType: MessageType::ERROR,
                 statusCode: HttpStatusCode::HTTP_PAGE_EXPIRED_LARAVEL_FRAMEWORK,
                 extraData: [
                     'intended_route' => $request->getRequestedUri(),
@@ -131,9 +131,9 @@ class CsrfTokenMiddleware extends AbstractMiddleware implements MiddlewareInterf
             return false;
         }
 
-        if (!isset($data['frm_name']) || empty($data['frm_name'])) {
-            return false;
-        }
+        // if (!isset($data['frm_name']) || empty($data['frm_name'])) {
+        //     return false;
+        // }
 
         return $this->token->validate($data);
     }

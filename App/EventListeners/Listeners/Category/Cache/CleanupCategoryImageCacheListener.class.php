@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-class CleanupCategoryImageCacheListener extends AbstractSectionCacheCleanupListener
+class CleanupCategoryImageCacheListener extends AbstractImageCacheCleanupListener
 {
     public function __construct(
         ImageCacheFactory $imageCacheFactory,
@@ -24,7 +24,7 @@ class CleanupCategoryImageCacheListener extends AbstractSectionCacheCleanupListe
         return $payload['form_data']['image_url'] ?? null;
     }
 
-    protected function getCacheManager(): HtmlSectionCacheManager
+    protected function getCacheManager(): EntityCaching
     {
         return $this->categoryCacheFactory->create();
     }

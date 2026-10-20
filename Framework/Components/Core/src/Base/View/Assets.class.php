@@ -93,10 +93,6 @@ final readonly class Assets
         return $this->renderJsTag($jsFiles, $flag);
     }
 
-    /**
-     * CSS counterpart to getEntryJs(). Renders every stylesheet one or more entries
-     * need, deduplicated across entries.
-     */
     public function getEntryCss(array|string $entryNames): string
     {
         $entryNames = is_array($entryNames) ? $entryNames : [$entryNames];

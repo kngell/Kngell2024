@@ -595,7 +595,7 @@ $this->start('head'); ?>
                         </span>
                     </div>
                     <div class="product-card__image-container">
-                        <img src="../../../assets/img/ecommerce/image 8.png" alt="Iphone 14 Pro" class="image">
+                        <img src="../../../assets/img/ecommerce/image 6.png" alt="Iphone 14 Pro" class="image">
                     </div>
                     <div class="product-card__info">
                         <div class="product-card__info--text">

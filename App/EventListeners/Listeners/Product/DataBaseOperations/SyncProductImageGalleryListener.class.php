@@ -102,10 +102,6 @@ class SyncProductImageGalleryListener implements EventListenerInterface
         return $saveResult->hasChanged() ? $saveResult : $deleteResult;
     }
 
-    /**
-     * Filter out any non-string, empty, or whitespace-only URLs
-     * and re-index to maintain correct sort_order.
-     */
     private function sanitizeUrls(mixed $urls): array
     {
         if (!is_array($urls)) {

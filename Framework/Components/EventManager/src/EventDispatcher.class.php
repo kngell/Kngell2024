@@ -14,20 +14,31 @@ final class EventDispatcher implements EventDispatcherInterface
 
     public function notify(EventInterface $event, bool $debug = false): EventInterface
     {
-        $this->provider->assertEventExists($event->getName());
-
         foreach ($this->provider->getListenersForEvent($event) as ['callback' => $listenerClass]) {
             if ($event->isPropagationStopped()) {
                 break;
             }
 
-            $listener = $this->resolver->resolve($listenerClass);
-            $result = $listener->handle($event);
+            try {
+                $listener = $this->resolver->resolve($listenerClass);
+                $result = $listener->handle($event);
 
-            $event->addResult($listenerClass, $result);
+                $event->addResult($listenerClass, $result);
 
-            if ($debug) {
-                $this->log[$event->getName()][] = $result;
+                if ($debug) {
+                    $this->log[$event->getName()][] = $result;
+                }
+            } catch (Throwable $th) {
+                $event->addResult($listenerClass, $th);
+
+                error_log(sprintf(
+                    'EventDispatcher listener "%s" failed for event "%s": %s in %s:%d',
+                    $listenerClass,
+                    $event->getName(),
+                    $th->getMessage(),
+                    $th->getFile(),
+                    $th->getLine(),
+                ));
             }
         }
 

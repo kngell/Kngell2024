@@ -4,26 +4,29 @@ declare(strict_types=1);
 
 final class ListenerResolver implements ListenerResolverInterface
 {
-    /**
-     * @param ContainerInterface $container PSR-11 container
-     */
     public function __construct(private readonly ContainerInterface $container)
     {
     }
 
     public function resolve(string $class): EventListenerInterface
     {
-        if (!$this->container->has($class)) {
+        try {
+            $object = $this->container->get($class);
+        } catch (BaseNotFoundException $e) {
             throw new InvalidListenerException(
                 "No binding found in container for listener [$class].",
+                previous: $e,
             );
         }
 
-        $object = $this->container->get($class);
-
         if (!$object instanceof EventListenerInterface) {
             throw new InvalidListenerException(
-                "Class [$class] was resolved but does not implement EventListenerInterface.",
+                sprintf(
+                    'Class [%s] was resolved but does not implement %s (got %s).',
+                    $class,
+                    EventListenerInterface::class,
+                    get_debug_type($object),
+                ),
             );
         }
 

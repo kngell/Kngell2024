@@ -11,7 +11,7 @@
   },
   "Contact": {
     "link": "/contact/index",
-    "icon": "icon-email",
+    "icon": "icon-mail",
     "type": "regular"
   },
   "Product": {
@@ -22,7 +22,7 @@
       "class": ["product-icon"]
     },
     "icon-right": {
-      "name": "icon-arrow-down",
+      "name": "icon-chevron-down",
       "aria": "DropDown Items",
       "class": ["arrow-down", "rotated"]
     },
@@ -33,7 +33,49 @@
       "Add Product": "/admin/admin/product-add"
     }
   },
-
+  "Inventory": {
+    "type": "dropdown",
+    "icon-left": {
+      "name": "icon-inventory",
+      "aria": "Warehouse Icon",
+      "class": ["warehouse-icon"]
+    },
+    "icon-right": {
+      "name": "icon-chevron-down",
+      "aria": "DropDown Items",
+      "class": ["arrow-down", "rotated"]
+    },
+    "link": "",
+    "dropdown-items": {
+      "Stock Movement": "/admin/stock-event-page/index",
+      "Stock In (Receipt)": "/admin/stock-event-page/add/receipt",
+      "Stock Sales": "/admin/stock-event-list/index/sale",
+      "Stock Out (Sales)": "/admin/stock-event-page/add/sale",
+      "Transfers": "/admin/stock-event-list/index/transfer",
+      "Transfer": "/admin/stock-event-page/add/transfer",
+      "Adjustments": "/admin/stock-event-list/index/adjustment",
+      "Adjustments (add)": "/admin/stock-event-page/add/adjustment",
+      "Warehouse": {
+        "type": "dropdown",
+        "icon-left": {
+          "name": "icon-inventory",
+          "aria": "Warehouse Icon",
+          "class": ["warehouse-icon"]
+        },
+        "icon-right": {
+          "name": "icon-chevron-down",
+          "aria": "DropDown Items",
+          "class": ["arrow-down", "rotated"]
+        },
+        "link": "",
+        "dropdown-items": {
+          "Warehouse List": "/admin/warehouse-list/index",
+          "Add Warehouse": "/admin/warehouse-page/add",
+          "Warehouse Stock": "/admin/warehouse-page/stock"
+        }
+      }
+    }
+  },
   "Pages": {
     "type": "dropdown",
     "icon-left": {
@@ -42,25 +84,71 @@
       "class": ["page-icon"]
     },
     "icon-right": {
-      "name": "icon-arrow-down",
+      "name": "icon-chevron-down",
       "aria": "DropDown Items",
       "class": ["arrow-down", "rotated"]
     },
     "link": "",
     "dropdown-items": {
-      "Category New": "/admin/category-page/add",
-      "Category List": "/admin/category-list/index",
-      "Hero New": "/admin/content-block-page/add/hero_section",
-      "Hero List": "/admin/content-block-list/index/hero_section",
-      "Edit Hero": "/admin/content-block-page/*/edit/hero_section",
-      "Banner List": "/admin/content-block-list/index/small_banner",
-      "Small Banner": "/admin/content-block-page/add/small_banner",
-      "Edit Banner": "/admin/content-block-page/*/edit/small_banner",
-      "Big Banner": "/admin/content-block-page/add/big_banner",
-      "Big Banner List": "/admin/content-block-list/index/big_banner",
-      "Summer Banner New": "/admin/content-block-page/add/summer_banner",
-      "Summer Banner List": "/admin/content-block-list/index/summer_banner",
-      "Edit Summer Banner": "/admin/content-block/*/edit/summer_banner"
+      "Category": {
+        "type": "dropdown",
+        "icon-left": { "name": "icon-xxx", "aria": "Category", "class": ["icon-category"] },
+        "icon-right": { "name": "icon-chevron-right", "aria": "Right", "class": [] },
+        "link": "",
+        "dropdown-items": {
+          "New": "/admin/category-page/add",
+          "List": "/admin/category-list/index",
+          "Edit": "/admin/category-page/*/edit"
+        }
+      },
+      "Hero": {
+        "type": "dropdown",
+        "icon-left": { "name": "icon-xxx", "aria": "Hero", "class": [] },
+        "icon-right": { "name": "icon-chevron-down", "aria": "Drop", "class": [] },
+        "link": "",
+        "dropdown-items": {
+          "New": "/admin/content-block-page/add/hero_section",
+          "List": "/admin/content-block-list/index/hero_section",
+          "Edit": "/admin/content-block-page/*/edit/hero_section"
+        }
+      },
+      "Banner": {
+        "type": "dropdown",
+        "icon-left": { "name": "icon-xxx", "aria": "Hero", "class": [] },
+        "icon-right": { "name": "icon-chevron-down", "aria": "Drop", "class": [] },
+        "link": "",
+        "dropdown-items": {
+          "New": "/admin/content-block-page/add/small_banner",
+          "List": "/admin/content-block-list/index/small_banner",
+          "Edit": "/admin/content-block-page/*/edit/small_banner"
+        }
+      },
+      "Big Banner": {
+        "type": "dropdown",
+        "icon-left": { "name": "icon-xxx", "aria": "Hero", "class": [] },
+        "icon-right": { "name": "icon-chevron-down", "aria": "Drop", "class": [] },
+        "link": "",
+        "dropdown-items": {
+          "New": "/admin/content-block-page/add/big_banner",
+          "List": "/admin/content-block-list/index/big_banner"
+        }
+      },
+      "Summer Banner": {
+        "type": "dropdown",
+        "icon-left": { "name": "icon-xxx", "aria": "Hero", "class": [] },
+        "icon-right": { "name": "icon-chevron-down", "aria": "Drop", "class": [] },
+        "link": "",
+        "dropdown-items": {
+          "New": "/admin/content-block-page/add/summer_banner",
+          "List": "/admin/content-block-list/index/summer_banner",
+          "Edit": "/admin/content-block-page/*/edit/summer_banner"
+        }
+      },
+      "Footer Menu": {
+        "link": "/footer-page/index",
+        "icon": "icon-xxx",
+        "type": "regular"
+      }
     }
   },
   "Calendar": {
@@ -70,7 +158,7 @@
   },
   "Profile": {
     "link": "/admin/admin/calendar",
-    "icon": "icon-person",
+    "icon": "icon-user",
     "type": "regular"
   }
 }

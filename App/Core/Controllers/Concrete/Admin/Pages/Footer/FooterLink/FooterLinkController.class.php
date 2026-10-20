@@ -67,11 +67,20 @@ class FooterLinkController extends AbstractFooterPageController
     {
         $columnId = $this->request->get('column-filter');
 
-        if ($columnId === null || $columnId === 'all') {
+        if ($columnId === null || $columnId === '' || $columnId === 'all') {
             return null;
         }
-        $deobsfustaedId = $this->obfuscator->deobfuscate($columnId);
-        $columnId = $this->obfuscator->obfuscate($deobsfustaedId);
+
+        $deobfuscatedId = $this->obfuscator->deobfuscate($columnId);
+        if ($deobfuscatedId === null) {
+            // Deobfuscation failed (e.g. sanitized GET stripped `:`/`#`). ObfuscatorManager
+            // now handles `hashxxx`/`encxxx` fallback, so null here is a real invalid filter.
+            error_log(sprintf('FooterLinkController::createDTO failed to deobfuscate column-filter "%s"', $columnId));
+            return null;
+        }
+
+        // Re-obfuscate canonically (preserves strategy via deobfuscate fallback, avoids blind `hash:` reinsertion)
+        $columnId = $this->obfuscator->obfuscate($deobfuscatedId);
 
         if ($entity === null) {
             return new FooterLinkDTO(

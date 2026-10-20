@@ -15,11 +15,11 @@ class TokenResourceController extends Controller
         $data = $this->request->all();
         if ($isAjax) {
             $length = (int) GlobalKeys::CSRF_TOKEN_LENGTH->value;
-            $formName = $data['frm_name'] ?? null;
+            $formName = $data['frm_name'] ?? '';
             return $this->respondSuccess(
                 isAjax: $isAjax,
                 message: 'csrfToken provided',
-                flashType: FlashType::SUCCESS,
+                messageType: MessageType::SUCCESS,
                 extraData: [
                     'token' => $this->token->getCsrfHash($length, $formName),
                 ],

@@ -1,138 +1,74 @@
-import BaseFormManager from "js/components/Managers/BaseFormManager";
+import EntityFormManager from "js/components/Managers/EntityFormManager";
+import { initEntityFormManager } from "js/components/Managers/Initialization/initEntityFormManager";
 import ProductCard from "js/components/custom-select/product-card";
+import CustomSelectPlugin from "js/Plugins/CustomSelectPlugin";
 
-class ContentBlockMain extends BaseFormManager {
-  constructor(options = {}) {
-    super({
-      enableDropzone: true,
-      enableCustomSelect: true,
-      enableRadioOptions: true,
-      enableActionBar: true,
-      resetOnSuccess: options.resetOnSuccess || true,
-      resetCustomSelectsOnSuccess: true,
-      notificationContainerId: options.notificationContainerId || "content-block-notifications",
-      channelStrategy: "flash",
-      flashSelector: options.flashSelector || ".content-block__body",
-      flashConfig: {
-        durations: {
-          success: 3000,
-          error: 0,
-          warning: 5000,
-          info: 4000
-        },
-        containerClass: "flash-container"
-      },
-      notificationConfig: {
-        error: { permanent: true, duration: 8000 },
-        success: { permanent: false, duration: 3000 }
-      },
-      ...options
-    });
-  }
+let productCard = null;
 
-  getChannelStrategy() {
-    return this.options.channelStrategy;
-  }
+const config = {
+  entityKey: "content-block",
+  entityLabel: "Content Block",
+  validationRulesMatch: "contentBlock",
+  formIdSelector: "#content-block-frm",
+  validationRules: "contentBlockRules",
+  flash: { selector: ".content-block__body" },
 
-  getFlashSelector() {
-    return this.getFormSelector();
-  }
+  baseOptions: {
+    enableCustomSelect: true,
+    resetCustomSelectsOnSuccess: true
+  },
 
-  getDefaultNotificationContainerId() {
-    return "content-block-notifications";
-  }
+  hooks: {
+    afterConstruct: (manager) => {
+      manager.registerPlugin(CustomSelectPlugin, {
+        getCustomSelectConfigs: () => manager.getCustomSelectConfigs(),
+        resetOnSuccess: manager.options.resetCustomSelectsOnSuccess ?? true
+      });
+    },
 
-  getFormSelector() {
-    return 'form[data-validate="true"][data-validation-rules*="contentBlock"], form#content-block-frm';
-  }
-
-  getValidationRules() {
-    return "contentBlockRules";
-  }
-
-  getCustomSelectConfigs() {
-    return [
+    getCustomSelectConfigs: () => [
       {
         selector: ".input-field.custom-select",
-        dataSource: "/admin/content-block-search/load-products",
-        placeholder: "Search Product by name or SKU...",
-        fieldName: "product_id",
+        dataSource: "/admin/product-search/search",
+        placeholder: "Search by name or SKU...",
+        fieldName: "movements[0][product_id]",
         pageSize: 20,
         enableSearch: true,
         enableInfiniteScroll: true
       }
-    ];
-  }
+    ],
 
-  async initSpecificComponents() {
-    this.productCard = new ProductCard(".form-section.product-relationship .form-section__body", {
-      customSelectSelector: ".input-field.custom-select",
-      emptyTitle: "No product selected",
-      emptyMessage: "Select a product to view details"
-    });
-  }
+    // Wire ProductCard after form + plugins are ready. The two communicate
+    // purely through document-level custom events (`select:change`,
+    // `select:reset`, `select:request-reset`), so either can be used
+    // standalone without the other.
+    afterInit: () => {
+      productCard = new ProductCard(".form-section.product-relationship .form-section__body", {
+        customSelectSelector: ".input-field.custom-select",
+        fieldName: "product_id",
+        emptyTitle: "No product selected",
+        emptyMessage: "Select a product to view details"
+      });
+    },
 
-  getActionBarConfig() {
-    return {
-      addButtonSelector: ".btn-add-content-block",
-      deleteButtonSelector: ".btn-delete-content-block"
-    };
-  }
+    onSuccess: (result) => {
+      if (result?.operation === "insert") {
+        productCard?.clear();
+      }
+    },
 
-  onEntityDeleted(entityId, result) {
-    this.logger.success("Content Block deleted:", entityId);
-  }
-
-  onSuccess(result, context) {
-    this.logger.success("Content Block form submitted successfully");
-
-    if (this.options.resetOnSuccess && result.operation === "insert") {
-      this.formHandler?.form?.reset();
-      this.dropzoneInstances.forEach((dz) => dz.reset?.());
+    onDestroy: () => {
+      productCard?.destroy();
+      productCard = null;
     }
-  }
-
-  onBeforeDelete(context) {
-    this.logger.debug("Before deleting Content Block:", context);
-    return true;
-  }
-
-  updateProductDetails(product) {
-    const priceField = document.querySelector("#product-price");
-    const skuField = document.querySelector("#product-sku");
-
-    if (priceField) priceField.value = product.price;
-    if (skuField) skuField.value = product.sku;
-  }
-
-  clearProductDetails() {
-    const priceField = document.querySelector("#product-price");
-    const skuField = document.querySelector("#product-sku");
-
-    if (priceField) priceField.value = "";
-    if (skuField) skuField.value = "";
-  }
-
-  destroy() {
-    if (this.productCard) {
-      this.productCard.destroy();
-      this.productCard = null;
-    }
-    super.destroy();
-  }
-}
-
-const initContentBlockMain = () => {
-  if (!window.ContentBlockMainInstance) {
-    window.ContentBlockMainInstance = new ContentBlockMain();
-    window.ContentBlockMainInstance._init();
   }
 };
 
-if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", initContentBlockMain);
-} else {
-  initContentBlockMain();
+class ContentBlockMain extends EntityFormManager {
+  constructor(options = {}) {
+    super(config, options);
+  }
 }
 
+initEntityFormManager(ContentBlockMain, {}, "contentBlockMainInstance");
 export default ContentBlockMain;

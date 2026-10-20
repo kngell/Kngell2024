@@ -11,8 +11,6 @@ class QueryResultFetcher
     public function __construct(
         private PDOStatement $pdoStatement,
         private QueryResultConfig $config,
-        private QueryResultHydrator $hydrator,
-        private EntityFactoryInterface $entityFactory,
     ) {
     }
 

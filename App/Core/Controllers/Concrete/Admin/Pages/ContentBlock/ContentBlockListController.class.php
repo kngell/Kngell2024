@@ -6,6 +6,7 @@ final class ContentBlockListController extends Controller
     public function __construct(
         private readonly HtmlSectionPresentationService $presenter,
         private readonly ContentBlockModelFactory $modelFactory,
+        private readonly EntityMetaRegistry $entityMeta,
     ) {
         $this->layout(NavbarType::ADMIN);
     }
@@ -25,6 +26,7 @@ final class ContentBlockListController extends Controller
                 'factory' => new ContentBlockTableConfigFactory(
                     presenter: $this->presenter,
                     type: $type,
+                    entityMeta: $this->entityMeta,
                 ),
                 'adapter' => new ContentBlockPaginatedAdapter(
                     model: $this->modelFactory->createForType($blockType),

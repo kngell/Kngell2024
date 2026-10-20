@@ -55,7 +55,7 @@ class ProfileController extends Controller
             $this->flash->add('Changes saved!');
             return $this->redirect('/profile/show');
         }
-        $this->flash->add("An error occures. Please try again or <a href='/'>continue</a>", FlashType::WARNING);
+        $this->flash->add("An error occures. Please try again or <a href='/'>continue</a>", MessageType::WARNING);
         return $this->redirect('/profile/edit');
     }
 

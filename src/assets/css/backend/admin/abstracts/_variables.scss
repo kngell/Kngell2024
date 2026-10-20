@@ -4,35 +4,12 @@
 @use "functions" as *;
 @forward "css/globals/variables";
 
-// ========== STROKE WIDTH ==========
-$stroke-xs: map-deep-get($sizng-tokens, stroke-width, xs);
-$stroke-s: map-deep-get($sizng-tokens, stroke-width, s);
-$stroke-m: map-deep-get($sizng-tokens, stroke-width, m);
-$stroke-l: map-deep-get($sizng-tokens, stroke-width, l);
-
-// ========== BREAKPOINTS ==========
-$breakpoints: (
-  xs: 36rem,
-  // 576px
-  sm: 48rem,
-  // 768px
-  md: 62rem,
-  // 992px
-  lg: 75rem,
-  // 1200px
-  xl: 87.5rem,
-  // 1400px
-  xxl: 100rem // 1600px
-) !default;
-
-$breakpoints-short: $breakpoints !default;
 // RADIUS
 
 // ---------------------
 // BUTTONS
 // ---------------------
 
-// Sizes
 $button-sizes: (
   sm: (
     padding-y: 0.6rem,
@@ -40,9 +17,9 @@ $button-sizes: (
     icon-size: 1.4rem
   ),
   md: (
-    padding-y: 1rem,
-    padding-x: 1rem,
-    icon-size: 2rem
+    padding-y: 0.4rem,
+    padding-x: 0.4rem,
+    icon-size: 2.4rem
   ),
   md-small: (
     padding-y: 0.4rem,

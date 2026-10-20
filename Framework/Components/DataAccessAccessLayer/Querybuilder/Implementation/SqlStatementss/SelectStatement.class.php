@@ -37,6 +37,9 @@ class SelectStatement extends AbstractStatement
         $parts[] = $selectClause->build();
         $this->mergeChildState($selectClause);
         $parts[] = parent::build();
+        if (array_key_exists('forUpdate', $this->selectMap['select'])) {
+            $parts[] = $this->selectMap['select']['forUpdate'];
+        }
         $this->query = implode(' ', $parts);
         return $this->query;
     }

@@ -17,19 +17,35 @@ $input-field-config: (
   "border-radius": $radius-m,
   "shadow": $shadow-s,
 
-  // Colors
-  "background-neutral-primary": $background-neutral-primary,
+  // ============================================
+  // Colors — background family
+  // Naming convention: input-bg-color[-on-<state>]
+  // ============================================
+  "input-bg-color": $background-neutral-primary,
+  "input-bg-color-on-hover": $background-neutral-secondary,
   "background-neutral-secondary": $background-neutral-secondary,
-  "background-neutral-disabled": $background-neutral-disabled,
-  "background-brand-secondary": $background-brand-secondary,
-  "background-brand-tertiary": $background-brand-tertiary,
+  "input-bg-color-on-checked": $background-brand-primary,
+  "input-radio-dot-color": $border-brand-primary,
 
+  "background-neutral-disabled": $background-neutral-disabled,
+  "background-brand-tertiary": $background-brand-tertiary,
+  "background-brand-secondary": $background-brand-secondary,
+
+  // ============================================
+  // Colors — border family
+  // ============================================
+  "input-border-color-on-focus": $border-brand-primary,
+  "input-border-color-on-hover": $border-brand-primary,
+  "input-border-color-on-value": $primary-color,
+  "input-border-color-on-checked": $border-brand-primary,
   "border-neutral-primary": $border-neutral-primary,
   "border-neutral-secondary": $border-neutral-secondary,
-  "border-brand-primary": $border-brand-primary,
   "border-semantic-error": $border-semantic-error,
   "border-neutral-disabled": $border-neutral-disabled,
 
+  // ============================================
+  // Colors — text / icon
+  // ============================================
   "text-neutral-primary": $text-neutral-primary,
   "text-neutral-secondary": $text-neutral-secondary,
   "text-neutral-tertiary": $text-neutral-tertiary,
@@ -42,7 +58,7 @@ $input-field-config: (
   "icon-semantic-error": $icon-semantic-error,
 
   // Floating label
-  "floating-label-horizontal-padding": 0.4rem,
+  "floating-label-horizontal-padding": 0.8rem,
   "floating-label-vertical-padding": 0.2rem,
   "floating-label-border-radius": $radius-s,
 

@@ -2,11 +2,18 @@
 
 declare(strict_types=1);
 
-abstract class AbstractDeleteValidator
+abstract class AbstractDeleteValidator implements DeleteValidatorInterface
 {
+    protected ?BlockType $blockType = null;
+
     public function validate(array $id, ?string $blockType = null): DeletionValidatorResult
     {
         $result = new DeletionValidatorResult();
+
+        // Set block type if provided
+        if ($blockType !== null) {
+            $this->blockType = BlockType::tryFrom($blockType);
+        }
 
         if (empty($id)) {
             $result->addError($this->getLabel() . ' ID is required.');
@@ -17,7 +24,6 @@ abstract class AbstractDeleteValidator
 
         if (!$record) {
             $result->addError($this->getLabel() . ' not found.');
-
             return $result;
         }
 
@@ -25,7 +31,7 @@ abstract class AbstractDeleteValidator
         $result->setDisplayName($this->resolveDisplayName($record));
         $result->setDisplayImage($this->resolveDisplayImage($record));
 
-        if ($record->hasSoftDelete() && $record->isDeleted()) {
+        if ($record instanceof SoftDeletableInterface && $record->isDeleted()) {
             $result->addWarning(
                 $this->getLabel()
                 . ' is already deleted. This operation will have no effect.',
@@ -37,6 +43,11 @@ abstract class AbstractDeleteValidator
         $this->checkBusinessRules($id, $record, $result);
 
         return $result;
+    }
+
+    public function setBlockType(?BlockType $blockType = null): void
+    {
+        $this->blockType = $blockType;
     }
 
     abstract public function getEntityKeyfield(): ?string;
@@ -52,16 +63,13 @@ abstract class AbstractDeleteValidator
         return null;
     }
 
-    protected function populateMetadata(
-        Entity $record,
-        DeletionValidatorResult $result,
-    ): void {
+    protected function populateMetadata(Entity $record, DeletionValidatorResult $result): void
+    {
+        // Default: no metadata
     }
 
-    protected function checkBusinessRules(
-        array $id,
-        Entity $record,
-        DeletionValidatorResult $result,
-    ): void {
+    protected function checkBusinessRules(array $id, Entity $record, DeletionValidatorResult $result): void
+    {
+        // Default: no business rules
     }
 }

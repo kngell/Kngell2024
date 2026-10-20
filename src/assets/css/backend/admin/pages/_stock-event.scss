@@ -1,0 +1,180 @@
+@use "sass:color";
+@use "css/globals" as *;
+@use "css/backend/admin/abstracts" as *;
+
+$stock-form-gap: 1.6rem;
+
+/*--------------- STOCK MOVEMENT -------------*/
+.stock-event {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: flex-start;
+  gap: 2.4rem;
+  &__header {
+    @include page-header();
+  }
+  &__body {
+    width: 100%;
+    position: relative;
+    @include flash-message($namespace: "flash");
+    .stock-form {
+      width: 100%;
+      position: relative;
+      margin: 0 auto;
+      padding: 2.4rem;
+      background-color: $color-white;
+      border-radius: $radius-m;
+      box-shadow: $shadow-m;
+      @include input-field((select, textarea, custom-select));
+      .content-wrapper {
+        width: 100%;
+        position: relative;
+        &--left {
+          width: 60rem;
+        }
+
+        &--right {
+          flex: 1;
+          @include dropzone();
+        }
+      }
+      .movements-draft {
+        display: flex;
+        flex-direction: column;
+        gap: 1.6rem;
+        padding: 1.6rem;
+        background-color: $background-brand-tertiary;
+        border: 1px solid $border-brand-tertiary;
+        border-radius: $radius-m;
+        max-height: 50vh;
+        overflow-y: auto;
+        // ─── One draft row (add slot or committed) ─────────────
+        .movement-draft-row {
+          display: block;
+          padding: 0.8rem;
+          border-radius: $radius-s;
+          transition:
+            background-color 0.15s ease,
+            border-color 0.15s ease,
+            box-shadow 0.15s ease;
+
+          &.is-add-slot {
+            background: transparent;
+            border: 1px dashed $border-brand-tertiary;
+
+            .input-field__input,
+            .input-field__select {
+              background-color: transparent;
+            }
+
+            .input-field__custom-select .text.placeholder {
+              color: $text-neutral-tertiary;
+            }
+
+            .movement-draft-row__action {
+              color: $icon-brand-primary;
+              border-color: $border-brand-primary;
+
+              &:hover:not(:disabled) {
+                background-color: $background-brand-primary;
+                color: $text-brand-inverse;
+                border-color: $background-brand-primary;
+              }
+            }
+          }
+          &.is-committed {
+            background-color: $background-neutral-secondary;
+            border: 1px solid transparent;
+
+            .movement-draft-row__action {
+              color: $icon-neutral-tertiary;
+              border-color: $border-neutral-primary;
+
+              &:hover:not(:disabled) {
+                color: $icon-semantic-error;
+                border-color: $border-semantic-error;
+                background-color: $background-semantic-error-subtle;
+              }
+            }
+          }
+          // ─── Active state (any field focused) ───────────────
+          &.is-committed:focus-within {
+            border-color: $border-brand-primary;
+            box-shadow: 0 0 0 3px color.change($background-brand-primary, $alpha: 0.12);
+          }
+          // Action button (+ / ×) — base shape
+          &__action {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 4rem;
+            height: 4rem;
+            padding: 0;
+            border-radius: $radius-s;
+            border: 1px solid $border-neutral-primary;
+            background-color: $background-neutral-primary;
+            cursor: pointer;
+            transition:
+              background-color 0.15s ease,
+              border-color 0.15s ease,
+              color 0.15s ease;
+
+            .icon {
+              width: 2rem;
+              height: 2rem;
+              fill: currentColor;
+            }
+          }
+
+          .receive-movement-row__actions {
+            display: flex;
+            align-items: flex-end;
+            justify-content: flex-end;
+            height: 100%;
+          }
+        }
+      }
+      .receive-movements-list {
+        .table {
+          @include table(
+            (
+              cell-padding: 1rem,
+              // table-bg-color: red
+            )
+          );
+        }
+      }
+    }
+  }
+  &__tabs {
+    @include tabs(
+      $variant: cards,
+      $ids: (
+        tab-header,
+        tab-movements,
+        tab-quality,
+        // tab-additional
+      ),
+      $content-styles: (
+        display: flex,
+        flex-direction: row,
+        flex-wrap: wrap,
+        gap: 2.4rem,
+        width: 100%
+      )
+    );
+    &-content {
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+      align-items: center;
+      gap: 1.6rem;
+    }
+  }
+
+  &__footer {
+    @include page-footer();
+  }
+}

@@ -52,7 +52,7 @@ class UserCartOperationController extends Controller
                         isAjax: true,
                         message: 'Cart is now empty',
                         redirect: $this->getRedirectUrl(),
-                        flashType: FlashType::SUCCESS,
+                        messageType: MessageType::SUCCESS,
                         extraData: [
                             'empty' => true,
                             'content' => $this->cartEmpty->build()->generate(),
@@ -61,7 +61,7 @@ class UserCartOperationController extends Controller
                     );
                 }
 
-                $this->flash->add('Cart is now empty', FlashType::INFO);
+                $this->flash->add('Cart is now empty', MessageType::INFO);
                 return $this->redirect($this->getRedirectUrl());
             }
 
@@ -75,7 +75,7 @@ class UserCartOperationController extends Controller
                     isAjax: true,
                     message: 'Cart updated',
                     redirect: $this->getRedirectUrl(),
-                    flashType: FlashType::SUCCESS,
+                    messageType: MessageType::SUCCESS,
                     extraData: [
                         'empty' => false,
                         'cartItems' => $cartItems,
@@ -87,7 +87,7 @@ class UserCartOperationController extends Controller
             }
 
             // ─── Non-AJAX Response ──────────────────────────────
-            $this->flash->add('Cart updated', FlashType::SUCCESS);
+            $this->flash->add('Cart updated', MessageType::SUCCESS);
             return $this->redirect($this->getRedirectUrl());
         } catch (Exception $e) {
             $this->logger->error('Update down error: ' . $e->getMessage());
@@ -140,7 +140,7 @@ class UserCartOperationController extends Controller
                         isAjax: true,
                         message: 'Cart is now empty',
                         redirect: $this->getRedirectUrl(),
-                        flashType: FlashType::SUCCESS,
+                        messageType: MessageType::SUCCESS,
                         extraData: [
                             'empty' => true,
                             'content' => $this->cartEmpty->build()->generate(),
@@ -149,7 +149,7 @@ class UserCartOperationController extends Controller
                     );
                 }
 
-                $this->flash->add('Cart is now empty', FlashType::INFO);
+                $this->flash->add('Cart is now empty', MessageType::INFO);
                 return $this->redirect($this->getRedirectUrl());
             }
 
@@ -163,7 +163,7 @@ class UserCartOperationController extends Controller
                     isAjax: true,
                     message: 'Cart updated',
                     redirect: $this->getRedirectUrl(),
-                    flashType: FlashType::SUCCESS,
+                    messageType: MessageType::SUCCESS,
                     extraData: [
                         'empty' => false,
                         'cartItems' => $cartItems,
@@ -175,7 +175,7 @@ class UserCartOperationController extends Controller
             }
 
             // ─── Non-AJAX Response ──────────────────────────────
-            $this->flash->add('Cart updated', FlashType::SUCCESS);
+            $this->flash->add('Cart updated', MessageType::SUCCESS);
             return $this->redirect($this->getRedirectUrl());
         } catch (Exception $e) {
             $this->logger->error('Update up error: ' . $e->getMessage());
@@ -215,7 +215,7 @@ class UserCartOperationController extends Controller
                         isAjax: true,
                         message: 'Cart is now empty',
                         redirect: $this->getRedirectUrl(),
-                        flashType: FlashType::SUCCESS,
+                        messageType: MessageType::SUCCESS,
                         extraData: [
                             'empty' => true,
                             'content' => $this->cartEmpty->build()->generate(),
@@ -224,7 +224,7 @@ class UserCartOperationController extends Controller
                     );
                 }
 
-                $this->flash->add('Cart is now empty', FlashType::INFO);
+                $this->flash->add('Cart is now empty', MessageType::INFO);
                 return $this->redirect($this->getRedirectUrl());
             }
 
@@ -238,7 +238,7 @@ class UserCartOperationController extends Controller
                     isAjax: true,
                     message: 'Item removed from cart',
                     redirect: $this->getRedirectUrl(),
-                    flashType: FlashType::SUCCESS,
+                    messageType: MessageType::SUCCESS,
                     extraData: [
                         'empty' => false,
                         'cartItems' => $cartItems,
@@ -250,7 +250,7 @@ class UserCartOperationController extends Controller
             }
 
             // ─── Non-AJAX Response ──────────────────────────────
-            $this->flash->add('Item removed from cart', FlashType::SUCCESS);
+            $this->flash->add('Item removed from cart', MessageType::SUCCESS);
             return $this->redirect($this->getRedirectUrl());
         } catch (Exception $e) {
             $this->logger->error('Remove item error: ' . $e->getMessage());

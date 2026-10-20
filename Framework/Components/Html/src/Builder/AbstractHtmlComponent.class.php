@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 abstract class AbstractHtmlComponent
 {
+    use ResettableTrait;
     use HtmlAttributesTrait;
     use AriaAttributesTrait;
     use EventAttributesTrait;
@@ -16,11 +17,14 @@ abstract class AbstractHtmlComponent
     protected string $tag = '';
     protected null|string|int $content = null;
     protected bool $contentUp = true;
-    protected CollectionInterface $children;
+    protected array $formErrors = [];
+    protected array $formValues = [];
+    protected ?HtmlFormState $htmlState = null;
+    protected string $errorMessage = '';
 
     public function __construct(protected ?TranslatorServiceInterface $translator = null)
     {
-        $this->children = new Collection();
+        $this->ensureState();
     }
 
     public function setParent(?self $parent): void
@@ -56,22 +60,48 @@ abstract class AbstractHtmlComponent
         return $this;
     }
 
+    public function errorMessage(string $errorMessage): static
+    {
+        $this->errorMessage = $errorMessage;
+        return $this;
+    }
+
     public function getContent(): null|string|int
     {
         return $this->content;
     }
 
-    public function htmlBlock(?string $htmlBlock = null): HtmlBlockElement
-    {
-        return new HtmlBlockElement($htmlBlock ?? '');
-    }
-
-    public function text(?string $text = null): HtmlTextElement
-    {
-        return new HtmlTextElement($text ?? '');
-    }
-
     abstract public function generate(): string;
+
+    public function mergeChildState(AbstractHtmlComponent $child): void
+    {
+    }
+
+    /**
+     * @param null|string|int $content
+     *
+     * @return static
+     */
+    public function setContent(null|string|int $content): static
+    {
+        $this->content = $content;
+
+        return $this;
+    }
+
+    protected function initializeWithDependencies(HtmlFormState $state): void
+    {
+        $this->htmlState = $state;
+        $this->formValues = $state->formValues;
+        $this->formErrors = $state->formErrors;
+    }
+
+    protected function prepareChild(AbstractHtmlComponent $child): void
+    {
+        if (method_exists($child, 'initializeWithDependencies')) {
+            $child->initializeWithDependencies($this->getHtmlState());
+        }
+    }
 
     protected function inputClassStyle(string $type = '', bool $isError = false): void
     {
@@ -95,18 +125,66 @@ abstract class AbstractHtmlComponent
         return $this->translator ? $this->translator->translate($key, $parameters) : $key;
     }
 
+    protected function findAncestorWithToken(AbstractHtmlComponent $start, string $token): ?AbstractHtmlComponent
+    {
+        $cur = $start->getParent();
+        while ($cur !== null) {
+            if (method_exists($cur, 'hasClassToken') && $cur->hasClassToken($token)) {
+                return $cur;
+            }
+            $cur = $cur->getParent();
+        }
+        // Also check start itself if it is the container
+        if (method_exists($start, 'hasClassToken') && $start->hasClassToken($token)) {
+            return $start;
+        }
+        return null;
+    }
+
+    protected function findAncestorWithTagInstance(AbstractHtmlComponent $start, string $token): ?AbstractHtmlComponent
+    {
+        $cur = $start->getParent();
+        while ($cur !== null) {
+            if ($cur instanceof $token) {
+                return $cur;
+            }
+            $cur = $cur->getParent();
+        }
+        // Also check start itself if it is the container
+        if ($start instanceof $token) {
+            return $start;
+        }
+        return null;
+    }
+
+    protected function findDescendantWithToken(AbstractHtmlComponent $root, string $token): ?AbstractHtmlComponent
+    {
+        if (!property_exists($root, 'children') || !$root->children instanceof CollectionInterface) {
+            return null;
+        }
+        foreach ($root->children as $child) {
+            if (method_exists($child, 'hasClassToken') && $child->hasClassToken($token)) {
+                return $child;
+            }
+            if ($child instanceof self) {
+                $found = $this->findDescendantWithToken($child, $token);
+                if ($found !== null) {
+                    return $found;
+                }
+            }
+        }
+        return null;
+    }
+
     protected function populateField(): void
     {
+        if (!$this->populateValue) {
+            return;
+        }
         $strErrors = '';
         if (isset($this->name) && $this->name !== '') {
             $strErrors = $this->inputErrors($this->name);
             $this->value = $this->inputValue($this->name, $this->value ?? '');
-
-            if ($this instanceof SelectElement && $this->value && isset($this->children)) {
-                foreach ($this->children as $child) {
-                    $child->defaultValue($this->value);
-                }
-            }
         }
         $this->errorMessage = $strErrors;
     }
@@ -116,8 +194,9 @@ abstract class AbstractHtmlComponent
         $errorStr = '';
         $isError = false;
 
-        if (!empty($this->formErrors) && array_key_exists($name, $this->formErrors)) {
-            foreach ($this->formErrors[$name] as $error) {
+        $errors = $this->currentFormErrors();
+        if (!empty($errors) && array_key_exists($name, $errors)) {
+            foreach ($errors[$name] as $error) {
                 $errorStr .= is_array($error) ? implode(', ', $error) : $error;
             }
             $isError = true;

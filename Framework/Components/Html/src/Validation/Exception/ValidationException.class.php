@@ -14,6 +14,7 @@ class ValidationException extends Exception
     public const VALIDATION_FAILED = 1004;
     public const VALIDATOR_NOT_INITIALIZED = 1005;
     public const INVALID_RULE_CONFIGURATION = 1006;
+    public const RULES_FILE_AMBIGUOUS = 1007;
 
     public function __construct(
         string $message = '',
@@ -29,6 +30,22 @@ class ValidationException extends Exception
         return $this->validationResult;
     }
 
+    public function isValidationFailure(): bool
+    {
+        return $this->code === self::VALIDATION_FAILED && $this->validationResult !== null;
+    }
+
+    public function isConfigurationError(): bool
+    {
+        return in_array($this->code, [
+            self::RULES_FILE_NOT_FOUND,
+            self::RULES_FILE_AMBIGUOUS,
+            self::INVALID_RULES_FORMAT,
+            self::VALIDATOR_CREATOR_NOT_FOUND,
+            self::INVALID_RULE_CONFIGURATION,
+        ], true);
+    }
+
     public static function rulesFileNotFound(string $filename): self
     {
         return new self(
@@ -37,11 +54,23 @@ class ValidationException extends Exception
         );
     }
 
-    public static function invalidRulesFormat(string $filename): self
-    {
+    public static function invalidRulesFormat(
+        string $filename,
+        ?Throwable $previous = null,
+    ): self {
         return new self(
             "Invalid validation rules format in file: {$filename}",
             self::INVALID_RULES_FORMAT,
+            $previous,
+        );
+    }
+
+    public static function rulesFileAmbiguous(string $rulesFileName, ?Throwable $previous = null): self
+    {
+        return new self(
+            sprintf('Multiple rules files found for "%s".', $rulesFileName),
+            self::RULES_FILE_AMBIGUOUS,
+            $previous,
         );
     }
 
@@ -86,20 +115,5 @@ class ValidationException extends Exception
             null,
             $result,
         );
-    }
-
-    public function isValidationFailure(): bool
-    {
-        return $this->code === self::VALIDATION_FAILED && $this->validationResult !== null;
-    }
-
-    public function isConfigurationError(): bool
-    {
-        return in_array($this->code, [
-            self::RULES_FILE_NOT_FOUND,
-            self::INVALID_RULES_FORMAT,
-            self::VALIDATOR_CREATOR_NOT_FOUND,
-            self::INVALID_RULE_CONFIGURATION,
-        ], true);
     }
 }

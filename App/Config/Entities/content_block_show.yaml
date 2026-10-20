@@ -1,0 +1,61 @@
+plural: content_block_shows
+displayName: Content Block Show
+basePath: /admin/content-block-page
+
+cache:
+  folder: content_block
+  subFolder: content_block_show
+  pageTtl: 3600
+  entityTtl: 3600
+
+crud:
+  validator: ContentBlockDeleteValidator
+  linksEnum: ContentBlockLinks
+  eventClass: ContentBlockEvent
+  validationRules: contentBlockRules
+  modelClass: ContentBlockShowModel
+
+form:
+  title: Content Block Show Manager
+  breadcrumbs: [Dashboard, Content, Block Shows]
+  formId: content-block-show-form__id
+  formName: content-block-show-frm
+  formClass: [content-block-show-frm]
+  formContainerClass: [content-block-show__body]
+  footerClass: [content-block-show__footer]
+  template: /main_form
+  submitText: Save Block Show
+  submitIcon: icon-save
+  showProgressBar: false
+  displayKey: mainForm
+  defaultInputLayoutName: input
+  defaultSectionIcon: icon-blocks
+  customAttributes:
+    data-validate: "true"
+    data-form-type: content_block_show
+  assets:
+    js:
+      - js/librairies/librairy
+      - js/backend/main/main
+    css:
+      - css/librairies/librairy
+      - css/backend/admin/admin
+    sectionClass: content_block_show
+
+table:
+  caption: Content block shows.
+  assets:
+    js:
+      - js/librairies/librairy
+      - js/backend/main/main
+      - js/backend/pages/table-list
+    css:
+      - css/librairies/librairy
+      - css/backend/admin/admin
+      - css/backend/admin/pages/table-list
+    sectionClass: content_block_show
+
+adapter:
+  sort:
+    created_at: DESC
+  searchFields: [title, type]

@@ -1,0 +1,27 @@
+@use "css/globals/variables" as *;
+
+// =====================================================
+// TABS ACTIVE — TEXT
+// Text darkens + centered underline sized to the label content
+// =====================================================
+
+@mixin tabs-active-text {
+  background: none;
+  box-shadow: none;
+  position: relative;
+  display: inline-block;
+
+  .tab__text {
+    color: $color-black;
+  }
+
+  &::after {
+    content: "";
+    display: block;
+    margin: 2px auto 0;
+    width: 100%;
+    height: 2px;
+    background: $color-black;
+    border-radius: 1px;
+  }
+}

@@ -18,7 +18,7 @@ class CheckoutController extends Controller
     public function index(): Response|string
     {
         if ($this->session->get(GlobalKeys::ORDER_ID->value) === null) {
-            return new RedirectResponse('/cart', HttpStatusCode::HTTP_SEE_OTHER->value);
+            return $this->redirect('/cart');
         }
 
         $this->pageTitle('Checkout');

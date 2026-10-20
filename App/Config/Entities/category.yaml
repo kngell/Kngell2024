@@ -1,0 +1,110 @@
+# Category entity — single source of truth.
+#
+# Contains:
+#   - identity / display    (top-level)
+#   - cache                 (cache: block)
+#   - CRUD wiring           (crud: block)
+#   - form data             (form: block)
+#   - table data            (table: block)
+#   - adapter data          (adapter: block)
+#
+# Class references are bare class names (classmap autoloading).
+# Fields omitted under `crud` fall back to generic implementations.
+
+plural: categories
+displayName: Category
+basePath: /admin/category-page
+
+# ─── Cache ──────────────────────────────────────────────────────
+cache:
+  folder: category
+  subFolder: category_section
+  pageTtl: 3600
+  entityTtl: 3600
+
+# ─── CRUD wiring ────────────────────────────────────────────────
+crud:
+  validator: CategoryDeleteValidator
+  deleteService: CategoryDeleteService
+  saveService: CategorySaveService
+  linksEnum: CategoryLinks
+  eventClass: CategoryEvent
+  validationRules: categoryRules
+  modelClass: CategoryModel
+  businessRules:
+    - "CategoryDeleteValidator::checkBusinessRules"
+
+  # Generic-path overrides — omit to use the generic class.
+  # formFactory: CategoryFormConfigFactory   # (implicit for now)
+  tableFactory: CategoryTableConfigFactory
+  # adapterClass: CategoryPaginatedAdapter   # ← omitted to use PaginatedAdapter
+
+# ─── Form ───────────────────────────────────────────────────────
+form:
+  title: Category Manager
+  breadcrumbs: [Dashboard, Pages, Category]
+  sectionEnum: CategorySection
+
+  formId: category-form__id
+  formName: category-frm
+  formClass: [category-frm]
+  headerClass: [category__header]
+  headerClassTop: [category__header-top]
+  headerClassBottom: [category__header-bottom]
+  bodyClass: [category__body]
+  footerClass: [category__footer]
+  template: /main_form
+  submitText: Save Category
+  submitIcon: icon-save
+  showProgressBar: true
+  displayKey: mainForm
+  defaultInputLayoutName: input
+  defaultSectionIcon: icon-edit
+
+  customAttributes:
+    data-validate: "true"
+    data-validation-rules: categoryRules
+    data-form-type: category
+
+  assets:
+    js:
+      - js/librairies/librairy
+      - js/backend/main/main
+      - js/backend/pages/category-main
+    css:
+      - css/librairies/librairy
+      - css/backend/admin/admin
+      - css/backend/admin/pages/category
+      - css/backend/admin/pages/confirm-deletion
+    sectionClass: category
+
+# ─── Table ──────────────────────────────────────────────────────
+table:
+  caption: >-
+    This table lists categories with their name, images, content,
+    navigation, and actions.
+  assets:
+    js:
+      - js/librairies/librairy
+      - js/backend/main/main
+      - js/backend/pages/table-list
+    css:
+      - css/librairies/librairy
+      - css/backend/admin/admin
+      - css/backend/admin/pages/table-list
+      - css/backend/admin/pages/confirm-deletion
+    sectionClass: category
+  headerClass: [table-list__header]
+  headerClassTop: [table-list__header-top]
+  headerClassBottom: [table-list__header-bottom]
+  bodyClass: [table-list__body]
+  footerClass: [table-list__footer]
+
+# ─── Adapter ────────────────────────────────────────────────────
+adapter:
+  sort:
+    order_index: ASC
+    name: ASC
+  searchFields: [name, slug]
+  extraConditions:
+    - { column: parent_id, op: is_null }

@@ -1,6 +1,10 @@
 import BrowserLogger from "js/core/utils/BrowserLogger";
 import Validator from "js/core/validation/Validator";
 import RealTimeValidator from "./RealTimeValidator";
+import {
+  flattenToBracketNotation,
+  treeToFormData
+} from "js/core/validation/Utils/serializeFormTree";
 
 const logger = new BrowserLogger("FormValidator");
 
@@ -83,6 +87,10 @@ export default class FormValidator {
           logger.debug("Validation failed - errors already displayed to user");
         } else {
           logger.error("Form submission error:", error);
+          // Only dispatch if processAjaxResult didn't already dispatch.
+          // Errors that bubble up before the Ajax call reaches processAjaxResult
+          // (network failures, serialization errors, etc.) need this dispatch.
+          if (error._alreadyDispatched) return;
           this.form.dispatchEvent(
             new CustomEvent("form:ajax-error", {
               detail: { result: null, context: { form: this.form }, error },
@@ -111,15 +119,12 @@ export default class FormValidator {
       this.isSubmitting = true;
       this.errorService.clearAllErrors(this.form);
 
-      // Validate
-      const formData = this.dataProcessor.processFormData(this.form);
-      this.validator.formData = formData;
-
-      if (!this.validator.validateAll()) {
-        const errors = this.validator.getErrors();
-        this.displayErrors(errors);
+      const valid = this.validate();
+      if (!valid) {
+        setTimeout(() => this.errorService.scrollToFirstError(this.form), 50);
         throw new Error("Form validation failed");
       }
+      // Validate
 
       if (this.customSubmitHandler) {
         return await this.customSubmitHandler(this.form, this);
@@ -224,7 +229,12 @@ export default class FormValidator {
       try {
         result = JSON.parse(result);
       } catch (e) {
-        result = { success: false, error: "Invalid server response format." };
+        result = {
+          success: false,
+          status: 500,
+          _parsed: false,
+          error: "Invalid server response format."
+        };
       }
     }
 
@@ -255,8 +265,18 @@ export default class FormValidator {
     }
 
     // ─── Error path ───
-    if (result.success === false) {
-      const errorMessage = result.error || result.message || "An unknown error occurred.";
+    // A response is an error when ANY of these hold:
+    //   - success is explicitly false
+    //   - HTTP status >= 400
+    //   - the body couldn't be parsed as JSON (typical for PHP error pages)
+    //   - an `error` field is present without an explicit `success: true`
+    if (this._isErrorResult(result)) {
+      const errorMessage =
+        result.error ||
+        result.message ||
+        (result._parsed === false
+          ? `Server error (${result.status ?? 500}). Check the PHP error log.`
+          : "An unknown error occurred.");
 
       if (result.errors && typeof result.errors === "object") {
         this.displayServerValidationErrors(result.errors);
@@ -265,10 +285,19 @@ export default class FormValidator {
       const err = new Error(errorMessage);
       err.status = result.status ?? null;
       err.result = result;
+      err._alreadyDispatched = true;
+
+      // Normalize the envelope so downstream processors see a consistent
+      // shape (BaseHandler._buildContext relies on `success` being set).
+      const errorEnvelope = {
+        ...result,
+        success: false,
+        error: errorMessage
+      };
 
       this.form.dispatchEvent(
         new CustomEvent("form:ajax-error", {
-          detail: { result, context, error: err },
+          detail: { result: errorEnvelope, context, error: err },
           bubbles: true
         })
       );
@@ -285,6 +314,31 @@ export default class FormValidator {
     );
 
     return result;
+  }
+
+  /**
+   * Determines whether a raw AjaxHandler result should be treated as
+   * an error. Handles both well-formed JSON envelopes and the HTML
+   * payload returned by PHP fatal errors.
+   */
+  _isErrorResult(result) {
+    if (!result || typeof result !== "object") return false;
+
+    if (result.success === false) return true;
+    if (result.success === true) return false;
+
+    // No explicit success flag — infer from the shape of the response.
+    if (result._parsed === false) return true;
+    if (typeof result.status === "number" && result.status >= 400) return true;
+    if (result.error && !result.data) return true;
+
+    // Response wrapped by AjaxHandler as `{ data, status, ok }` where the
+    // inner `data` was an HTML error page.
+    if (typeof result.data === "string" && result.data.trim().startsWith("<!DOCTYPE")) {
+      return true;
+    }
+
+    return false;
   }
 
   displayServerValidationErrors(errors) {
@@ -352,17 +406,31 @@ export default class FormValidator {
   }
 
   displayErrors(errors) {
-    // First, display all errors
     Object.entries(errors).forEach(([fieldName, error]) => {
       const field = this.findField(fieldName);
       if (field) {
         this.errorService.displayError(field, error);
-      } else {
-        logger.warn(`Field not found: ${fieldName}`, error);
+        return;
       }
+
+      // No DOM target — this is a container-level error (e.g. `movements`
+      // failing `array: true` when the user never committed a draft).
+      // Dispatch an event so the presentation layer can route it to flash.
+      logger.debug(`No DOM target for "${fieldName}"; dispatching form:validation-error`);
+      this.form.dispatchEvent(
+        new CustomEvent("form:validation-error", {
+          detail: {
+            fieldName,
+            message: error.message,
+            classes: error.classes,
+            form: this.form,
+            source: "client-validation"
+          },
+          bubbles: true
+        })
+      );
     });
 
-    // Then scroll to first error with a slight delay to ensure DOM is updated
     setTimeout(() => {
       this.errorService.scrollToFirstError(this.form);
     }, 50);
@@ -408,17 +476,30 @@ export default class FormValidator {
 
   // ============ PUBLIC API METHODS ============
 
-  async validate() {
+  validate(targets = null) {
     const formData = this.dataProcessor.processFormData(this.form);
     this.validator.formData = formData;
 
-    if (!this.validator.validateAll()) {
+    const isValid = this.validator.validateAll(targets);
+
+    if (!isValid) {
       this.displayErrors(this.validator.getErrors());
-      return false;
     }
 
-    return true;
+    return isValid;
   }
+
+  // async validate() {
+  //   const formData = this.dataProcessor.processFormData(this.form);
+  //   this.validator.formData = formData;
+
+  //   if (!this.validator.validateAll()) {
+  //     this.displayErrors(this.validator.getErrors());
+  //     return false;
+  //   }
+
+  //   return true;
+  // }
 
   async submit(options = {}) {
     const mergedOptions = {
@@ -426,11 +507,7 @@ export default class FormValidator {
       ...options
     };
 
-    const formData = this.dataProcessor.processFormData(this.form);
-    this.validator.formData = formData;
-
-    if (!this.validator.validateAll()) {
-      this.displayErrors(this.validator.getErrors());
+    if (!this.validate()) {
       throw new Error("Form validation failed");
     }
 

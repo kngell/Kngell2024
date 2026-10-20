@@ -178,15 +178,21 @@ class View implements ViewInterface
     {
         $dom = new DOMDocument('1.0', 'UTF-8');
         libxml_use_internal_errors(true);
-        $dom->loadHTML(
-            '<?xml encoding="UTF-8">' . $html,
-            LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD,
-        );
+
+        // Convert every non-ASCII codepoint (0x80 and above) to a numeric
+        // HTML entity so libxml's HTML4 parser (which defaults to Latin-1)
+        // never has to guess the input encoding. ASCII — including all tag
+        // delimiters, quotes, and attribute syntax — passes through untouched.
+        $convmap = [0x80, 0x10FFFF, 0, 0x1FFFFF];
+        $safeHtml = mb_encode_numericentity($html, $convmap, 'UTF-8');
+
+        $dom->loadHTML($safeHtml, LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD);
         libxml_clear_errors();
+
         $dom->preserveWhiteSpace = false;
         $dom->formatOutput = true;
-        $formatted = $dom->saveHTML();
-        return preg_replace('/^<\?xml encoding="UTF-8">/', '', $formatted);
+
+        return trim($dom->saveHTML());
     }
 
     private function minifyHtml(string $html): string
@@ -225,27 +231,27 @@ class View implements ViewInterface
     }
 
     /**
-     * LEGACY: resolves CSS from a raw $formAsset shape (string path, or nested array
+     * LEGACY: resolves CSS from a raw $assets shape (string path, or nested array
      * containing a 'css' key or wildcard '*.css' entries), delegating each resolved path
      * to ViewEnvironment::getCss() individually. Kept unchanged for templates not yet
      * migrated to entry-based resolution. Prefer entryCss() for anything new — see below.
      */
-    private function css(array|string|null $formAsset): string
+    private function css(array|string|null $assets): string
     {
-        if (empty($formAsset)) {
+        if (empty($assets)) {
             return '';
         }
 
-        if (is_string($formAsset)) {
-            return $this->viewEnv->getCss($formAsset);
+        if (is_string($assets)) {
+            return $this->viewEnv->getCss($assets);
         }
 
         // Try to find 'css' key deeply
-        $cssAssets = ArrayUtils::deepGet($formAsset, 'css', []);
+        $cssAssets = ArrayUtils::deepGet($assets, 'css', []);
 
         // If not found, try wildcard
         if (empty($cssAssets)) {
-            $allCss = ArrayUtils::deepGetAll($formAsset, '*.css');
+            $allCss = ArrayUtils::deepGetAll($assets, '*.css');
             $cssAssets = [];
             foreach ($allCss as $css) {
                 if (is_array($css)) {
@@ -282,12 +288,6 @@ class View implements ViewInterface
     }
 
     /**
-     * Resolve and render CSS for one or more webpack entry names (manifest keys under
-     * __entrypoints, e.g. 'js/frontend/main/main'), deduplicated across entries. Use this
-     * — not css() — for any page/layout built on the entry-based asset pipeline: it always
-     * reflects the current splitChunks/cacheGroups config, with nothing hardcoded per
-     * template. Requires ViewEnvironment::getEntryCss() to forward to Assets::getEntryCss().
-     *
      * @param array|string $entryNames e.g. ['js/frontend/main/main', 'js/frontend/ecommerce/pages/checkout']
      */
     private function entryCss(array|string $entryNames): string

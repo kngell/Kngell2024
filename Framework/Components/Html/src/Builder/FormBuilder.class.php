@@ -13,16 +13,40 @@ class FormBuilder extends HtmlBuilder
     protected string $rel;
     protected string $acceptCharset;
     protected string $autocapitalize;
-    protected bool $novalidate = false;
 
     public function __construct(
         TokenInterface $token,
         ?TranslatorServiceInterface $translator = null,
         bool $includeCsrftoken = true,
+        ?string $wireDateFormat = null,
     ) {
-        parent::__construct($token, $translator, 'form');
+        parent::__construct($token, $translator, 'form', $wireDateFormat);
         $this->includeToken = $includeCsrftoken;
     }
+
+    // public function sanitizeFormValue(string $name): mixed
+    // {
+    //     if (str_contains($name, 'password')) {
+    //         return '';
+    //     }
+    //     $values = $this->currentFormValues();
+    //     $val = $values[$name];
+    //     if (!is_string($val) || $val === '') {
+    //         return $val;
+    //     }
+    //     // Primary: DB datetime → wire date (existing)
+    //     if (DateTimeImmutable::createFromFormat('Y-m-d H:i:s', $val) !== false) {
+    //         return (new DateTimeImmutable($val))->format('Y-m-d');
+    //     }
+    //     $wireFormat = $this->wireDateFormat;
+    //     foreach (['d/m/Y', 'm/d/Y', 'd.m.Y', 'Y-m-d'] as $fmt) {
+    //         $dt = DateTimeImmutable::createFromFormat($fmt, $val);
+    //         if ($dt !== false && $dt->format($fmt) === $val) {
+    //             return $dt->format($wireFormat);
+    //         }
+    //     }
+    //     return $val;
+    // }
 
     // ── Form-Specific Setters ───────────────────────────────────────
     public function action(string $action): static
@@ -75,7 +99,7 @@ class FormBuilder extends HtmlBuilder
 
     public function novalidate(bool $novalidate = true): static
     {
-        $this->novalidate = $novalidate;
+        $this->novalidate = $novalidate ? Presence::of('novalidate') : null;
         return $this;
     }
 }

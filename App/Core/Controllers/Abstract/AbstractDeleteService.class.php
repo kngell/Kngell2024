@@ -2,76 +2,41 @@
 
 declare(strict_types=1);
 
-abstract class AbstractDeleteService
+abstract class AbstractDeleteService implements DeleteServiceInterface
 {
-    // ✅ Clean signature — no dispatcher parameter
-    public function delete(
-        array $flashData,
-        string $deleteOption = 'archive',
-        ?string $blockType = null,
-    ): DeleteResult {
-        /** @var Entity */
-        $record = $this->findRecord($flashData['id']);
+    protected ?BlockType $blockType = null;
 
-        if (!$record) {
-            return DeleteResult::failure(
-                errorMessage: $this->getLabel() . ' not found.',
-                errorDetails: [
-                    'id' => $flashData['id'],
-                ],
-            );
-        }
+    // ─── Abstract Methods ───
 
-        if ($this->isRecordDeleted($record) && $deleteOption === 'archive') {
-            return DeleteResult::success(
-                id:            $flashData['id'],
-                name:          $this->resolveDisplayName($record),
-                affectedRows:  0,
-                wasSkipped:    true,
-                skipReason:    $this->getLabel() . ' was already archived',
-                isSoftDeleted: true,
-                deleteOption:  'archive',
-            );
-        }
+    abstract public function findRecord(array $id): ?Entity;
 
-        return $this->executeDelete(
-            $flashData,
-            $deleteOption,
-            $record,
-            $blockType,
-        );
-    }
+    abstract public function getLabel(): string;
 
-    protected function getEventDispatcher(): ?EventDispatcherInterface
+    abstract public function getEventName(): string;
+
+    abstract public function resolveDisplayName(Entity $record): ?string;
+
+    abstract public function performDelete(Entity $entity, string $deleteOption): QueryResult;
+
+    abstract public function getEntityManager(): mixed;
+
+    abstract public function clearModelState(): void;
+
+    abstract public function buildDeletionEvent(EventDataDTO $dto): AbstractEvent;
+
+    // ─── Concrete Methods ───
+
+    public function getEntityKeyfield(): ?string
     {
         return null;
     }
 
-    // --- Abstract contracts ---
-    abstract protected function findRecord(array $id): ?object;
-
-    abstract protected function getLabel(): string;
-
-    abstract protected function getEventName(): string;
-
-    abstract protected function resolveDisplayName(Entity $record): ?string;
-
-    abstract protected function performDelete(Entity $entity, string $deleteOption): QueryResult;
-
-    abstract protected function getEntityManager(): mixed;
-
-    abstract protected function clearModelState(): void;
-
-    abstract protected function buildDeletionEvent(
-        EventDataDTO $dto,
-    ): AbstractEvent;
-
-    protected function getEntityId(Entity $record, array $flashData): mixed
+    public function getEntityId(Entity $record, array $flashData): mixed
     {
-        return $record->getEntityPrimarykeyValue();
+        return $record->getEntityPrimarykeyValue() ?? null;
     }
 
-    protected function isRecordDeleted(object $record): bool
+    public function isRecordDeleted(Entity $record): bool
     {
         if ($record instanceof SoftDeletableInterface) {
             return $record->isDeleted();
@@ -79,153 +44,139 @@ abstract class AbstractDeleteService
         return false;
     }
 
-    // --- Execution ---
+    public function setBlockType(?BlockType $blockType = null): void
+    {
+        $this->blockType = $blockType;
+    }
 
-    private function executeDelete(
-        array $flashData,
-        string $deleteOption,
-        Entity $record,
-        ?string $blockType = null,
-    ): DeleteResult {
-        $em = $this->getEntityManager();
-        $em->beginTransaction();
+    public function getBlockType(): ?BlockType
+    {
+        return $this->blockType;
+    }
 
-        try {
-            $this->clearModelState();
-            $modelResult = $this->performDelete($record, $deleteOption);
+    // ─── Main Public Method ───
 
-            if (!$modelResult->isSuccess()) {
-                $em->rollback();
-                $this->clearModelState();
+    public function delete(array $id, string $deleteOption = 'soft'): DeleteResult
+    {
+        $record = $this->findRecord($id);
+        $name = $record ? $this->resolveDisplayName($record) : null;
+        $entityId = $record ? $this->getEntityId($record, []) : null;
 
-                return DeleteResult::failure(
-                    errorMessage: $this->getLabel() . ' deletion failed.',
-                    errorDetails: [
-                        'id' => $flashData['id'],
-                        'skip_reason' => $modelResult->getSkipReason(),
-                        'deleteOption' => $deleteOption,
-                    ],
-                );
-            }
-
-            if ($modelResult->wasSkipped()) {
-                $em->rollback();
-                $this->clearModelState();
-
-                return DeleteResult::success(
-                    id: $flashData['id'],
-                    name: $this->resolveDisplayName($record),
-                    affectedRows: 0,
-                    wasSkipped: true,
-                    skipReason: $modelResult->getSkipReason(),
-                    isSoftDeleted: $this->isRecordDeleted($record),
-                    deleteOption: $deleteOption,
-                );
-            }
-            $event = null;
-            if ($modelResult->getAffectedRows() > 0) {
-                $event = $this->dispatchDeletionEvent(
-                    $flashData,
-                    $record,
-                    $deleteOption,
-                    $modelResult,
-                    $blockType,
-                );
-            }
-            $this->clearModelState();
-            if ($event === null) {
-                $em->rollback();
-                return DeleteResult::failure(
-                    errorMessage: 'Failed to delete ' . strtolower($this->getLabel()),
-                    errorDetails: [
-                        'id' => $flashData['id'],
-                        'deletionOption' => $deleteOption,
-                        'operation' => $modelResult->getSqlOperation()->value,
-                    ],
-                );
-            }
-            $em->commit();
-
-            return DeleteResult::success(
-                id:            $flashData['id'],
-                name:          $this->resolveDisplayName($record),
-                affectedRows:  $modelResult->getAffectedRows(),
-                wasSkipped:    false,
-                skipReason:    '',
-                isSoftDeleted: ($deleteOption === 'archive'),
-                deleteOption:  $deleteOption,
-                operation: 'DELETE',
-            );
-        } catch (Exception $e) {
-            $em->rollback();
-            $this->clearModelState();
-            $code = $e->getCode();
-            if ($e->getCode() === '23000') {
-                $code = 409;
-            }
-
+        if (!$record) {
             return DeleteResult::failure(
-                errorMessage: 'Failed to delete ' . strtolower($this->getLabel()) . ': ' . $e->getMessage(),
+                errorMessage: 'Record not found',
+                operation: 'DELETE',
+                errorDetails: ['id' => $id],
+            );
+        }
+
+        // Execute deletion
+        $queryResult = $this->performDelete($record, $deleteOption);
+
+        // Check if the operation was skipped (QueryResult has wasSkipped())
+        if ($queryResult->wasSkipped()) {
+            return DeleteResult::failure(
+                errorMessage: $queryResult->getSkipReason() ?? 'Delete operation was skipped',
+                operation: 'DELETE',
                 errorDetails: [
-                    'id' => $flashData['id'],
-                    'exception' => $e->getTraceAsString(),
-                    'code' => $code,
-                    'deletionOption' => $deleteOption,
+                    'skip_reason' => $queryResult->getSkipReason(),
+                    'affected_rows' => $queryResult->getAffectedRows(),
                 ],
             );
         }
-    }
 
-    private function dispatchDeletionEvent(
-        array $flashData,
-        object $record,
-        string $deleteOption,
-        QueryResult $modelResult,
-        ?string $blockType = null,
-    ): ?EventInterface {
-        $dispatcher = $this->getEventDispatcher();
-
-        if ($dispatcher === null) {
-            return null;
+        // Check if the operation was successful (QueryResult has isSuccess())
+        // QueryResult uses $executionStatus to track success
+        if (!$queryResult->isSuccess()) {
+            return DeleteResult::failure(
+                errorMessage: 'Delete operation failed',
+                operation: 'DELETE',
+                errorDetails: [
+                    'affected_rows' => $queryResult->getAffectedRows(),
+                    'row_count' => $queryResult->getRowCount(),
+                ],
+            );
         }
 
-        $idValue = $flashData['id']['value'] ?? '';
-
-        $publicId = StringUtils::isUuid((string) $idValue) ? $idValue : null;
-
-        $keyId = $this->isValidNumericId($idValue) ? (int) $idValue : null;
-        $entityId = $this->getEntityId($record, $flashData);
-
-        $event = $this->buildDeletionEvent(
-            EventDataDTO::from(
-                eventName: $this->getEventName(),
-                entityId: $entityId,
-                record: $record,
-                identifier: $flashData['id'],
-                deleteOption: $deleteOption,
-                publicId: $publicId,
-                operation: $modelResult->getSqlOperation()->value,
-                wasSkipped: $modelResult->wasSkipped(),
-                blockType: $blockType,
-                keyId: $keyId,
-            ),
-        );
-
-        return $dispatcher->notify($event);
-    }
-
-    private function isValidNumericId(mixed $value): bool
-    {
-        if ($value === null || $value === '') {
-            return false;
-        }
-
-        $filtered = filter_var($value, FILTER_VALIDATE_INT, [
-            'options' => [
-                'min_range' => 1,
-            ],
+        // Build and dispatch event
+        $dto = $this->buildEventDataDTO($record, [
+            'affected_rows' => $queryResult->getAffectedRows(),
+            'delete_option' => $deleteOption,
         ]);
+        $event = $this->buildDeletionEvent($dto);
+        $this->dispatchEvent($event);
 
-        return $filtered !== false;
+        return DeleteResult::success(
+            id: ['key' => $this->getEntityKeyfield() ?? 'id', 'value' => $entityId],
+            name: $name,
+            affectedRows: $queryResult->getAffectedRows(),
+            wasSkipped: false,
+            skipReason: '',
+            isSoftDeleted: $this->isRecordDeleted($record),
+            deleteOption: $deleteOption,
+            operation: 'DELETE',
+            warnings: $this->collectWarnings($record),
+        );
+    }
+
+    // ─── Template Methods ───
+
+    /**
+     * Build event data from the record.
+     * Override this in concrete classes for custom event data.
+     */
+    protected function buildEventData(Entity $record): array
+    {
+        return [
+            'entity_id' => $this->getEntityId($record, []),
+            'entity_class' => get_class($record),
+            'deleted_at' => date('Y-m-d H:i:s'),
+            'block_type' => $this->blockType?->value,
+        ];
+    }
+
+    protected function buildEventDataDTO(Entity $record, array $extraData = []): EventDataDTO
+    {
+        $eventData = array_merge($this->buildEventData($record), $extraData);
+
+        return EventDataDTO::from(
+            eventName: $this->getEventName(),
+            entityId: $this->getEntityId($record, []),
+            record: $record,
+            identifier: ['key' => $this->getEntityKeyfield() ?? 'id', 'value' => $this->getEntityId($record, [])],
+            eventData: $eventData,
+            operation: 'delete',
+            timestamp: time(),
+            blockType: $this->blockType?->value,
+            context: [
+                'delete_option' => $this->getDefaultDeleteOption(),
+                'block_type' => $this->blockType?->value,
+            ],
+        );
+    }
+
+    protected function collectWarnings(Entity $record): array
+    {
+        $warnings = [];
+
+        if ($this->isRecordDeleted($record)) {
+            $warnings[] = 'Record was soft deleted.';
+        }
+
+        return $warnings;
+    }
+
+    /**
+     * Dispatch the deletion event.
+     * Override in concrete classes if event dispatch is needed.
+     */
+    protected function dispatchEvent(AbstractEvent $event): void
+    {
+        // Override in concrete classes
+    }
+
+    protected function getDefaultDeleteOption(): string
+    {
+        return 'archive';
     }
 }

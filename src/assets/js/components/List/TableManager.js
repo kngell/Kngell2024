@@ -5,6 +5,12 @@ import BrowserLogger from "js/core/utils/BrowserLogger";
 import AjaxHandler from "js/core/utils/AjaxHandler";
 import ContentHandler from "js/core/handlers/ContentHandler";
 import { getModalRegistry } from "js/components/Modals/ModalRegistry";
+import TransportRegistry from "js/core/feedback/TransportRegistry";
+import FeedbackService from "js/core/feedback/FeedbackService";
+import InlineFlashTransport from "js/core/feedback/transports/InlineFlashTransport";
+import ToastTransport from "js/core/feedback/transports/ToastTransport";
+import SilentTransport from "js/core/feedback/transports/SilentTransport";
+import { PlacementStrategy } from "js/core/feedback/FeedbackEnums";
 
 const logger = new BrowserLogger("TableManager");
 
@@ -79,33 +85,34 @@ export default class TableManager {
 
     this.tableElement = options.tableElement || null;
     this.ajaxHandler = new AjaxHandler();
+    const registry = new TransportRegistry();
+    registry
+      .register(
+        new InlineFlashTransport({
+          selector: this.entityConfig.tableSelector,
+          containerClass: "flash-container table-flash",
+          placement: PlacementStrategy.BEFORE_TABLE,
+          durations: {
+            success: 5000,
+            error: 0,
+            warning: 5000,
+            info: 4000,
+            ...(this.entityConfig.flash?.durations || {})
+          }
+        })
+      )
+      .register(new ToastTransport({}))
+      .register(new SilentTransport({ logger }));
+
+    this.feedbackService = new FeedbackService(
+      this.entityConfig.flash?.policy || {},
+      null,
+      registry
+    );
     this.contentHandler = new ContentHandler({
-      componentId: `${this.entityConfig.entityName}_table_${Date.now()}`,
-      flashSelector: this.entityConfig.tableSelector,
-      containerClass: "flash-container table-flash",
-      position: "before",
-      durations: {
-        success: 5000,
-        error: 0,
-        warning: 5000,
-        info: 4000
-      },
-      autoHide: true,
-      dismissible: true,
-      showIcon: true,
-      showProgress: true,
-      pauseOnHover: true,
+      feedbackService: this.feedbackService,
       enableRedirectProcessor: false,
-      processors: {
-        enabled: true,
-        notification: {
-          enabled: true,
-          config: { permanentErrors: true }
-        },
-        redirect: {
-          enabled: false
-        }
-      },
+      processors: { enabled: true, redirect: { enabled: false } },
       onSuccess: (response, context) => {
         logger.debug(`${this.entityConfig.entityName} operation successful`, { response, context });
       },
@@ -114,33 +121,28 @@ export default class TableManager {
       }
     });
 
-    // ✅ Get ModalRegistry singleton
     this.modalRegistry = getModalRegistry();
-
     this.modalRegistry
-      .getModal("deletion")
+      .getModal("deletion", {})
       .then((modal) => {
         if (modal && typeof modal.init === "function") {
           modal.init();
-          logger.debug("DeletionModal pre-initialized");
+          logger.debug("DeletionModal pre-initialized with tableFlash");
         }
       })
       .catch((error) => {
         logger.warn("Failed to pre-initialize DeletionModal:", error);
       });
 
-    // Sub-managers
     this.checkboxManager = null;
     this.rowManager = null;
     this.deletionModal = null;
     this.paginationManager = null;
 
-    // Bound handlers
     this._boundDeletedHandler = null;
     this._boundErrorHandler = null;
     this._boundPaginationHandler = null;
 
-    // Cache for modal promises
     this._modalPromises = new Map();
 
     this.init();
@@ -287,10 +289,12 @@ export default class TableManager {
     this._boundDeletedHandler = (e) => this._handleEntityDeleted(e);
     this._boundErrorHandler = (e) => this._handleDeletionError(e);
 
-    document.addEventListener("entity:deleted", this._boundDeletedHandler);
-    document.addEventListener("entity:delete-error", this._boundErrorHandler);
+    document.addEventListener("modal:delete", this._boundDeletedHandler);
+    document.addEventListener("modal:delete-error", this._boundErrorHandler);
 
-    logger.debug(`[${this.entityConfig.entityName}] Deletion event listeners registered`);
+    logger.debug(
+      `[${this.entityConfig.entityName}] Deletion event listeners registered for modal:delete`
+    );
   }
 
   _belongsToThisTable(entityId) {
@@ -315,15 +319,29 @@ export default class TableManager {
 
   _handleDeletionError(event) {
     const { entityId, error, message } = event.detail || {};
-
     if (entityId && !this._belongsToThisTable(entityId)) return;
 
     const status = error?.status ?? error?.result?.status ?? null;
     const displayName = this.entityConfig.entityDisplayName;
+    const friendlyMessage = humanizeDeletionError({
+      status,
+      message: message || error?.message,
+      displayName
+    });
+
+    const plan = this.feedbackService.reconcile(
+      {
+        success: false,
+        operation: "DELETE",
+        status,
+        error: friendlyMessage
+      },
+      { scenario: "delete" }
+    );
+    this.feedbackService.execute(plan);
 
     if (status === 404 && entityId) {
       this.rowManager?.removeRowFromDOM(entityId);
-      return;
     }
   }
 
@@ -387,10 +405,10 @@ export default class TableManager {
 
   destroy() {
     if (this._boundDeletedHandler) {
-      document.removeEventListener("entity:deleted", this._boundDeletedHandler);
+      document.removeEventListener("modal:delete", this._boundDeletedHandler);
     }
     if (this._boundErrorHandler) {
-      document.removeEventListener("entity:delete-error", this._boundErrorHandler);
+      document.removeEventListener("modal:delete-error", this._boundErrorHandler);
     }
     if (this._boundPaginationHandler) {
       document.removeEventListener("pagination:page-change", this._boundPaginationHandler);
@@ -417,5 +435,8 @@ export default class TableManager {
     this.paginationManager?.destroy();
     this._modalPromises.clear();
     this.tableElement = null;
+
+    this.feedbackService?.registry?.destroy();
+    this.feedbackService = null;
   }
 }

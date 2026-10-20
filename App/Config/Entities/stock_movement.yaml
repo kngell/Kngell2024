@@ -1,0 +1,64 @@
+plural: stock_movements
+displayName: Stock Movement
+basePath: /admin/stock-movement-page
+
+cache:
+  folder: stock_movement
+  subFolder: stock_section
+  pageTtl: 3600
+  entityTtl: 3600
+
+crud:
+  validator: StockMovementDeleteValidator
+  linksEnum: StockMovementLinks
+  eventClass: WarehouseEvent
+  validationRules: stockMovementRules
+  modelClass: StockMovementModel
+  tableFactory: StockMovementTableConfigFactory
+  # adapterClass omitted => generic PaginatedAdapter
+
+form:
+  title: Stock Movement Manager
+  breadcrumbs: [Dashboard, Inventory, Stock Movement]
+  formId: stock-movement-form__id
+  formName: stock-movement-frm
+  formClass: [stock-movement-frm]
+  formContainerClass: [stock-movement__body]
+  footerClass: [stock-movement__footer]
+  template: /main_form
+  submitText: Save Movement
+  submitIcon: icon-save
+  showProgressBar: false
+  displayKey: mainForm
+  defaultInputLayoutName: input
+  defaultSectionIcon: icon-transfer
+  customAttributes:
+    data-validate: "true"
+    data-validation-rules: stockMovementRules
+    data-form-type: stock_movement
+  assets:
+    js:
+      - js/librairies/librairy
+      - js/backend/main/main
+    css:
+      - css/librairies/librairy
+      - css/backend/admin/admin
+    sectionClass: stock_movement
+
+table:
+  caption: Stock movements — type, quantity and actions.
+  assets:
+    js:
+      - js/librairies/librairy
+      - js/backend/main/main
+      - js/backend/pages/table-list
+    css:
+      - css/librairies/librairy
+      - css/backend/admin/admin
+      - css/backend/admin/pages/table-list
+    sectionClass: stock_movement
+
+adapter:
+  sort:
+    created_at: DESC
+  searchFields: [reference, notes]

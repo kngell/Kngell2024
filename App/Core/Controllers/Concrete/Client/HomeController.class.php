@@ -34,7 +34,7 @@ class HomeController extends Controller
     //         $this->session->set('form', $form);
     //     }
     //     if ($this->token->validate($userData['csrfToken'], $userData['frm_name']) && empty($results)) {
-    //         $this->flash->add('Form Submitted Sucessfully', FlashType::SUCCESS);
+    //         $this->flash->add('Form Submitted Sucessfully', MessageType::SUCCESS);
     //     }
     //     return $this->redirect('/home/form');
     // }

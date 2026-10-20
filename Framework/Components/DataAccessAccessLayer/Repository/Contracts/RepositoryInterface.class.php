@@ -23,6 +23,8 @@ interface RepositoryInterface
 
     public function findByIds(array $conditions = [], ?int $limit = null, ?int $offset = null, ?string $keyField = null): void;
 
+    public function findLockForUpdate(array $conditions = []): void;
+
     public function fetchIds(array $conditions = [], ?int $limit = null, ?int $offset = null, ?string $keyField = null): void;
 
     public function findAll(array $conditions = [], ?int $limit = null, ?int $offset = null, array $columns = []): void;

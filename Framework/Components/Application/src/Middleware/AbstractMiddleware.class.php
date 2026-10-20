@@ -6,9 +6,10 @@ abstract class AbstractMiddleware implements MiddlewareInterface
 {
     private App $app;
 
-    public function setApp(App $app): void
+    public function setApp(App $app): static
     {
         $this->app = $app;
+        return $this;
     }
 
     protected function getApp(): App

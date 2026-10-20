@@ -18,9 +18,7 @@ final class RouteMatcher
     {
         try {
             $routePath = $this->normalizeUrl($request, $internalUrl);
-
             $routes = $this->matchingService->getRoutes();
-
             $routeInfo = $this->matchingService->findRouteForPath($routePath, $routes);
             // dd($routeInfo);
             if (!$routeInfo) {
@@ -161,13 +159,22 @@ final class RouteMatcher
         $segments = explode('/', $route);
 
         $segments = array_map(function (string $segment): string {
-            // Match {param} patterns
-            if (preg_match("#^\{([a-zA-Z][a-zA-Z0-9]*)\}$#", $segment, $matches)) {
-                return '(?<' . $matches[1] . '>[^/]+)';
-            }
-            // Match {param:regex} patterns
-            if (preg_match("#^\{([a-zA-Z][a-zA-Z0-9]*):(.+)\}$#", $segment, $matches)) {
-                return '(?<' . $matches[1] . '>' . $matches[2] . ')';
+            if (str_contains($segment, '{')) {
+                $placeholders = [];
+                $idx = 0;
+                $temp = preg_replace_callback('/\{([a-zA-Z][a-zA-Z0-9_]*)(?::([^}]+))?\}/', function ($m) use (&$placeholders, &$idx) {
+                    $name = $m[1];
+                    $pattern = $m[2] ?? '[^/]+';
+                    $token = "___PH_{$idx}___";
+                    $placeholders[$token] = '(?<' . $name . '>' . $pattern . ')';
+                    $idx++;
+                    return $token;
+                }, $segment);
+                $quoted = preg_quote($temp, '#');
+                foreach ($placeholders as $token => $regex) {
+                    $quoted = str_replace(preg_quote($token, '#'), $regex, $quoted);
+                }
+                return $quoted;
             }
             return preg_quote($segment, '#');
         }, $segments);
@@ -177,12 +184,24 @@ final class RouteMatcher
 
     private function controller(?string $controller, array $matches): string
     {
-        $controller = StringUtils::studlyCaps($controller ?? $matches['controller']) . $this->controllerSuffix;
+        $controller = StringUtils::studlyCaps(
+            $controller ?? ($matches['controller'] ?? ''),
+        ) . $this->controllerSuffix;
+
         if (class_exists($controller)) {
             return $controller;
         }
+
         throw new PageNotFoundException("Page $controller not Found");
     }
+    // private function controller(?string $controller, array $matches): string
+    // {
+    //     $controller = StringUtils::studlyCaps($controller ?? $matches['controller']) . $this->controllerSuffix;
+    //     if (class_exists($controller)) {
+    //         return $controller;
+    //     }
+    //     throw new PageNotFoundException("Page $controller not Found");
+    // }
 
     private function method(string $controller, ?string $method, array $matches): ReflectionMethod
     {
@@ -214,7 +233,29 @@ final class RouteMatcher
                 continue;
             }
 
-            // Check if this part is a variable parameter
+            // Extract all inline placeholders like {entity}-confirm-deletion
+            if (str_contains($part, '{') && preg_match_all('/\{([a-zA-Z][a-zA-Z0-9_]*)(?::[^}]+)?\}/', $part, $m)) {
+                foreach ($m[1] as $paramName) {
+                    if ($paramName === 'controller' || $paramName === 'method' || $paramName === 'action') {
+                        continue;
+                    }
+                    $pathElements[] = (new PathElementBuilder())
+                        ->withType(PathElementType::VARIABLE)
+                        ->withValue($paramName)
+                        ->build();
+                }
+                // For segments with inline placeholders, the static suffix is not a separate path element
+                // Skip adding NORMAL element to avoid double-counting.
+                // If segment is purely variable, continue already handled.
+                if (trim(preg_replace('/\{[^}]+\}/', '', $part)) === '') {
+                    continue;
+                }
+                // If there is static text alongside variable, we still skip NORMAL addition
+                // because validation only cares about variable params.
+                continue;
+            }
+
+            // Check if this part is a variable parameter (whole segment)
             if (preg_match('/^\{([a-zA-Z][a-zA-Z0-9]*)(?::[^}]+)?\}$/', $part, $matches)) {
                 $paramName = $matches[1];
 

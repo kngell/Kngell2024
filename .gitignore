@@ -7,7 +7,8 @@
 /storage/
 
 # IDE/editor settings
-.vscode/
+.vscode
+.idea
 
 # Application runtime and cache
 /Temp/
@@ -22,5 +23,18 @@
 # If they are generated or contain secrets, keep this line.
 /App/Views/
 /App/acl.json
-/App/Config/
+/App/Config/*
+!/App/Config/Entities
+!/App/Config/Entities/**
+!/App/Config/Tests
+!/App/Config/Tests/**
+!/App/Config/eventListener.yml
+!/App/Config/routes.yaml
+!/App/Config/app.yaml
+!/App/Config/database.yaml
+!/App/Config/email_settings.yaml
+!/App/Config/providers.yaml
+!/App/Config/middlewares.yaml
+!/App/Config/shipping.yaml
 .figmaexportrc.js
+.php-cs-fixer.php

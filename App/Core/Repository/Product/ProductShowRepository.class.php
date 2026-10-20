@@ -29,6 +29,7 @@ class ProductShowRepository extends Repository
     public function fetchIds(array $conditions = [], ?int $limit = null, ?int $offset = null, ?string $keyField = null): void
     {
         try {
+            $mode = $this->extractModeFromConditions($conditions);
             $qb = $this->em->createQueryBuilder();
             $select = $this->getEnrichedQueryBuilder($conditions, [$keyField ?? 'product.public_id'], $qb);
 

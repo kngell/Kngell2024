@@ -1,7 +1,9 @@
+import BrowserLogger from "js/core/utils/BrowserLogger";
 import { generateUniqueId, clearInputValues } from "js/core/utils/domHelpers";
 
 class VariationHandler {
   constructor() {
+    this.logger = new BrowserLogger("VariationHandler");
     this.variationContainer = document.querySelector(".frm-section.variation .frm-section__body");
     this.init();
   }
@@ -186,7 +188,7 @@ class VariationHandler {
   reindexAttributes(attributesField) {
     // Reindex all attribute groups to ensure sequential order
     const groups = attributesField.querySelectorAll(".variation-attributes");
-    console.log(`[VariationHandler] Reindexing ${groups.length} attribute groups`);
+    this.logger.debug(`[VariationHandler] Reindexing ${groups.length} attribute groups`);
 
     groups.forEach((group, idx) => {
       const inputs = group.querySelectorAll("[name]");
@@ -197,7 +199,7 @@ class VariationHandler {
           const newName = name.replace(/\[attributes\]\[\d+\]/, `[attributes][${idx}]`);
           if (name !== newName) {
             input.setAttribute("name", newName);
-            console.log(`[VariationHandler] Reindexed: ${name} -> ${newName}`);
+            this.logger.debug(`[VariationHandler] Reindexed: ${name} -> ${newName}`);
           }
         }
       });

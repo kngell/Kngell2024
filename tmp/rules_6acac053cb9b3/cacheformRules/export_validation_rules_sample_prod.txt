@@ -1,0 +1,1 @@
+{"__type__":"json","data":{"path":"\/tmp\/rules_6acac053cb9b3\/sample.yaml","rules":{"movements":{"array":{"ruleValue":true,"message":"Add at least one movement."}}},"_metadata":{"timestamp":1791672403,"environment":"unknown","config_type":"validation_rules","source":"sample","source_file":"\/tmp\/rules_6acac053cb9b3\/sample.yaml","source_mtime":1791672403}}}

@@ -217,7 +217,7 @@ final readonly class Request
         }
 
         // 6. JSON data
-        if ($this->parsedJsonData !== null && is_array($this->parsedJsonData)) {
+        if (isset($this->parsedJsonData) && $this->parsedJsonData !== null && is_array($this->parsedJsonData)) {
             if (array_key_exists($key, $this->parsedJsonData)) {
                 return $this->parsedJsonData[$key];
             }

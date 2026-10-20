@@ -20,6 +20,23 @@ admin:
     controller: product-delete
     method: confirm
     httpMethod: post
+
+  # Generic CRUD — must be before /{controller}/index fallback
+  /{entity}-save/index:
+    controller: save
+    method: index
+    httpMethod: post
+
+  /{entity}-delete/delete:
+    controller: deletion
+    method: delete
+    httpMethod: post
+
+  /{entity}-list/index:
+    controller: list
+    method: index
+    httpMethod: get
+
   /{controller}/index:
     method: index
   /{controller}/show/{id}:
@@ -48,6 +65,57 @@ admin:
     method: index
     httpMethod: get
 
+  /{entity}-confirm-deletion/confirm:
+    controller: confirm-deletion
+    method: confirm
+    httpMethod: post
+
+  /{entity}-confirm-deletion/cancel:
+    controller: confirm-deletion
+    method: cancel
+    httpMethod: post
+
+  # Also support POST for the actual deletion
+  /{entity}-confirm-deletion/delete:
+    controller: confirm-deletion
+    method: confirm
+    httpMethod: post
+
+  /{entity}-page/add/{type}:
+    controller: "{entity}-page"
+    method: add
+    httpMethod: get
+
+  /{entity}-page/{id:\d+}/edit:
+    controller: "{entity}-page"
+    method: edit
+    httpMethod: get
+
+  /{entity}-page/{id:\d+}/edit/{type}:
+    controller: "{entity}-page"
+    method: edit
+    httpMethod: get
+
+  /{entity}-save/index/{type}:
+    controller: save
+    method: index
+    httpMethod: post
+
+  /{entity}-list/index/{type}:
+    controller: list
+    method: index
+    httpMethod: get
+
+  /{entity}-page/add:
+    controller: "{entity}-page"
+    method: add
+    httpMethod: get
+
+  # /{entity}-page/index:
+  #   controller: stock-event-page
+  #   method: add
+  #   httpMethod: post
+  /{entity}-search/{method}:
   # ==========================================
   # Dynamic Fallbacks (Keep these at the very bottom!)
   # ==========================================

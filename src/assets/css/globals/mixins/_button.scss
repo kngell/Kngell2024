@@ -21,7 +21,6 @@
   user-select: none;
   position: relative;
   white-space: nowrap;
-  width: 100%;
 
   &:disabled {
     opacity: 0.6;
@@ -142,26 +141,30 @@
 // ICON ONLY MIXINS
 // ============================================
 
-@mixin button-icon-only($size: md, $sizes-map: null) {
-  $padding-y: 0.8rem;
+@mixin button-icon-only($size: md, $sizes-map: null, $icon-size: null) {
+  // Caller arg wins; otherwise 2.4rem default
+  $is: if($icon-size == null, 2.4rem, $icon-size);
 
-  @if $sizes-map != null {
-    $padding-y: map-deep-get-list($sizes-map, ($size, padding-y), 0.8rem);
+  // Only consult the map when the caller didn't override
+  @if $sizes-map != null and $icon-size == null {
+    $is: map-deep-get-list($sizes-map, ($size, icon-size), $is);
+    // guard against explicit `null` in the map (e.g. md-small)
+    $is: if($is == null, 2.4rem, $is);
   }
 
-  padding: $padding-y;
-  width: calc(#{$padding-y * 2} + var(--btn-icon-size, 1.6rem));
-  height: calc(#{$padding-y * 2} + var(--btn-icon-size, 1.6rem));
+  padding: 0;
+  width: $is;
+  height: $is;
   min-width: unset;
   min-height: unset;
   border-radius: 50%;
+  display: inline-flex;
   justify-content: center;
   align-items: center;
 
   .btn__label {
     display: none;
   }
-
   .btn__icon {
     margin: 0;
   }

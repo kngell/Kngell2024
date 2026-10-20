@@ -87,21 +87,21 @@ final readonly class RouteDispatcher
                 $factoryKey = "middleware.{$name}.{$route->getController()}";
 
                 $app->factory($factoryKey, function ($app) use ($middlewareClass, $route) {
-                    return $this->setAppOnMiddleware($app->make($middlewareClass, ['route' => $route]), $app);
+                    $middlewareObj = $app->make($middlewareClass, ['route' => $route]);
+                    if (method_exists($middlewareObj, 'setApp')) {
+                        return $middlewareObj->setApp($app);
+                    }
+                    return $middlewareObj;
                 });
 
                 return $app->make($factoryKey);
             }
-            return $this->setAppOnMiddleware($app->make($middlewareClass), $app);
+            $middlewareObj = $app->make($middlewareClass);
+            if (method_exists($middlewareObj, 'setApp')) {
+                return $middlewareObj->setApp($app);
+            }
+            return $middlewareObj;
         }, $middlewareNames);
-    }
-
-    private function setAppOnMiddleware(mixed $middleware, App $app): mixed
-    {
-        if ($middleware instanceof AbstractMiddleware) {
-            $middleware->setApp($app);
-        }
-        return $middleware;
     }
 
     private function ensureAuthMiddlewareFirst(array &$middlewareNames): void
@@ -196,7 +196,9 @@ final readonly class RouteDispatcher
             ->setApp($app)
             ->setRequest($request)
             ->setResponse($app->getResponse())
-            ->initializeHtmlCache($app->make(HtmlCacheFactory::class));
+            ->initializeHtmlCache($app->make(HtmlCacheFactory::class))
+            ->setFlash($app->get(FlashInterface::class))
+            ->setForm($app->get(FormCreatorService::class));
 
         $time = (microtime(true) - $start) * 1000;
         error_log(sprintf(

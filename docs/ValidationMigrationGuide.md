@@ -43,7 +43,7 @@ public function create(): Response
     }
 
     if (!empty($errors)) {
-        $this->flash->add('Fields Errors... Please check.', FlashType::WARNING);
+        $this->flash->add('Fields Errors... Please check.', MessageType::WARNING);
         return $this->redirect('/form');
     }
 
@@ -87,7 +87,7 @@ if (!$this->session->exists('form')) {
 }
 
 if (!empty($errors)) {
-    $this->flash->add('Fields Errors... Please check.', FlashType::WARNING);
+    $this->flash->add('Fields Errors... Please check.', MessageType::WARNING);
     return $this->redirect('/signup');
 }
 ```
@@ -140,7 +140,7 @@ $data = $this->request->getPost()->getAll();
 $errors = $this->validator->validate($data, 'login');
 
 if (!empty($errors)) {
-    $this->flash->add('Login failed', FlashType::WARNING);
+    $this->flash->add('Login failed', MessageType::WARNING);
     return $this->redirect('/login');
 }
 ```

@@ -19,6 +19,7 @@ abstract class AbstractConfirmDeletionController extends Controller
         $isAjax = $this->request->isAjax();
         $id = $this->resolveEntityId();
         $this->resolveBlockType();
+        $this->factory->setBlockType($this->blockType);
         $redirectUrl = $this->resolveRedirectUrl();
 
         if (empty($id)) {
@@ -26,12 +27,12 @@ abstract class AbstractConfirmDeletionController extends Controller
                 isAjax: $isAjax,
                 message: 'No ' . strtolower($this->getLabel()) . ' selected.',
                 redirect: $redirectUrl,
-                flashType: FlashType::WARNING,
+                messageType: MessageType::WARNING,
                 statusCode: HttpStatusCode::HTTP_BAD_REQUEST,
             );
         }
 
-        $existingData = $this->flash->peekData($this->getFlashKey());
+        $existingData = $this->getFlash()->peekData($this->getFlashKey());
         if ($existingData && ($existingData['id'] ?? null) === $id) {
             return $this->renderConfirmResponse($existingData, $isAjax, $id);
         }
@@ -43,7 +44,7 @@ abstract class AbstractConfirmDeletionController extends Controller
                 isAjax: $isAjax,
                 message: 'An unexpected error occurred during validation.',
                 redirect: $redirectUrl,
-                flashType: FlashType::DANGER,
+                messageType: MessageType::ERROR,
                 statusCode: HttpStatusCode::HTTP_INTERNAL_SERVER_ERROR,
             );
         }
@@ -53,20 +54,20 @@ abstract class AbstractConfirmDeletionController extends Controller
                 isAjax: $isAjax,
                 message: $validationResult->getErrorMessage(),
                 redirect: $redirectUrl,
-                flashType: FlashType::DANGER,
+                messageType: MessageType::ERROR,
                 statusCode: HttpStatusCode::HTTP_BAD_REQUEST,
             );
         }
 
         $flashData = $this->buildFlashData($id, $validationResult);
-        $this->flash->addData($this->getFlashKey(), $flashData);
+        $this->getFlash()->addData($this->getFlashKey(), $flashData);
 
         return $this->renderConfirmResponse($flashData, $isAjax, $id);
     }
 
     public function cancel(): Response
     {
-        $this->flash->removeData($this->getFlashKey());
+        $this->getFlash()->removeData($this->getFlashKey());
 
         $isAjax = $this->request->isAjax();
         $redirectUrl = $this->resolveRedirectUrl();
@@ -76,7 +77,7 @@ abstract class AbstractConfirmDeletionController extends Controller
                 isAjax: true,
                 message: 'Deletion cancelled.',
                 redirect: $redirectUrl,
-                flashType: FlashType::INFO,
+                messageType: MessageType::INFO,
             );
         }
 
@@ -85,7 +86,7 @@ abstract class AbstractConfirmDeletionController extends Controller
 
     abstract protected function getValidator(): AbstractDeleteValidator;
 
-    abstract protected function entityClass(): string;
+    abstract protected function entityClass(): ?string;
 
     abstract protected function getLabel(): string;
 
@@ -154,7 +155,7 @@ abstract class AbstractConfirmDeletionController extends Controller
                     isAjax: true,
                     message: 'An error occurred while preparing the deletion confirmation.',
                     redirect: $this->resolveRedirectUrl(),
-                    flashType: FlashType::DANGER,
+                    messageType: MessageType::ERROR,
                     statusCode: HttpStatusCode::HTTP_INTERNAL_SERVER_ERROR,
                 );
             }
@@ -164,7 +165,7 @@ abstract class AbstractConfirmDeletionController extends Controller
                     isAjax: true,
                     message: 'Failed to generate deletion confirmation modal.',
                     redirect: $this->resolveRedirectUrl(),
-                    flashType: FlashType::DANGER,
+                    messageType: MessageType::ERROR,
                     statusCode: HttpStatusCode::HTTP_INTERNAL_SERVER_ERROR,
                 );
             }

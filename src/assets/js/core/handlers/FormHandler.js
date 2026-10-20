@@ -1,6 +1,4 @@
-import BrowserLogger from "js/core/utils/BrowserLogger";
-import { FormValidationFactory } from "js/core/validation/factory/FormValidationFactory";
-import NotificationChannel from "js/components/FeedbackChannel/NotificationChannel";
+import { FormControllerFactory } from "js/core/validation/factory/FormControllerFactory";
 import BaseHandler from "./BaseHandler";
 
 export default class FormHandler extends BaseHandler {
@@ -8,23 +6,13 @@ export default class FormHandler extends BaseHandler {
     const mergedOptions = {
       processors: {
         enabled: true,
-        notification: {
-          enabled: true,
-          config: {
-            permanentErrors: true
-          }
-        },
         redirect: {
           enabled: true,
           config: {
             redirectOnInsert: true,
             redirectOnUpdate: false,
             redirectOnDelete: true,
-            operationDelays: {
-              insert: 1500,
-              update: 0,
-              delete: 1500
-            }
+            operationDelays: { insert: 1500, update: 0, delete: 1500 }
           }
         },
         custom: []
@@ -33,7 +21,6 @@ export default class FormHandler extends BaseHandler {
       ...options
     };
 
-    // ✅ Pass to BaseHandler
     super({
       ...mergedOptions,
       loggerName: `FormHandler:${form.getAttribute("id") || "unknown"}`
@@ -47,44 +34,18 @@ export default class FormHandler extends BaseHandler {
       enableRealTime: true,
       submissionMode: "ajax",
       ajaxHandler: true,
-      ajaxOptions: {
-        timeout: 30000,
-        json: true,
-        headers: {}
-      },
-      notificationConfig: {
-        error: { permanent: true, duration: 8000, position: "top-right" },
-        success: { permanent: false, duration: 3000, position: "top-right" },
-        warning: { permanent: false, duration: 5000, position: "top-right" },
-        info: { permanent: false, duration: 5000, position: "top-right" }
-      },
+      ajaxOptions: { timeout: 30000, json: true, headers: {} },
       componentsManager: null,
       customDataProcessors: [],
       onInitialize: null,
       processors: mergedOptions.processors,
       enableRedirectProcessor: mergedOptions.enableRedirectProcessor,
+      feedbackService: mergedOptions.feedbackService || null,
       ...mergedOptions
     };
 
-    // Feedback channel
-    if (options.feedbackChannel) {
-      this.feedbackChannel = options.feedbackChannel;
-      this._ownsFeedbackChannel = false;
-      this.logger.debug(
-        `Using provided feedback channel: ${this.feedbackChannel.constructor.name}`
-      );
-    } else {
-      this.logger.debug("No channel provided, creating default NotificationChannel");
-      this.feedbackChannel = new NotificationChannel({
-        containerId: options.notificationContainerId || "app-notifications",
-        position: options.notificationPosition,
-        config: this.options.notificationConfig
-      });
-      this._ownsFeedbackChannel = true;
-    }
-
     // Core state
-    this.validator = null;
+    this.formController = null;
     this.isInitialized = false;
     this.submitButton = null;
     this.componentsManager = options.componentsManager || null;
@@ -112,31 +73,29 @@ export default class FormHandler extends BaseHandler {
         names: responseProcessors.map((p) => p.constructor.name)
       });
 
-      // ✅ Filter out RedirectProcessor for FormValidator (it will be handled by BaseHandler)
+      // ✅ Filter out RedirectProcessor for FormController (it will be handled by BaseHandler)
       const validatorProcessors = responseProcessors.filter(
-        (p) => p.constructor.name !== "RedirectProcessor"
+        (p) => p.constructor.isValidatorProcessor === true
       );
-
-      this.validator = FormValidationFactory.createFormValidator(this.form, {
+      this.logger.debug("ValidatorProcessors: ", validatorProcessors);
+      this.formController = FormControllerFactory.createFormController(this.form, {
         rulesName: this.options.rulesName,
         enableRealTime: this.options.enableRealTime,
         submissionMode: this.options.submissionMode,
         ajaxHandler: this.options.ajaxHandler,
         ajaxOptions: this.options.ajaxOptions,
-        // ✅ Pass only non-redirect processors to FormValidator
+        // ✅ Pass only non-redirect processors to FormController
         responseProcessors: validatorProcessors,
-        notificationPublisher: this.options.notificationPublisher,
         // ✅ Disable internal processor creation
-        enableRedirectProcessor: false,
-        enableNotificationProcessor: false
+        enableRedirectProcessor: false
       });
 
       if (this.componentsManager) {
-        this.validator.componentsManager = this.componentsManager;
+        this.formController.componentsManager = this.componentsManager;
       }
 
       this.enhanceDataProcessing();
-      await this.validator.initialize();
+      await this.formController.initialize();
       this.setupEventHandlers();
       this.findSubmitButton();
 
@@ -155,13 +114,13 @@ export default class FormHandler extends BaseHandler {
   }
 
   enhanceDataProcessing() {
-    if (!this.validator?.dataProcessor) return;
+    if (!this.formController?.dataProcessor) return;
 
-    const originalProcessFormData = this.validator.dataProcessor.processFormData;
+    const originalProcessFormData = this.formController.dataProcessor.processFormData;
 
-    this.validator.dataProcessor.processFormData = (form) => {
-      let data = originalProcessFormData.call(this.validator.dataProcessor, form);
-
+    this.formController.dataProcessor.processFormData = (form) => {
+      let data = originalProcessFormData.call(this.formController.dataProcessor, form);
+      // console.log(data);
       if (this.componentsManager) {
         data = this.componentsManager.getFormDataForComponents(data);
       }
@@ -179,7 +138,7 @@ export default class FormHandler extends BaseHandler {
   }
 
   setupEventHandlers() {
-    if (!this.validator?.form) return;
+    if (!this.formController?.form) return;
 
     this._boundErrorHandler = (e) => {
       const { result, context, error } = e.detail || {};
@@ -191,42 +150,27 @@ export default class FormHandler extends BaseHandler {
       const errorResult = result || {
         success: false,
         error: error?.message || result?.error || "An error occurred",
-        status: status
+        status
       };
 
       const errorContext = {
         ...context,
-        operation: operation,
+        operation,
         isError: true,
         originalError: error
       };
 
-      // ✅ Process error through BaseHandler
       this.processResponse(errorResult, errorContext).catch((err) => {
         this.logger.debug("Error response processed by BaseHandler:", err);
       });
-
-      if (this.options.onError) {
-        const errorObj = {
-          message: error?.message || result?.error || "An error occurred",
-          original: error || result,
-          result,
-          context,
-          status,
-          isValidation: this._isValidationError(result, error)
-        };
-        this.options.onError(errorObj, this);
-      }
     };
 
     this._boundSuccessHandler = (e) => {
       const { result, context } = e.detail || {};
       this.logger.debug("Form submission successful", { result, context });
 
-      // ✅ Determine operation
       const operation = this._determineOperation(result, context);
 
-      // ✅ Pass to processResponse - this triggers redirect processor
       this.processResponse(result, {
         ...context,
         operation: operation,
@@ -245,13 +189,53 @@ export default class FormHandler extends BaseHandler {
     this._boundValidationStartHandler = () => this.setSubmitButtonLoading(true);
     this._boundValidationEndHandler = () => this.setSubmitButtonLoading(false);
 
-    this.validator.form.addEventListener("form:ajax-error", this._boundErrorHandler);
-    this.validator.form.addEventListener("form:ajax-success", this._boundSuccessHandler);
-    this.validator.form.addEventListener(
+    // ── NEW: route container-level validation errors to the feedback service ──
+    // Fired by FormController.displayErrors when a field name has no DOM
+    // target (e.g. `movements` failing `array: true` when no rows exist).
+    // Field-level errors still render inline; only orphan errors reach here.
+    this._boundValidationErrorHandler = (e) => {
+      const { message, fieldName, form } = e.detail || {};
+      if (!message) return;
+      if (form && form !== this.formController.form) return;
+
+      const service = this.options.feedbackService;
+      if (!service) {
+        this.logger.warn(
+          `form:validation-error received but no feedbackService wired (field: ${fieldName})`
+        );
+        return;
+      }
+
+      const plan = service.reconcile(
+        {
+          success: false,
+          operation: "update", // no server operation; update is the safe default
+          status: 422, // 422-class: validation failure
+          error: message,
+          feedback: {
+            extra: { fieldName, source: "client-validation" }
+          }
+        },
+        { scenario: "submit", form: this.formController.form }
+      );
+
+      service.execute(plan);
+    };
+
+    this.formController.form.addEventListener("form:ajax-error", this._boundErrorHandler);
+    this.formController.form.addEventListener("form:ajax-success", this._boundSuccessHandler);
+    this.formController.form.addEventListener(
       "form:validation-start",
       this._boundValidationStartHandler
     );
-    this.validator.form.addEventListener("form:validation-end", this._boundValidationEndHandler);
+    this.formController.form.addEventListener(
+      "form:validation-end",
+      this._boundValidationEndHandler
+    );
+    this.formController.form.addEventListener(
+      "form:validation-error",
+      this._boundValidationErrorHandler
+    );
   }
 
   _isValidationError(result, error) {
@@ -303,59 +287,73 @@ export default class FormHandler extends BaseHandler {
   }
 
   enableRealTimeValidation() {
-    if (this.validator?.realTimeValidator) {
-      this.validator.realTimeValidator.enable();
+    if (this.formController?.realTimeValidator) {
+      this.formController.realTimeValidator.enable();
       this.logger.debug("Real-time validation enabled");
     }
   }
 
   disableRealTimeValidation() {
-    if (this.validator?.realTimeValidator) {
-      this.validator.realTimeValidator.disable();
+    if (this.formController?.realTimeValidator) {
+      this.formController.realTimeValidator.disable();
       this.logger.debug("Real-time validation disabled");
     }
   }
+  validateAll(targets = null) {
+    if (!this.formController) {
+      this.logger.warn("validateAll called without a validator");
+      return false;
+    }
 
-  async validateAll() {
-    if (!this.validator) return false;
     try {
-      const formData = this.validator.dataProcessor.processFormData(this.form);
-      this.validator.validator.formData = formData;
-      return await this.validator.validator.validateAll();
+      return this.formController.validate(targets);
     } catch (error) {
       this.logger.error("Validation failed:", error);
       return false;
     }
   }
+  // async validateAll() {
+  //   if (!this.formController) return false;
+  //   try {
+  //     const formData = this.formController.dataProcessor.processFormData(this.form);
+  //     this.formController.validator.formData = formData;
+  //     return await this.formController.validator.validateAll();
+  //   } catch (error) {
+  //     this.logger.error("Validation failed:", error);
+  //     return false;
+  //   }
+  // }
 
   validateField(fieldName) {
-    if (!this.validator) return false;
-    return this.validator.validator.validateField(fieldName);
+    if (!this.formController) return false;
+    return this.validateAll([fieldName]);
   }
 
   async submit() {
-    if (!this.validator) {
+    if (!this.formController) {
       throw new Error("FormHandler not initialized");
     }
     this.enableRealTimeValidation();
-    return this.validator.handleSubmit(new Event("submit", { bubbles: true, cancelable: true }));
+    return this.formController.handleSubmit(
+      new Event("submit", { bubbles: true, cancelable: true })
+    );
   }
 
   clearAllErrors() {
-    if (this.validator?.errorService) {
-      this.validator.errorService.clearAllErrors();
+    if (this.formController?.errorService) {
+      this.formController.errorService.clearAllErrors();
     }
   }
 
   clearFieldError(field) {
-    if (this.validator?.errorService) {
-      this.validator.errorService.clearError(field);
+    if (this.formController?.errorService) {
+      this.formController.errorService.clearError(field);
     }
   }
 
   getFormData() {
-    if (this.validator?.dataProcessor) {
-      return this.validator.dataProcessor.processFormData(this.form);
+    if (this.formController?.dataProcessor) {
+      return this.formController.dataProcessor.processFormData(this.form);
     }
     return new FormData(this.form);
   }
@@ -366,33 +364,32 @@ export default class FormHandler extends BaseHandler {
   }
 
   updateProcessorConfig(processorType, config) {
-    if (this.validator?.responseProcessors) {
-      const processor = this.validator.responseProcessors.find(
-        (p) => p.constructor.name === `${processorType}Processor`
-      );
-      if (processor && processor.options) {
-        Object.assign(processor.options, config);
-        this.logger.debug(`Updated ${processorType}Processor config`, config);
-      }
+    const processor = this.processors.find(
+      (p) => p.constructor.name === `${processorType}Processor` // was: this.formController?.responseProcessors
+    );
+
+    if (processor && processor.options) {
+      Object.assign(processor.options, config);
+      this.logger.debug(`Updated ${processorType}Processor config`, config);
     }
   }
 
   getStatus() {
     return {
       isInitialized: this.isInitialized,
-      hasValidator: !!this.validator,
+      hasValidator: !!this.formController,
       formId: this.form.getAttribute("id"),
       formAction: this.form.action,
       rulesName: this.options.rulesName,
       hasComponentsManager: !!this.componentsManager,
       enableRedirectProcessor: this.options.enableRedirectProcessor,
-      processors: this.validator?.responseProcessors?.map((p) => p.constructor.name) || []
+      processors: this.processors?.map((p) => p.constructor.name) || [] // was: this.formController?.responseProcessors?.map(...)
     };
   }
 
   destroy() {
-    if (this.validator?.form) {
-      const form = this.validator.form;
+    if (this.formController?.form) {
+      const form = this.formController.form;
       if (this._boundErrorHandler)
         form.removeEventListener("form:ajax-error", this._boundErrorHandler);
       if (this._boundSuccessHandler)
@@ -401,28 +398,26 @@ export default class FormHandler extends BaseHandler {
         form.removeEventListener("form:validation-start", this._boundValidationStartHandler);
       if (this._boundValidationEndHandler)
         form.removeEventListener("form:validation-end", this._boundValidationEndHandler);
+      if (this._boundValidationErrorHandler)
+        // ← NEW
+        form.removeEventListener("form:validation-error", this._boundValidationErrorHandler);
     }
 
     this._boundErrorHandler = null;
     this._boundSuccessHandler = null;
     this._boundValidationStartHandler = null;
     this._boundValidationEndHandler = null;
+    this._boundValidationErrorHandler = null; // ← NEW
 
-    if (this.validator) {
-      this.validator.destroy();
-      this.validator = null;
+    if (this.formController) {
+      this.formController.destroy();
+      this.formController = null;
     }
-
-    if (this._ownsFeedbackChannel) {
-      this.feedbackChannel?.destroy?.();
-    }
-    this.feedbackChannel = null;
 
     this.isInitialized = false;
     this.submitButton = null;
     this.componentsManager = null;
 
-    // Call parent destroy
     super.destroy();
 
     this.logger.debug("Form handler destroyed");

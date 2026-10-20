@@ -129,6 +129,8 @@ validation:
     max_items: "%s cannot have more than %s items."
     min_items: "%s must have at least %s items."
     items: "%s contains invalid items."
+    map: "%s should be an associative array"
+    list: "%s should be a sequential array"
 
     # Type validators
     url: "%s must be a valid URL."
@@ -421,6 +423,15 @@ logger_handler:
 # cater to different regions and need to load region specific settings, content, and functionality
 # based on the user's location. By setting a default region, the application can ensure that users
 # are presented with the most relevant information and options for their region. This can help to
+# HTML wire formats — DO NOT CHANGE unless HTML spec changes.
+# These are protocol formats for <input type="date|datetime-local"> values,
+# not locale display formats. Every form prefill must use these.
+html:
+  wire_date_format: "Y-m-d"
+  wire_datetime_format: "Y-m-d\\TH:i"
+  wire_datetime_local_format: "Y-m-d\\TH:i"
+  wire_time_format: "H:i"
+
 default_region: EU
 default_locale: en_US
 default_currency: EUR

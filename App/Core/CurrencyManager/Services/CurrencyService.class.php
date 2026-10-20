@@ -4,16 +4,19 @@ declare(strict_types=1);
 
 final class CurrencyService implements CurrencyLookupInterface
 {
+    private array $currencies = [];
+
     public function __construct(
         private CurrencyModel $currencyModel,
         private string $defaultCurrency,
+        private readonly RegionContextInterface $regionContext,
     ) {
     }
 
     public function getActiveCurrencies(): array
     {
         try {
-            $currencies = $this->currencyModel->findActive();
+            $currencies = $this->getCurrencies();
 
             $options = ['' => '-- Select Currency --'];
             foreach ($currencies as $currency) {
@@ -28,7 +31,7 @@ final class CurrencyService implements CurrencyLookupInterface
         }
     }
 
-    public function findCurrencyById(int $currencyId): ?object
+    public function findCurrencyById(int $currencyId): ?Entity
     {
         try {
             return $this->currencyModel->find($currencyId)->asClass();
@@ -38,24 +41,26 @@ final class CurrencyService implements CurrencyLookupInterface
         }
     }
 
-    /**
-     * Get default currency ID (could be from user preferences, config, or first active).
-     */
-    public function getDefaultCurrencyId(): int
+    public function getDefaultCurrency(): ?Currency
     {
-        try {
-            // Default currency is configured in app.yaml (default_currency)
-            $default = $this->currencyModel->findByCode($this->defaultCurrency);
-            return $default ? $default->getId() : 1; // Fallback to ID 1
-        } catch (QueryResultException $e) {
-            error_log('CurrencyService: Failed to get default currency - ' . $e->getMessage());
-            return 1; // Fallback to first currency
+        $code = $this->regionContext->getCurrencyCode();
+        $currencies = $this->getCurrencies();
+        $defaultCurrency = null;
+        /** @var Currency $currency */
+        foreach ($currencies as $currency) {
+            if ($currency->getCurrencyCode() === $code) {
+                return $currency;
+            }
+            if ($currency->getIsDefault()) {
+                $defaultCurrency = $currency;
+            }
         }
+        if ($defaultCurrency !== null) {
+            return $defaultCurrency;
+        }
+        return null;
     }
 
-    /**
-     * Get currency by ID.
-     */
     public function getCurrencyById(int $currencyId): ?Currency
     {
         try {
@@ -73,6 +78,15 @@ final class CurrencyService implements CurrencyLookupInterface
     {
         $currency = $this->getCurrencyById($currencyId);
         return $currency ? $currency->getCurrencyCode() : $this->defaultCurrency;
+    }
+
+    private function getCurrencies(): array
+    {
+        if (!empty($this->currencies)) {
+            return $this->currencies;
+        }
+        $this->currencies = $this->currencyModel->findActive();
+        return $this->currencies;
     }
 
     private function formatCurrencyLabel(Currency $currency): string

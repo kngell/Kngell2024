@@ -31,6 +31,12 @@ class OrderItem extends Entity implements TimestampableInterface
     // Product attributes snapshot (e.g., {"size":"M","color":"Blue"})
     private ?array $attributes = null;            // ✅ Added for completeness
 
+    //Warehouse and fulfillment
+    private ?int $assignedWarehouseId = null;     // ✅ Nullable, as not all items may be assigned to a warehouse immediately
+    private ?int $pickedBy = null;
+    private ?DateTimeImmutable $pickedAt = null;
+    private ?int $fulfilledFromWarehouseId = null; // ✅ Nullable, as fulfillment may
+
     // Pricing
     private Money $unitPrice;
     private int $quantity;
@@ -349,6 +355,86 @@ class OrderItem extends Entity implements TimestampableInterface
     public function setDiscountAmount(Money $discountAmount): OrderItem
     {
         $this->discountAmount = $discountAmount;
+
+        return $this;
+    }
+
+    /**
+     * @return null|int
+     */
+    public function getAssignedWarehouseId(): ?int
+    {
+        return $this->assignedWarehouseId;
+    }
+
+    /**
+     * @param null|int $assignedWarehouseId
+     *
+     * @return OrderItem
+     */
+    public function setAssignedWarehouseId(?int $assignedWarehouseId): OrderItem
+    {
+        $this->assignedWarehouseId = $assignedWarehouseId;
+
+        return $this;
+    }
+
+    /**
+     * @return null|int
+     */
+    public function getPickedBy(): ?int
+    {
+        return $this->pickedBy;
+    }
+
+    /**
+     * @param null|int $pickedBy
+     *
+     * @return OrderItem
+     */
+    public function setPickedBy(?int $pickedBy): OrderItem
+    {
+        $this->pickedBy = $pickedBy;
+
+        return $this;
+    }
+
+    /**
+     * @return null|DateTimeImmutable
+     */
+    public function getPickedAt(): ?DateTimeImmutable
+    {
+        return $this->pickedAt;
+    }
+
+    /**
+     * @param null|DateTimeImmutable $pickedAt
+     *
+     * @return OrderItem
+     */
+    public function setPickedAt(?DateTimeImmutable $pickedAt): OrderItem
+    {
+        $this->pickedAt = $pickedAt;
+
+        return $this;
+    }
+
+    /**
+     * @return null|int
+     */
+    public function getFulfilledFromWarehouseId(): ?int
+    {
+        return $this->fulfilledFromWarehouseId;
+    }
+
+    /**
+     * @param null|int $fulfilledFromWarehouseId
+     *
+     * @return OrderItem
+     */
+    public function setFulfilledFromWarehouseId(?int $fulfilledFromWarehouseId): OrderItem
+    {
+        $this->fulfilledFromWarehouseId = $fulfilledFromWarehouseId;
 
         return $this;
     }

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 abstract class AbstractSaveService implements SaveServiceInterface
 {
+    protected ?EntityKey $entityKey = null;
+
     abstract public function getModel(): Model;
 
     abstract public function getValidationRules(): string;
@@ -12,6 +14,13 @@ abstract class AbstractSaveService implements SaveServiceInterface
 
     abstract public function buildSaveEvent(EventDataDTO $eventData): AbstractEvent;
 
+    abstract public function getAddUrl(): string;
+
+    abstract public function getEditUrl(int $entityId): string;
+
+    abstract public function getEntityIdFromForm(array $formData): ?int;
+
+    // Default implementation - can be overridden
     public function processFilePaths(
         array $formData,
         FileUploadCompositeInterface $uploadService,
@@ -30,6 +39,13 @@ abstract class AbstractSaveService implements SaveServiceInterface
         return '';
     }
 
+    public function setEntityKey(?EntityKey $entityKey = null): SaveServiceInterface
+    {
+        $this->entityKey = $entityKey;
+        return $this;
+    }
+
+    // Keep getSuccessMessage in Abstract
     public function getSuccessMessage(string $operationType, bool $wasSkipped): string
     {
         $entity = ucfirst($this->getEntityName());
@@ -40,6 +56,9 @@ abstract class AbstractSaveService implements SaveServiceInterface
             'update' => !$wasSkipped
                 ? "The {$entity} has been updated successfully"
                 : "No changes were made to the {$this->getEntityName()}",
+            'delete' => "The {$entity} has been deleted successfully",
+            'archive' => "The {$entity} has been archived successfully",
+            'restore' => "The {$entity} has been restored successfully",
             default => "{$entity} operation completed",
         };
     }
@@ -54,11 +73,26 @@ abstract class AbstractSaveService implements SaveServiceInterface
         return $this->getAddUrl();
     }
 
-    public function setBlockType(?BlockType $blockType = null): void
+    /**
+     * @param null|EntityVariantInterface $variant
+     *
+     * @return SaveServiceInterface
+     */
+    public function setVariant(?EntityVariantInterface $variant): SaveServiceInterface
     {
+        return $this;
     }
 
-    abstract protected function getAddUrl(): string;
+    public function getVariant(): ?EntityVariantInterface
+    {
+        return null;
+    }
 
-    abstract protected function getEditUrl(int $entityId): string;
+    /**
+     * @return null|EntityKey
+     */
+    public function getEntityKey(): ?EntityKey
+    {
+        return $this->entityKey;
+    }
 }

@@ -2,31 +2,33 @@
 
 declare(strict_types=1);
 
+use Psr\Log\LoggerInterface;
+
 class CleanupProductImageCacheListener extends AbstractImageCacheCleanupListener
 {
     public function __construct(
         ImageCacheFactory $imageCacheFactory,
-        private ProductCacheManagerFactory $productCacheFactory,
+        private EntityCacheFactory $productCacheFactory,
+        ?LoggerInterface $logger = null,
     ) {
-        parent::__construct($imageCacheFactory);
+        parent::__construct($imageCacheFactory, $logger);
     }
 
     protected function getOldImageUrl(Entity $entity): null|string|array
     {
-        if (!$entity instanceof Product) {
-            return null;
-        }
-        return $entity->getMainImage();
+        return $entity instanceof Product
+            ? $entity->getMainImage()
+            : null;
     }
 
-    protected function getNewImageUrl(array $payload): ?string
+    protected function getNewImageUrl(array $payload): null|string
     {
         return $payload['form_data']['main_image'] ?? null;
     }
 
-    protected function getCacheManager(): HtmlSectionCacheManager
+    protected function getCacheManager(): EntityCaching
     {
-        return $this->productCacheFactory->create();
+        return $this->productCacheFactory->create(EntityKey::PRODUCT);
     }
 
     protected function getServiceClass(): string

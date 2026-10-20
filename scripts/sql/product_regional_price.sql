@@ -37,3 +37,74 @@ CREATE TABLE
         CONSTRAINT fk_prp_region_code FOREIGN KEY (region_code) REFERENCES region (region_code) ON DELETE RESTRICT,
         CONSTRAINT fk_prp_currency_id FOREIGN KEY (currency_id) REFERENCES currency (currency_id) ON DELETE RESTRICT
     ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = 'Localized prices, costs, and sales for products by region and currency.';
+
+-- 1. Add EU region if missing
+INSERT INTO
+    region (
+        region_code,
+        region_name,
+        currency_id,
+        is_active,
+        timezone,
+        locale,
+        decimal_separator,
+        thousands_separator,
+        date_format,
+        datetime_format,
+        time_format,
+        first_day_of_week
+    )
+SELECT
+    'EU',
+    'European Union',
+    2,
+    1,
+    'Europe/Paris',
+    'en_EU',
+    ',',
+    '.',
+    'd/m/Y',
+    'd/m/Y H:i:s',
+    'H:i:s',
+    1
+WHERE
+    NOT EXISTS (
+        SELECT
+            1
+        FROM
+            region
+        WHERE
+            region_code = 'EU'
+    );
+
+-- 2. Fix soft-deleted rows (deleted_at should mean inactive)
+UPDATE product_regional_price
+SET
+    is_active = 0
+WHERE
+    deleted_at IS NOT NULL
+    AND is_active = 1;
+
+-- 3. Fix missing created_at
+UPDATE product_regional_price
+SET
+    created_at = updated_at
+WHERE
+    created_at IS NULL
+    AND updated_at IS NOT NULL;
+
+-- 4. Fix the anomalous price (price_id 52)
+UPDATE product_regional_price
+SET
+    base_price = 1115.00
+WHERE
+    price_id = 52
+    AND base_price > 1000000;
+
+-- 5. Fix is_on_sale contradiction
+UPDATE product_regional_price
+SET
+    is_on_sale = 0
+WHERE
+    sale_price IS NULL
+    AND is_on_sale = 1;

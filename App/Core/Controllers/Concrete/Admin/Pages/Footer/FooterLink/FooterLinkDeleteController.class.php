@@ -5,13 +5,10 @@ declare(strict_types=1);
 class FooterLinkDeleteController extends AbstractDeleteController
 {
     public function __construct(
-        private FooterLinkDeleteService $deleteService,
+        FooterLinkDeleteService $deleteService,
+        DeleteWorkflowService $deleteWorkflow,
     ) {
-    }
-
-    protected function getDeleteService(): AbstractDeleteService
-    {
-        return $this->deleteService;
+        parent::__construct($deleteWorkflow, $deleteService);
     }
 
     protected function getLabel(): string

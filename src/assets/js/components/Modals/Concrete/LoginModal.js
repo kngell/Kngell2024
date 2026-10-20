@@ -141,12 +141,18 @@ export default class LoginModal extends BaseFormModal {
       this.redirectUrl = result.redirect;
     }
 
-    // Show success message
-    if (this.feedbackChannel) {
-      this.feedbackChannel.success("Login successful! Redirecting...");
-    }
+    // Success feedback is queued on the modal's service and will be
+    // delivered on close (closeCurrentModal calls feedbackService.flush()).
+    // The orchestrator handles the message resolution and any server-provided
+    // override (result.feedback.message).
+    this.feedbackOrchestrator?.handleSuccess({
+      modal: this,
+      result: {
+        ...result,
+        message: result.message || "Login successful! Redirecting..."
+      }
+    });
 
-    // Close modal and redirect
     if (this.closeOnSuccess) {
       this.closeCurrentModal("submission-success");
       setTimeout(() => {
@@ -158,13 +164,13 @@ export default class LoginModal extends BaseFormModal {
   // ─── Helper: Show error ────────────────────────────────────
 
   _showError(message) {
-    if (this.feedbackChannel) {
-      this.feedbackChannel.error(message);
-    } else {
-      alert(message);
-    }
+    this.feedbackOrchestrator.handleError({
+      scenario: "open",
+      modal: this,
+      error: new Error(message),
+      result: { error: message }
+    });
   }
-
   // ─── Cleanup ─────────────────────────────────────────────────
 
   destroy() {

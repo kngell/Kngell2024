@@ -217,7 +217,7 @@ final class ModelQueryPayload
         $property = $this->prototype->getProperty($keyProperty);
         $normalizer = $this->prototype->getNormalizer();
 
-        return $normalizer->normalizeForClientToEntity($value, $property, $this->prototype);
+        return $normalizer->normalizeFromClientToEntity($value, $property, $this->prototype);
     }
 
     private function deobfuscateForeignValue(string $value, ?string $fieldName = null): mixed
@@ -225,7 +225,7 @@ final class ModelQueryPayload
         $property = $this->prototype->getProperty($fieldName);
         $normalizer = $this->prototype->getNormalizer();
 
-        $rawId = $normalizer->normalizeForClientToEntity($value, $property, $this->prototype);
+        $rawId = $normalizer->normalizeFromClientToEntity($value, $property, $this->prototype);
 
         if ($rawId === null) {
             return $value;

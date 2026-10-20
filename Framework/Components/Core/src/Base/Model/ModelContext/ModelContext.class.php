@@ -6,7 +6,7 @@ class ModelContext implements ModelContextInterface
 {
     private array $strategies = [];
     private array $strategyGroups = [
-        'query' => ['all', 'one', 'find', 'first', 'last', 'page', 'get', 'ids'],
+        'query' => ['all', 'one', 'find', 'first', 'last', 'page', 'get', 'ids', 'lockForUpdate'],
         'operation' => ['save', 'insert', 'update', 'delete'],
         'utility' => ['count', 'exists'],
     ];

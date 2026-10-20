@@ -6,8 +6,6 @@ export default class BaseHandler {
 
   constructor(options = {}) {
     this.logger = new BrowserLogger(options.loggerName || "BaseHandler");
-
-    // ✅ Only keep the logger, remove feedbackChannel
     this.csrfHandler = new CsrfHandler();
 
     this.options = {
@@ -39,7 +37,7 @@ export default class BaseHandler {
 
       onSuccess: options.onSuccess || null,
       onError: options.onError || null,
-
+      feedbackService: options.feedbackService || null,
       ...options
     };
 
@@ -48,35 +46,37 @@ export default class BaseHandler {
 
   async buildProcessors() {
     const processorConfig = this.options.processors;
-
-    if (!processorConfig.enabled) {
-      this.logger.debug("Processors disabled");
-      return [];
-    }
+    if (!processorConfig.enabled) return [];
 
     const processors = [];
 
-    if (this.options.enableRedirectProcessor === true) {
-      if (processorConfig.redirect?.enabled !== false) {
-        const { default: RedirectProcessor } = await import(
-          /* webpackChunkName: "Processors/Redirect" */
-          "js/core/processors/RedirectProcessor"
-        );
-        const redirectProcessor = new RedirectProcessor(processorConfig.redirect?.config || {});
-        processors.push(redirectProcessor);
-      }
+    if (
+      this.options.enableRedirectProcessor === true &&
+      processorConfig.redirect?.enabled !== false
+    ) {
+      const { default: RedirectProcessor } = await import("js/core/processors/RedirectProcessor");
+      processors.push(new RedirectProcessor(processorConfig.redirect?.config || {}));
     }
 
-    if (processorConfig.custom && processorConfig.custom.length) {
+    // Feedback processor — uses the injected service if provided.
+    const feedbackEnabled = processorConfig.feedback?.enabled !== false;
+    if (feedbackEnabled && this.options.feedbackService) {
+      const { default: FeedbackProcessor } = await import("js/core/processors/FeedbackProcessor");
+      processors.push(
+        new FeedbackProcessor(this.options.feedbackService, {
+          scenario: processorConfig.feedback?.scenario
+        })
+      );
+    }
+
+    if (processorConfig.custom?.length) {
       processorConfig.custom.forEach((CustomProcessor) => {
-        const processor =
-          typeof CustomProcessor === "function" ? new CustomProcessor() : CustomProcessor;
-        processors.push(processor);
-        this.logger.debug(`Custom processor added: ${processor.constructor.name}`);
+        processors.push(
+          typeof CustomProcessor === "function" ? new CustomProcessor() : CustomProcessor
+        );
       });
     }
 
-    this.logger.debug(`Total processors: ${processors.length}`);
     return processors;
   }
 
@@ -87,7 +87,7 @@ export default class BaseHandler {
 
   async processResponse(response, context = {}) {
     this.logger.debug("Processing response", { response, context });
-    console.log(response);
+
     try {
       if (this.csrfHandler.isTokenMismatchError(response) && context.form) {
         const retryCount = context.retryCount || 0;
@@ -124,7 +124,7 @@ export default class BaseHandler {
       }
 
       // ✅ ONLY dispatch events - NO flash messages here
-      if (!context.suppressFlash) {
+      if (!context.suppressFeedback) {
         this._dispatchEvents(processorContext);
         this._executeRedirect(processorContext);
       }
@@ -182,7 +182,6 @@ export default class BaseHandler {
     } else {
       const errorMessage = error || result?.error || result?.message || "An error occurred";
 
-      // ✅ ONLY dispatch event - MessageHandler will show the flash
       this._dispatchEntityEvent("entity:save-error", {
         error: {
           message: errorMessage,
@@ -198,8 +197,6 @@ export default class BaseHandler {
 
   _dispatchErrorEvent(error, context) {
     const errorMessage = error.message || "Processing failed";
-
-    // ✅ ONLY dispatch event - MessageHandler will show the flash
     this._dispatchEntityEvent("entity:save-error", {
       error: {
         message: errorMessage,

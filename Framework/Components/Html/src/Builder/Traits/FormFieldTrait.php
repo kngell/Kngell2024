@@ -8,15 +8,28 @@ trait FormFieldTrait
     protected mixed $value;
     protected mixed $placeholder;
     protected string $accept;
-    protected bool $required;
-    protected bool $disabled;
-    protected bool $checked;
+    protected ?Presence $required;
+    protected ?Presence $disabled;
+    protected ?Presence $checked;
     protected mixed $defaultValue;
     protected string $htmlBlock;
-    protected array $formErrors = [];
-    protected array $formValues = [];
-    protected string $errorMessage = '';
-    protected bool $novalidate;
+    protected ?Presence $novalidate;
+    protected bool $populateValue = true;
+    protected bool $skipGenerate = false;
+    protected bool $clearContent = false;
+
+    public function getHtmlState(): HtmlFormState
+    {
+        return $this->ensureState();
+    }
+
+    public function setHtmlState(HtmlFormState $state): void
+    {
+        $this->htmlState = $state;
+        // Keep BC arrays in sync (hidden, not public API)
+        $this->formValues = $state->formValues;
+        $this->formErrors = $state->formErrors;
+    }
 
     public function name(string $name): static
     {
@@ -41,6 +54,18 @@ trait FormFieldTrait
         return $this;
     }
 
+    public function shouldPopulate(bool $populateValue = true): static
+    {
+        $this->populateValue = $populateValue;
+        return $this;
+    }
+
+    public function shoulSkipGenerate(bool $skipGenerate = true): static
+    {
+        $this->skipGenerate = $skipGenerate;
+        return $this;
+    }
+
     public function accept(string $accept): static
     {
         $this->accept = $accept;
@@ -49,19 +74,19 @@ trait FormFieldTrait
 
     public function required(bool $required = true): static
     {
-        $this->required = $required;
+        $this->required = $required ? Presence::of('required') : null;
         return $this;
     }
 
     public function disabled(bool $disabled = true): static
     {
-        $this->disabled = $disabled;
+        $this->disabled = $disabled ? Presence::of('disabled') : null;
         return $this;
     }
 
     public function checked(bool $checked = true): static
     {
-        $this->checked = $checked;
+        $this->checked = $checked ? Presence::of('checked') : null;
         return $this;
     }
 
@@ -84,18 +109,14 @@ trait FormFieldTrait
     public function formErrors(array $formErrors): static
     {
         $this->formErrors = $formErrors;
+        $this->ensureState()->formErrors = $formErrors;
         return $this;
     }
 
     public function formValues(array $formValues): static
     {
         $this->formValues = $formValues;
-        return $this;
-    }
-
-    public function errorMessage(string $errorMessage): static
-    {
-        $this->errorMessage = $errorMessage;
+        $this->ensureState()->formValues = $formValues;
         return $this;
     }
 
@@ -111,7 +132,7 @@ trait FormFieldTrait
 
     public function setNovalidate(bool $novalidate = true): static
     {
-        $this->novalidate = $novalidate;
+        $this->novalidate = $novalidate ? Presence::of('novalidate') : null;
 
         return $this;
     }
@@ -124,7 +145,48 @@ trait FormFieldTrait
         return $this->name;
     }
 
-    // ── Form Helpers (unchanged) ────────────────────────────────────
+    /**
+     * @return bool
+     */
+    public function canPopulateValue(): bool
+    {
+        return $this->populateValue;
+    }
+
+    /**
+     * @return bool
+     */
+    public function isSkipGenerate(): bool
+    {
+        return $this->skipGenerate;
+    }
+
+    /**
+     * @param bool $clearContent
+     *
+     * @return static
+     */
+    public function clearContent(bool $clearContent): static
+    {
+        $this->clearContent = $clearContent;
+        return $this;
+    }
+
+    /**
+     * @return bool
+     */
+    public function shouldClearContent(): bool
+    {
+        return $this->clearContent;
+    }
+
+    protected function ensureState(): HtmlFormState
+    {
+        if ($this->htmlState === null) {
+            $this->htmlState = new HtmlFormState($this->formValues, $this->formErrors);
+        }
+        return $this->htmlState;
+    }
 
     protected function inputValue(string $name, mixed $default = null): mixed
     {
@@ -138,11 +200,28 @@ trait FormFieldTrait
             ? $this->sanitizeFormValue($name)
             : $default;
     }
+    // ── Form Helpers (now state-aware, hidden) ─────────────────────────
+
+    private function currentFormValues(): array
+    {
+        if ($this->htmlState !== null) {
+            return $this->htmlState->formValues;
+        }
+        return $this->formValues ?? [];
+    }
+
+    private function currentFormErrors(): array
+    {
+        if ($this->htmlState !== null) {
+            return $this->htmlState->formErrors;
+        }
+        return $this->formErrors ?? [];
+    }
 
     private function getNestedValue(string $path, mixed $default = null): mixed
     {
         $keys = explode('.', $path);
-        $value = $this->formValues;
+        $value = $this->currentFormValues();
         foreach ($keys as $key) {
             if (!is_array($value) || !array_key_exists($key, $value)) {
                 return $default;
@@ -157,7 +236,7 @@ trait FormFieldTrait
         if (str_contains($name, 'password')) {
             return '';
         }
-        $val = $this->formValues[$name];
+        $val = $this->htmlState->formValues[$name];
         if (is_string($val) && DateTimeImmutable::createFromFormat('Y-m-d H:i:s', $val) !== false) {
             return (new DateTimeImmutable($val))->format('Y-m-d');
         }
@@ -166,8 +245,9 @@ trait FormFieldTrait
 
     private function isValidClass(string $type = ''): string
     {
+        $values = $this->currentFormValues();
         if (
-            isset($this->formValues[$this->name])
+            isset($values[$this->name])
             && !str_contains($this->name, 'password')
             && $type !== 'submit'
         ) {

@@ -18,9 +18,8 @@ class CleanupFooterAboutPaginatedCacheListener extends AbstractCleanupPaginatedC
         );
     }
 
-    protected function getCacheFolder(): string
+    protected function getCacheFolder(?EntityKey $entityKey = null): string
     {
-        $entityKey = EntityKey::fromEntityClass(FooterAbout::class);
         if ($entityKey === null) {
             throw new InvalidArgumentException(sprintf('Unknown entity class: %s', FooterAbout::class));
         }

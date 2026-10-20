@@ -4,15 +4,16 @@ declare(strict_types=1);
 
 abstract class AbstractHtmlElement extends AbstractHtmlComponent
 {
-    protected ?TokenInterface $token;
+    use CompositeChildrenTrait;
+
     protected bool $includeToken = true;
 
     public function __construct(
-        ?TokenInterface $token = null,
+        protected ?TokenInterface $token = null,
         ?TranslatorServiceInterface $translator = null,
     ) {
-        $this->token = $token;
         parent::__construct($translator);
+        $this->initCollection();
     }
 
     public function generate(): string
@@ -21,14 +22,20 @@ abstract class AbstractHtmlElement extends AbstractHtmlComponent
 
         /** @var AbstractHtmlComponent $child */
         foreach ($this->children as $child) {
-            $child->formErrors($this->formErrors);
-            $child->formValues($this->formValues);
-
-            if ($child instanceof AbstractInput || $child instanceof SelectElement || $child instanceof TextAreaElement) {
+            if ($child->shouldClearContent()) {
+                $child->setContent('');
+            }
+            if ($child instanceof SelectElement) {
+                $stop = true;
+            }
+            $this->prepareChild($child);
+            if ($child instanceof AbstractInput || $child instanceof SelectElement || $child instanceof TextAreaElement || $child instanceof CustomSelectElement) {
                 $child->populateField();
             }
 
             $results[] = $child->generate();
+
+            $this->mergeChildState($child);
 
             if ($child->hasErrorMessage()) {
                 $this->handleErrorMessage($child);
@@ -38,12 +45,18 @@ abstract class AbstractHtmlElement extends AbstractHtmlComponent
         [$begin, $end] = $this->getContentContext();
 
         if ($this->hasErrorMessage()) {
-            if ($this->hasInputBoxContainer()) {
+            // For input-field / input-box, leave error for parent's handleErrorMessage
+            $isInput = $this instanceof AbstractInput || $this instanceof SelectElement || $this instanceof TextAreaElement || $this instanceof CustomSelectElement;
+            $inField = $isInput && $this->findAncestorWithToken($this, 'input-field') !== null;
+            $inBox = $isInput && $this->findAncestorWithToken($this, 'input-box') !== null;
+            if ($inField || $inBox) {
+                // Keep errorMessage for parent's handleErrorMessage
+            } elseif ($this->hasInputBoxContainer()) {
                 $results[] = $this->errorMessage;
                 $this->errorMessage = '';
             } elseif ($this->parent !== null) {
                 $this->parent->errorMessage($this->errorMessage);
-                $this->parent->class('has-error');
+                $this->parent->class('is-error');
                 $this->errorMessage = '';
             }
         }
@@ -53,31 +66,6 @@ abstract class AbstractHtmlElement extends AbstractHtmlComponent
             : implode('', $results) . ($this->content ?? '');
 
         return $begin . $this->frmName() . $inner . $end;
-    }
-
-    #[Override]
-    public function add(AbstractHtmlComponent|null ...$formElements): static
-    {
-        foreach ($formElements as $formElement) {
-            if ($formElement !== null) {
-                $this->children->add($formElement);
-                $formElement->setParent($this);
-            }
-        }
-        return $this;
-    }
-
-    #[Override]
-    public function remove(AbstractHtmlComponent $component): static
-    {
-        $this->children->removeByValue($component);
-        $component->setParent(null);
-        return $this;
-    }
-
-    public function isComposite(): bool
-    {
-        return true;
     }
 
     // ────────────────────────────────────────────────────────────────
@@ -128,22 +116,56 @@ abstract class AbstractHtmlElement extends AbstractHtmlComponent
 
     private function handleErrorMessage(AbstractHtmlComponent $child): void
     {
-        if (!($child instanceof AbstractInput || $child instanceof SelectElement || $child instanceof TextAreaElement)) {
+        if (!($child instanceof AbstractInput || $child instanceof SelectElement || $child instanceof TextAreaElement || $child instanceof CustomSelectElement)) {
+            return;
+        }
+        if ($child instanceof HiddenType) {
             return;
         }
 
+        $error = $child->getErrorMessage();
+        if ($error === '') {
+            return;
+        }
+
+        $fieldContainer = $this->findAncestorWithToken($child, 'input-field');
+        if ($fieldContainer !== null) {
+            $fieldContainer->class('is-error');
+            $footer = $this->findDescendantWithToken($fieldContainer, 'input-field__footer');
+            if ($footer !== null) {
+                $errorSpan = $this->findDescendantWithToken($footer, 'input-field__error');
+                if ($errorSpan !== null) {
+                    $errorSpan->content($error);
+                } else {
+                    $footer->add(new HtmlBlockElement($error));
+                }
+            } else {
+                $fieldContainer->errorMessage($error);
+            }
+            $child->errorMessage('');
+            return;
+        }
+
+        $box = $this->findAncestorWithToken($child, 'input-box');
+        if ($box !== null) {
+            $box->class('is-error');
+            $box->errorMessage($error);
+            $child->errorMessage('');
+            return;
+        }
         $parent = $child->getParent();
         if ($parent === null) {
             return;
         }
-
-        if (!$child->hasInputBoxContainer()) {
+        if (
+            !$parent->hasInputBoxContainer()
+            && !(method_exists($parent, 'hasClassToken') && $parent->hasClassToken('input-field'))
+        ) {
             $this->handleErrorMessage($parent);
             return;
         }
-
-        $parent->class('has-error');
-        $parent->errorMessage($child->getErrorMessage());
+        $parent->class('is-error');
+        $parent->errorMessage($error);
     }
 
     private function getContentContext(): array

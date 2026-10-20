@@ -14,19 +14,20 @@ export default class CustomSelect {
       placeholder: "Select an option...",
       emptyMessage: "No options found",
       loadingMessage: "Loading...",
-      clearSearchOnOpen: false,
       searchDebounceMs: 300,
       name: null,
-      onLoad: null,
-      onSelect: null,
-      onReset: null,
       responseMapper: null,
       itemMapper: null,
       ...options
     };
+
+    // Whether we've read server-rendered options from the DOM.
+    // Once true, we prefer DOM items over an initial AJAX fetch.
     this.staticOptionsLoaded = false;
+    // Whether we've ever completed an AJAX fetch.
     this.hasFetchedData = false;
-    // DOM Elements
+
+    // DOM
     this.container = null;
     this.button = null;
     this.body = null;
@@ -49,8 +50,12 @@ export default class CustomSelect {
     this.selectedText = null;
     this.allItems = [];
     this.filteredItems = [];
-    this.isLoaded = false;
     this.optionHandlers = new Map();
+
+    // Backup for server search restore
+    this._backupAllItems = null;
+    this._backupHasMore = null;
+    this._backupTotal = null;
 
     this.currentRequestId = 0;
     this.abortController = null;
@@ -61,7 +66,6 @@ export default class CustomSelect {
       headers: { Accept: "application/json" }
     });
 
-    // Bind methods
     this.handleToggle = this.handleToggle.bind(this);
     this.handleOutsideClick = this.handleOutsideClick.bind(this);
     this.handleEscape = this.handleEscape.bind(this);
@@ -70,17 +74,31 @@ export default class CustomSelect {
     this.handleClear = this.handleClear.bind(this);
   }
 
+  /** Human-readable label for logs — never mutated after init. */
+  _describeTarget() {
+    if (this.container?.id) return `#${this.container.id}`;
+    const field = this.container?.getAttribute?.("data-field-name");
+    if (field) return `[data-field-name="${field}"]`;
+    const name = this.container?.querySelector?.(".input-field__hidden-value")?.name;
+    if (name) return `[name="${name}"]`;
+    return this.container?.className || "custom-select";
+  }
+
   init() {
-    logger.debug(`Initializing CustomSelect for "${this.selector}"`);
-    console.log(this.selector);
-    this.container = document.querySelector(this.selector);
-    console.log(this.container);
+    if (this.selector instanceof HTMLElement) {
+      this.container = this.selector;
+    } else {
+      logger.debug(`Initializing CustomSelect for "${this.selector}"`);
+      this.container = document.querySelector(this.selector);
+    }
+
     if (!this.container) {
       logger.error(`Container not found: ${this.selector}`);
       return false;
     }
 
-    // Find DOM elements
+    this._label = this._describeTarget();
+
     this.button = this.container.querySelector(".input-field__custom-select");
     this.body = this.container.querySelector(".input-field__body");
     this.dropdown = this.container.querySelector(".input-field__dropdown");
@@ -89,193 +107,163 @@ export default class CustomSelect {
     this.textSpan = this.button?.querySelector(".text");
     this.hiddenInput = this.container.querySelector(".input-field__hidden-value");
 
-    // Validate critical elements
     if (!this.button || !this.dropdown || !this.optionsList) {
-      logger.error(`Required DOM elements not found for ${this.selector}`);
+      logger.error(`Required DOM elements not found for ${this._label}`);
       return false;
     }
 
-    logger.debug(`DOM elements found for ${this.selector}`);
+    logger.debug(`DOM elements found for ${this._label}`);
 
-    // Set placeholder
     if (this.textSpan && (!this.textSpan.textContent || this.textSpan.textContent === "")) {
       this.textSpan.textContent = this.options.placeholder;
       this.textSpan.classList.add("placeholder");
     }
 
-    // Create hidden input if not exists
     if (!this.hiddenInput && this.options.name) {
       this.hiddenInput = document.createElement("input");
       this.hiddenInput.type = "hidden";
       this.hiddenInput.className = "input-field__hidden-value";
       this.hiddenInput.name = this.options.name;
       this.container.appendChild(this.hiddenInput);
-      logger.debug(`Created hidden input with name: ${this.options.name}`);
     }
 
-    // Setup clear button
     this.setupClearButton();
 
-    // Events
+    const initialValue = this.hiddenInput?.value?.trim();
+    if (initialValue) {
+      this.selectedValue = initialValue;
+      this.selectedText = this.textSpan?.textContent?.trim() || "";
+      this.button?.classList.add("has-value");
+      this.container?.classList.add("has-value");
+      if (this.clearButton) this.clearButton.style.display = "flex";
+      logger.debug(`Pre-selected value on init: ${initialValue} ("${this.selectedText}")`);
+    }
+
     this.button.addEventListener("click", this.handleToggle);
     document.addEventListener("click", this.handleOutsideClick);
     document.addEventListener("keydown", this.handleEscape);
+
+    this._boundRequestReset = () => this.reset();
+    this.container.addEventListener("select:request-reset", this._boundRequestReset);
 
     if (this.options.enableSearch && this.searchInput) {
       this.searchInput.addEventListener("input", this.handleSearch);
     }
 
-    // IMPORTANT: Do NOT load data on init!
-    // Instead, load static options from DOM (server-rendered)
+    // Step 1: read server-rendered <li> options from the DOM.
     this.loadStaticOptionsFromDOM();
 
-    // If there are no static options and dataSource exists, mark for lazy loading
-    if (this.allItems.length === 0 && this.options.dataSource) {
-      logger.debug(`No static options found, will lazy load from dataSource when dropdown opens`);
-    } else if (this.allItems.length > 0) {
-      logger.debug(`Loaded ${this.allItems.length} static options from DOM (server-rendered)`);
+    // Step 2: decide what to do on open.
+    if (this.staticOptionsLoaded && this.allItems.length > 0) {
+      logger.debug(`Static options ready (${this.allItems.length}), AJAX deferred until search`);
+    } else if (this.options.dataSource) {
+      logger.debug(`No static options — will lazy load from dataSource on first open`);
+    } else {
+      logger.debug(`No static options and no dataSource — empty select`);
     }
 
-    // Expose instance on DOM element
     this.container.customSelectInstance = this;
-
-    logger.success(`CustomSelect initialized for "${this.selector}"`);
+    logger.success(`CustomSelect initialized for "${this._label}"`);
     return true;
   }
-
-  /**
-   * Load static options from DOM (server-rendered)
-   * This should be the primary data source on page load
-   */
   loadStaticOptionsFromDOM() {
-    const items = [];
-    const options = this.optionsList.querySelectorAll(".option-list__item");
+    const nodes = Array.from(this.optionsList.querySelectorAll(".option-list__item"));
 
-    if (options.length === 0) {
-      logger.debug(`No static options found in DOM for ${this.selector}`);
+    // Strip any server-rendered placeholder before deciding if we have
+    // real static options.
+    const realNodes = [];
+    for (const node of nodes) {
+      if (
+        node.classList.contains("option-list__item--empty") ||
+        node.classList.contains("option-list__item--loading") ||
+        node.classList.contains("option-list__item--error")
+      ) {
+        node.remove();
+        continue;
+      }
+      realNodes.push(node);
+    }
+
+    this.staticOptionsLoaded = true;
+
+    if (realNodes.length === 0) {
+      logger.debug(`No static options in DOM for ${this._label}`);
       return;
     }
 
-    logger.debug(`Found ${options.length} static options in DOM`);
+    logger.debug(`Found ${realNodes.length} static options in DOM`);
 
-    options.forEach((option, index) => {
-      // Get existing data attributes
-      const value = option.getAttribute("data-value");
-      const label = option.textContent;
+    const items = [];
+    for (const node of realNodes) {
+      const value = node.getAttribute("data-value");
+      const label = node.textContent;
 
-      // Try to get full product data from data attributes if available
       let itemData = {};
       try {
-        const dataJson = option.getAttribute("data-item");
-        if (dataJson) {
-          itemData = JSON.parse(dataJson);
-        }
-      } catch (e) {
-        // Ignore parse errors
+        const dataJson = node.getAttribute("data-item");
+        if (dataJson) itemData = JSON.parse(dataJson);
+      } catch {
+        // ignore malformed data-item
       }
 
       const item = {
         value: value || label,
-        label: label,
-        original: { value: value || label, label: label, ...itemData },
+        label,
+        original: { value: value || label, label, ...itemData },
         ...itemData
       };
-
       items.push(item);
 
-      // Replace existing option with clean one (remove old listeners)
-      const newOption = option.cloneNode(true);
-      option.parentNode.replaceChild(newOption, option);
-      newOption.addEventListener("click", (e) => {
+      // Replace node so we own the click handler cleanly.
+      const fresh = node.cloneNode(true);
+      node.parentNode.replaceChild(fresh, node);
+      fresh.addEventListener("click", (e) => {
         e.stopPropagation();
         this.selectOption(item);
       });
-    });
-
-    this.allItems = items;
-    this.filteredItems = items;
-    this.hasFetchedData = false;
-    this.staticOptionsLoaded = true;
-
-    // Don't render yet - wait for dropdown open
-    logger.debug(`Loaded ${items.length} static options from DOM`);
-  }
-
-  loadStaticOptions() {
-    logger.debug(`Loading static options for ${this.selector}`);
-
-    const items = [];
-    const options = this.optionsList.querySelectorAll(".option-list__item");
-
-    logger.debug(`Found ${options.length} static options`);
-
-    options.forEach((option, index) => {
-      const item = {
-        value: option.getAttribute("data-value") || option.textContent,
-        label: option.textContent
-      };
-      items.push(item);
-
-      // Remove existing click listeners to avoid duplicates
-      const newOption = option.cloneNode(true);
-      option.parentNode.replaceChild(newOption, option);
-      newOption.addEventListener("click", (e) => {
-        e.stopPropagation();
-        this.selectOption(item);
-      });
-    });
-
-    this.allItems = items;
-    this.filteredItems = items;
-
-    if (items.length === 0) {
-      this.showEmptyState();
-    } else {
-      this.renderOptions(this.filteredItems);
     }
 
-    logger.debug(`Loaded ${items.length} static options`);
+    this.allItems = items;
+    this.filteredItems = items;
   }
+
   /**
-   * Lazy load data from server when dropdown opens
-   * Only fetches if:
-   * 1. There's a dataSource configured
-   * 2. No data has been fetched yet
-   * 3. There are no static options (or we need more)
+   * Called on dropdown open. Decision order:
+   *   1. Static options exist and we haven't fetched → render them, do not fetch.
+   *   2. We already fetched → render existing list.
+   *   3. No static options and a dataSource exists → fetch.
    */
   async lazyLoadDataIfNeeded() {
-    // Already have data from static options
-    if (this.allItems.length > 0 && !this.hasFetchedData) {
+    // 1. Static-DOM path
+    if (this.staticOptionsLoaded && this.allItems.length > 0 && !this.hasFetchedData) {
       logger.debug(`Using ${this.allItems.length} static options, no fetch needed`);
-      this.renderOptions(this.filteredItems);
-      return;
-    }
-
-    // Already fetched data before
-    if (this.hasFetchedData) {
-      logger.debug(`Data already fetched, using existing ${this.allItems.length} items`);
-      if (this.filteredItems.length === 0 && this.allItems.length === 0) {
-        this.showEmptyState();
-      } else {
+      if (this.optionsList.children.length === 0) {
         this.renderOptions(this.filteredItems);
       }
       return;
     }
 
-    // Need to fetch data
-    if (this.options.dataSource && !this.hasFetchedData) {
+    // 2. Already-fetched path
+    if (this.hasFetchedData) {
+      logger.debug(`Data already fetched (${this.allItems.length} items)`);
+      if (this.allItems.length === 0) this.showEmptyState();
+      else this.renderOptions(this.filteredItems);
+      return;
+    }
+
+    // 3. Server path
+    if (this.options.dataSource) {
       logger.debug(`Lazy loading data from dataSource...`);
       await this.loadItems(true);
       this.hasFetchedData = true;
     }
   }
+
   setupClearButton() {
     this.clearButton = this.container.querySelector(".input-field__clear");
     if (!this.clearButton) return;
     this.clearButton.addEventListener("click", this.handleClear);
-    if (!this.selectedValue) {
-      this.clearButton.style.display = "none";
-    }
+    if (!this.selectedValue) this.clearButton.style.display = "none";
   }
 
   handleClear(e) {
@@ -283,44 +271,42 @@ export default class CustomSelect {
     this.reset();
   }
 
-  /**
-   * Load items from dataSource (AJAX)
-   * Now used only for:
-   * - Lazy loading when dropdown opens
-   * - Search/filtering
-   * - Infinite scroll pagination
-   */
   async loadItems(reset = true) {
     if (this.isLoading) {
-      logger.debug(`Already loading, skipping`);
-      return;
+      if (this.searchTerm) {
+        this.abortController?.abort();
+        this.isLoading = false;
+        this.hideLoading();
+      } else {
+        return;
+      }
     }
+
     if (!this.options.dataSource) {
       logger.warn(`No dataSource provided`);
       return;
     }
 
-    logger.debug(
-      `loadItems called - reset: ${reset}, page: ${this.currentPage}, search: "${this.searchTerm}"`
-    );
-
-    // Cancel any in-flight request
-    if (this.abortController) {
-      this.abortController.abort();
-    }
-
+    this.abortController?.abort();
     this.abortController = new AbortController();
     const requestId = ++this.currentRequestId;
 
     if (reset) {
       this.currentPage = 1;
-      this.hasMore = true;
-      // Don't clear allItems if we're just searching - merge with existing
+
       if (this.searchTerm) {
-        // Keep existing items, just mark for reset on next fetch
+        // Snapshot the pre-search list exactly once per search session.
+        if (!this._backupAllItems) {
+          this._backupAllItems = [...this.allItems];
+          this._backupHasMore = this.hasMore;
+          this._backupTotal = this.totalItems;
+          logger.debug(`Backed up ${this._backupAllItems.length} items before search`);
+        }
       } else {
+        // Non-search reset — fresh list.
         this.allItems = [];
         this.clearOptionsList();
+        this.hasMore = true;
       }
     }
 
@@ -336,9 +322,7 @@ export default class CustomSelect {
           signal: this.abortController.signal,
           searchTerm: this.searchTerm
         });
-
         if (requestId !== this.currentRequestId) return;
-
         const normalized = this.normalizeResponse(result);
         items = normalized.items;
         total = normalized.total;
@@ -348,20 +332,14 @@ export default class CustomSelect {
           page: this.currentPage,
           limit: this.options.pageSize
         });
+        if (this.searchTerm) params.append("search", this.searchTerm);
 
-        if (this.searchTerm) {
-          params.append("search", this.searchTerm);
-          params.append("q", this.searchTerm);
-        }
-
-        logger.debug(`Fetching from URL: ${this.options.dataSource}?${params}`);
+        logger.debug(`Fetching: ${this.options.dataSource}?${params}`);
 
         const response = await this.ajaxHandler.get(this.options.dataSource, params, {
           signal: this.abortController.signal
         });
-
         if (requestId !== this.currentRequestId) return;
-
         const normalized = this.normalizeResponse(response);
         items = normalized.items;
         total = normalized.total;
@@ -370,26 +348,20 @@ export default class CustomSelect {
 
       if (requestId !== this.currentRequestId) return;
 
-      if (reset) {
-        this.allItems = [...items];
-      } else {
-        // For pagination, append items
-        this.allItems = [...this.allItems, ...items];
-      }
-
+      this.allItems = reset ? [...items] : [...this.allItems, ...items];
       this.totalItems = total;
-      this.applyFilter();
 
-      if (this.options.onLoad) {
-        this.options.onLoad(this.allItems);
+      if (this.searchTerm) {
+        // Server already filtered.
+        this.filteredItems = [...this.allItems];
+        this.renderOptions(this.filteredItems);
+      } else {
+        this.applyFilter();
       }
 
       logger.debug(`Loaded ${items.length} items. Total: ${this.allItems.length}/${total}`);
     } catch (error) {
-      if (error.name === "AbortError") {
-        logger.debug("Request cancelled");
-        return;
-      }
+      if (error.name === "AbortError") return;
       logger.error("Failed to load items", error);
       this.showError(error.message);
     } finally {
@@ -402,9 +374,6 @@ export default class CustomSelect {
   }
 
   normalizeResponse(response) {
-    logger.debug(`Normalizing response:`, response);
-
-    // Allow custom mapper if provided
     if (this.options.responseMapper) {
       const mapped = this.options.responseMapper(response);
       return {
@@ -414,9 +383,7 @@ export default class CustomSelect {
       };
     }
 
-    // Handle direct array
     if (Array.isArray(response)) {
-      logger.debug(`Response is direct array with ${response.length} items`);
       return {
         items: this.normalizeItems(response),
         total: response.length,
@@ -424,66 +391,37 @@ export default class CustomSelect {
       };
     }
 
-    // Common API response patterns
     let items = null;
     let total = 0;
     let hasMore = false;
 
-    // Try to find items array
-    if (response.items && Array.isArray(response.items)) {
-      items = response.items;
-      total = response.total || items.length;
-      hasMore = response.hasMore ?? this.currentPage * this.options.pageSize < total;
-      logger.debug(`Found items in response.items (${items.length} items)`);
-    } else if (response.data && Array.isArray(response.data)) {
-      items = response.data;
-      total = response.total || items.length;
-      hasMore = response.hasMore ?? this.currentPage * this.options.pageSize < total;
-      logger.debug(`Found items in response.data (${items.length} items)`);
-    } else if (response.results && Array.isArray(response.results)) {
-      items = response.results;
-      total = response.totalCount || response.total || items.length;
-      hasMore = response.hasMore ?? this.currentPage * this.options.pageSize < total;
-      logger.debug(`Found items in response.results (${items.length} items)`);
-    } else if (response.records && Array.isArray(response.records)) {
-      items = response.records;
-      total = response.recordsTotal || response.total || items.length;
-      hasMore = response.hasMore ?? this.currentPage * this.options.pageSize < total;
-      logger.debug(`Found items in response.records (${items.length} items)`);
-    } else {
-      // Try to find any array property
-      for (const key in response) {
-        if (Array.isArray(response[key]) && response[key].length > 0) {
-          items = response[key];
-          total = response.total || items.length;
-          hasMore = false;
-          logger.debug(`Found items in response.${key} (${items.length} items)`);
-          break;
-        }
+    const candidates = ["products", "items", "data", "results", "records"];
+    for (const key of candidates) {
+      if (Array.isArray(response[key])) {
+        items = response[key];
+        total = response.totalCount ?? response.total ?? response.recordsTotal ?? items.length;
+        hasMore = response.hasMore ?? this.currentPage * this.options.pageSize < total;
+        logger.debug(`Found items in response.${key} (${items.length})`);
+        break;
       }
     }
 
     if (!items) {
-      logger.warn(`Could not find items array in response`, Object.keys(response));
-      items = [];
-      total = 0;
-      hasMore = false;
+      logger.warn(`No items array in response`, Object.keys(response));
+      return { items: [], total: 0, hasMore: false };
     }
 
     return {
       items: this.normalizeItems(items),
-      total: total,
-      hasMore: hasMore
+      total,
+      hasMore
     };
   }
 
   normalizeItems(items) {
-    if (!items || !Array.isArray(items)) {
-      return [];
-    }
+    if (!Array.isArray(items)) return [];
 
     return items.map((item) => {
-      // Allow custom item mapper
       if (this.options.itemMapper) {
         const mapped = this.options.itemMapper(item);
         return {
@@ -495,11 +433,11 @@ export default class CustomSelect {
         };
       }
 
-      // Auto-detect value field
       let value = null;
-      const valueCandidates = [
+      for (const key of [
         "value",
         "id",
+        "pdt_id",
         "product_id",
         "order_id",
         "user_id",
@@ -507,57 +445,31 @@ export default class CustomSelect {
         "uid",
         "key",
         "code"
-      ];
-      for (const candidate of valueCandidates) {
-        if (item[candidate] !== undefined && item[candidate] !== null) {
-          value = item[candidate];
+      ]) {
+        if (item[key] !== undefined && item[key] !== null) {
+          value = item[key];
           break;
         }
       }
 
-      // Auto-detect label field
       let label = null;
-      const labelCandidates = [
-        "label",
-        "name",
-        "title",
-        "text",
-        "display_name",
-        "full_name",
-        "description"
-      ];
-      for (const candidate of labelCandidates) {
-        if (item[candidate]) {
-          label = item[candidate];
+      for (const key of ["label", "name", "title", "text", "display_name", "full_name"]) {
+        if (item[key]) {
+          label = item[key];
           break;
         }
       }
 
-      // Smart label formatting based on available data
       if (!label) {
-        if (item.sku && item.name) {
-          label = `${item.name} (${item.sku})`;
-        } else if (item.first_name && item.last_name) {
-          label = `${item.first_name} ${item.last_name}`;
-        } else if (item.order_number) {
-          label = `Order #${item.order_number}`;
-        } else if (item.invoice_number) {
-          label = `Invoice #${item.invoice_number}`;
-        } else if (value !== null && value !== undefined) {
-          label = String(value);
-        } else {
-          label = "Unnamed Item";
-        }
+        if (item.sku && item.name) label = `${item.name} (${item.sku})`;
+        else if (item.first_name && item.last_name) label = `${item.first_name} ${item.last_name}`;
+        else if (item.order_number) label = `Order #${item.order_number}`;
+        else if (item.invoice_number) label = `Invoice #${item.invoice_number}`;
+        else if (value != null) label = String(value);
+        else label = "Unnamed Item";
       }
 
-      const normalized = {
-        value: value,
-        label: label,
-        original: item,
-        ...item
-      };
-
-      return normalized;
+      return { value, label, original: item, ...item };
     });
   }
 
@@ -565,21 +477,15 @@ export default class CustomSelect {
     if (!this.searchTerm.trim()) {
       this.filteredItems = [...this.allItems];
     } else {
-      const searchLower = this.searchTerm.toLowerCase();
-      this.filteredItems = this.allItems.filter((item) => {
-        const text = (item.label || item.name || item.title || "").toLowerCase();
-        return text.includes(searchLower);
-      });
+      const needle = this.searchTerm.toLowerCase();
+      this.filteredItems = this.allItems.filter((item) =>
+        (item.label || item.name || item.title || "").toLowerCase().includes(needle)
+      );
     }
-
-    logger.debug(
-      `Filter applied - ${this.filteredItems.length} items (from ${this.allItems.length} total)`
-    );
     this.renderOptions(this.filteredItems);
   }
 
   renderOptions(items) {
-    logger.debug(`Rendering ${items.length} options`);
     this.clearOptionsList();
 
     if (items.length === 0) {
@@ -587,11 +493,10 @@ export default class CustomSelect {
       return;
     }
 
-    // Use DocumentFragment for better performance
     const fragment = document.createDocumentFragment();
-    items.forEach((item) => {
+    for (const item of items) {
       fragment.appendChild(this.createOptionElement(item));
-    });
+    }
     this.optionsList.appendChild(fragment);
 
     if (this.options.enableInfiniteScroll && this.hasMore && !this.searchTerm) {
@@ -618,8 +523,6 @@ export default class CustomSelect {
   }
 
   selectOption(item) {
-    logger.debug(`Selecting option:`, item);
-
     this.selectedValue = item.value;
     this.selectedText = item.label;
 
@@ -635,24 +538,19 @@ export default class CustomSelect {
 
     this.button.classList.add("has-value");
     this.container.classList.add("has-value");
-    if (this.clearButton) {
-      this.clearButton.style.display = "flex";
-    }
+    if (this.clearButton) this.clearButton.style.display = "flex";
 
-    // Dispatch custom event with full item data
-    const event = new CustomEvent("select:change", {
-      detail: {
-        value: this.selectedValue,
-        text: this.selectedText,
-        item: item
-      },
-      bubbles: true
-    });
-    this.container.dispatchEvent(event);
-
-    if (this.options.onSelect) {
-      this.options.onSelect(this.selectedValue, this.selectedText, item);
-    }
+    this.container.dispatchEvent(
+      new CustomEvent("select:change", {
+        detail: {
+          value: this.selectedValue,
+          text: this.selectedText,
+          item,
+          fieldName: this.options.name || null
+        },
+        bubbles: true
+      })
+    );
 
     this.closeDropdown();
   }
@@ -660,27 +558,47 @@ export default class CustomSelect {
   handleSearch(event) {
     clearTimeout(this.debounceTimer);
     this.searchTerm = event.target.value;
-    logger.debug(`Search term: "${this.searchTerm}"`);
 
-    // Cancel pending requests
     if (this.abortController) {
       this.abortController.abort();
       this.currentRequestId++;
+      this.isLoading = false;
+      this.hideLoading();
     }
 
     this.debounceTimer = setTimeout(() => {
       this.currentPage = 1;
+
       if (this.options.dataSource && this.searchTerm) {
-        // When searching, always fetch from server
-        this.loadItems(true);
         this.hasFetchedData = true;
-      } else if (this.options.dataSource && !this.searchTerm && this.allItems.length === 0) {
-        // No search term and no items - lazy load
-        this.lazyLoadDataIfNeeded();
-      } else {
-        // Filter existing items
-        this.applyFilter();
+        this.loadItems(true);
+        return;
       }
+
+      if (!this.searchTerm) {
+        // Clearing search — restore pre-search state if we ever fetched.
+        if (this._backupAllItems) {
+          this.allItems = this._backupAllItems;
+          this.hasMore = this._backupHasMore;
+          this.totalItems = this._backupTotal;
+          this._backupAllItems = null;
+          this._backupHasMore = null;
+          this._backupTotal = null;
+          this.filteredItems = [...this.allItems];
+          this.renderOptions(this.filteredItems);
+          return;
+        }
+        // No backup: static options or nothing fetched yet.
+        if (this.allItems.length === 0 && this.options.dataSource) {
+          this.hasFetchedData = false;
+          this.lazyLoadDataIfNeeded();
+          return;
+        }
+        this.applyFilter();
+        return;
+      }
+
+      this.applyFilter();
     }, this.options.searchDebounceMs);
   }
 
@@ -690,37 +608,28 @@ export default class CustomSelect {
   }
 
   handleScroll() {
-    if (this.isLoading || !this.hasMore) return;
-    if (this.searchTerm) return;
-
+    if (this.isLoading || !this.hasMore || this.searchTerm) return;
     if (this.scrollThrottle) return;
 
     this.scrollThrottle = requestAnimationFrame(() => {
       const { scrollTop, scrollHeight, clientHeight } = this.optionsList;
       const threshold = Math.max(200, clientHeight * 0.3);
-
       if (scrollTop + clientHeight >= scrollHeight - threshold) {
         if (!this.isLoading && this.hasMore) {
-          logger.debug(`Loading more items - page ${this.currentPage + 1}`);
           this.currentPage++;
           this.loadItems(false);
         }
       }
-
       this.scrollThrottle = null;
     });
   }
 
   openDropdown() {
     if (this.isOpen) return;
-
-    logger.debug(`Opening dropdown for ${this.selector}`);
-
     this.body?.classList.add("open");
     this.dropdown?.classList.add("is-open");
     this.isOpen = true;
 
-    // Lazy load data if needed
     this.lazyLoadDataIfNeeded();
 
     if (this.options.enableSearch && this.searchInput) {
@@ -730,9 +639,6 @@ export default class CustomSelect {
 
   closeDropdown() {
     if (!this.isOpen) return;
-
-    logger.debug(`Closing dropdown for ${this.selector}`);
-
     this.body?.classList.remove("open");
     this.dropdown?.classList.remove("is-open");
     this.isOpen = false;
@@ -741,12 +647,7 @@ export default class CustomSelect {
   handleToggle(e) {
     e.preventDefault();
     e.stopPropagation();
-    logger.debug(`Toggle clicked - isOpen: ${this.isOpen}`);
-    if (this.isOpen) {
-      this.closeDropdown();
-    } else {
-      this.openDropdown();
-    }
+    this.isOpen ? this.closeDropdown() : this.openDropdown();
   }
 
   handleOutsideClick(e) {
@@ -756,56 +657,46 @@ export default class CustomSelect {
   }
 
   handleEscape(e) {
-    if (e.key === "Escape" && this.isOpen) {
-      this.closeDropdown();
-    }
-  }
-
-  setValue(value) {
-    logger.debug(`Setting value: ${value}`);
-    const item = this.allItems.find((i) => i.value == value);
-    if (item) {
-      this.selectOption(item);
-    } else {
-      logger.warn(`Value not found: ${value}`);
-    }
+    if (e.key === "Escape" && this.isOpen) this.closeDropdown();
   }
 
   reset() {
-    logger.debug(`Resetting custom select`);
-
     this.selectedValue = null;
     this.selectedText = null;
 
-    if (this.hiddenInput) {
-      this.hiddenInput.value = "";
-    }
-
+    if (this.hiddenInput) this.hiddenInput.value = "";
     if (this.textSpan) {
       this.textSpan.textContent = this.options.placeholder;
       this.textSpan.classList.add("placeholder");
     }
 
-    this.button.classList.remove("has-value");
-    this.container.classList.remove("has-value");
-    if (this.clearButton) {
-      this.clearButton.style.display = "none";
-    }
+    this.button?.classList.remove("has-value");
+    this.container?.classList.remove("has-value");
+    if (this.clearButton) this.clearButton.style.display = "none";
 
     this.searchTerm = "";
-    if (this.searchInput) {
-      this.searchInput.value = "";
-    }
+    if (this.searchInput) this.searchInput.value = "";
 
-    this.applyFilter();
+    if (this._backupAllItems) {
+      this.allItems = this._backupAllItems;
+      this.hasMore = this._backupHasMore;
+      this.totalItems = this._backupTotal;
+      this._backupAllItems = null;
+      this._backupHasMore = null;
+      this._backupTotal = null;
+      this.filteredItems = [...this.allItems];
+      this.renderOptions(this.filteredItems);
+    } else {
+      this.applyFilter();
+    }
     this.closeDropdown();
 
-    const event = new CustomEvent("select:reset", { bubbles: true });
-    this.container.dispatchEvent(event);
-
-    if (this.options.onReset) {
-      this.options.onReset();
-    }
+    this.container?.dispatchEvent(
+      new CustomEvent("select:reset", {
+        detail: { fieldName: this.options.name || null },
+        bubbles: true
+      })
+    );
   }
 
   clearOptionsList() {
@@ -813,7 +704,7 @@ export default class CustomSelect {
       item.removeEventListener("click", handler);
     });
     this.optionHandlers.clear();
-    this.optionsList.innerHTML = "";
+    if (this.optionsList) this.optionsList.innerHTML = "";
   }
 
   showLoading() {
@@ -846,30 +737,21 @@ export default class CustomSelect {
   }
 
   destroy() {
-    logger.debug(`Destroying custom select for ${this.selector}`);
-
     this.button?.removeEventListener("click", this.handleToggle);
     document.removeEventListener("click", this.handleOutsideClick);
     document.removeEventListener("keydown", this.handleEscape);
     this.searchInput?.removeEventListener("input", this.handleSearch);
     this.clearButton?.removeEventListener("click", this.handleClear);
 
-    if (this.abortController) {
-      this.abortController.abort();
+    if (this._boundRequestReset && this.container) {
+      this.container.removeEventListener("select:request-reset", this._boundRequestReset);
     }
 
+    this.abortController?.abort();
     clearTimeout(this.debounceTimer);
-    if (this.scrollThrottle) {
-      cancelAnimationFrame(this.scrollThrottle);
-    }
+    if (this.scrollThrottle) cancelAnimationFrame(this.scrollThrottle);
 
     this.clearOptionsList();
-
-    // Remove instance reference
-    if (this.container) {
-      delete this.container.customSelectInstance;
-    }
-
-    logger.debug(`CustomSelect destroyed for ${this.selector}`);
+    if (this.container) delete this.container.customSelectInstance;
   }
 }

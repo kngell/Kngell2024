@@ -23,9 +23,6 @@ class NavigationHistoryService
     ) {
     }
 
-    /**
-     * Track the current URL for future redirects.
-     */
     public function trackCurrentUrl(string $uri, HttpMethod $method): void
     {
         if (!$this->shouldTrackUrl($uri, $method)) {
@@ -33,43 +30,66 @@ class NavigationHistoryService
         }
 
         $this->updateUrlHistory($uri);
+        error_log(sprintf(
+            '[nav-history] sid=%s tracked=%s current=%s previous=%s',
+            $this->session->getSessionId(), // adjust to your SessionInterface
+            $uri,
+            $this->session->get(self::CURRENT_URL_KEY),
+            $this->session->get(self::PREVIOUS_URL_KEY),
+        ));
     }
 
-    /**
-     * Get the best redirect URL (acts as a smart referer).
-     */
-    public function getRedirectUrl(): string
+    public function getRedirectUrl(?string $refererHeader = null): string
     {
-        // 1. Check for intended URL
         $intendedUrl = $this->session->get(self::INTENDED_URL_KEY);
         if ($intendedUrl && $this->isSafeRedirectUrl($intendedUrl)) {
             $this->session->delete(self::INTENDED_URL_KEY);
             return $intendedUrl;
         }
 
-        // 2. Get current and previous URLs
         $currentUrl = $this->session->get(self::CURRENT_URL_KEY);
         $previousUrl = $this->session->get(self::PREVIOUS_URL_KEY);
         $invalidUrl = $this->session->get(self::INVALID_URL_KEY);
 
-        // 3. Clean up unsafe URLs
         $this->cleanupSessionUrls();
 
-        // 4. Determine safest redirect
-        return $this->determineSafeRedirectUrl($currentUrl, $previousUrl, $invalidUrl);
+        $resolved = $this->determineSafeRedirectUrl($currentUrl, $previousUrl, $invalidUrl);
+
+        // Fallback: session had nothing usable, trust the Referer header if safe
+        if ($resolved === '/' && $refererHeader) {
+            $refererPath = parse_url($refererHeader, PHP_URL_PATH) ?: '';
+            if ($refererPath && $this->isSafeRedirectUrl($refererPath)) {
+                return $refererPath;
+            }
+        }
+
+        return $resolved;
     }
 
-    /**
-     * Check if a URL is safe to redirect to
-     * Uses safe_redirect_exclude from config.
-     */
     public function isSafeRedirectUrl(string $url): bool
     {
+        // Must be a relative path starting with a single slash
+        if (!str_starts_with($url, '/') || str_starts_with($url, '//')) {
+            return false;
+        }
+
+        // Reject backslash tricks some browsers treat as protocol-relative
+        if (str_contains($url, '\\')) {
+            return false;
+        }
+
+        $parts = parse_url($url);
+        if (isset($parts['scheme']) || isset($parts['host'])) {
+            return false;
+        }
+
+        // Now apply your existing exclusion list on top of this baseline
         foreach ($this->safeRedirectExclude as $excludedPath) {
             if (str_starts_with($url, $excludedPath)) {
                 return false;
             }
         }
+
         return true;
     }
 
@@ -157,10 +177,6 @@ class NavigationHistoryService
         $this->session->set(self::CURRENT_URL_KEY, $currentUri);
     }
 
-    /**
-     * Determine if a URL should be tracked
-     * Uses previous_url_ignore from config.
-     */
     private function shouldTrackUrl(string $uri, HttpMethod $method): bool
     {
         // Skip state-changing methods
@@ -182,17 +198,14 @@ class NavigationHistoryService
     {
         $safeUrls = [];
 
-        // Previous URL is the last url before the current/intended one - prefer it when safe
-        if ($previousUrl && $previousUrl !== $invalidUrl && $this->isSafeRedirectUrl($previousUrl)) {
-            $safeUrls[] = $previousUrl;
-        }
-
-        // Fall back to the current URL if it is safe and not invalid
         if ($currentUrl && $currentUrl !== $invalidUrl && $this->isSafeRedirectUrl($currentUrl)) {
             $safeUrls[] = $currentUrl;
         }
 
-        // Clean up invalid URL marker
+        if ($previousUrl && $previousUrl !== $invalidUrl && $this->isSafeRedirectUrl($previousUrl)) {
+            $safeUrls[] = $previousUrl;
+        }
+
         if ($invalidUrl) {
             $this->session->delete(self::INVALID_URL_KEY);
         }

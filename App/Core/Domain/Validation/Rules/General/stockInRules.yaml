@@ -1,0 +1,9 @@
+product_id:
+  display: Product
+  required: true
+warehouse_id:
+  display: Warehouse
+  required: true
+movement_type:
+  display: Movement Type
+  required: true

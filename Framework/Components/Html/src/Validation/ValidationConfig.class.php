@@ -13,10 +13,13 @@ final class ValidationConfig
         private bool $sanitizeHtml = true,
         private array $messages = [],
         private ?ValidationMessageService $messageService = null,
+        private ?SessionInterface $session = null,
     ) {
-        // If no message service is provided, create a default one
         if ($this->messageService === null) {
-            $this->messageService = new ValidationMessageService([], App::diget(SessionInterface::class));
+            $this->messageService = new ValidationMessageService(
+                ['messages' => $this->messages],
+                $this->session,
+            );
         }
     }
 

@@ -1,24 +1,23 @@
 <?php declare(strict_types=1);
 $this->start('head'); ?>
 <!-------Costum-------->
-<?= $this->css('css/backend/admin/pages/category') ?>
-<?= $this->css('css/backend/admin/pages/confirm-deletion') ?>
+<?= $this->entryCss($assets['assets'] ?? []); ?>
 <?php $this->end(); ?>
 <?php $this->start('body'); ?>
 <main class="dashboard__main main" id="main">
     <!-- Content -->
-    <section class="<?= $formAsset['sectionClass'] ?? ''?> span-all">
-        <div class="<?= $formAsset['sectionClass'] ?? ''?>__header">
-            <?= $adminMainHeader ?? '' ?>
+    <section class="<?= $assets['sectionClass'] ?? ''; ?> span-all">
+        <div class="<?= $assets['sectionClass'] ?? ''; ?>__header">
+            <?= $adminMainHeader ?? ''; ?>
         </div>
-        <?= $categoryForm ?? '' ?>
+        <?= $categoryForm ?? ''; ?>
     </section>
     <!-- Fin Content -->
-    <?= $confirmDeletionModal ?? ''?>
+    <?= $confirmDeletionModal ?? ''; ?>
 </main>
 <?php $this->end(); ?>
-<?php $this->start('footer') ?>
+<?php $this->start('footer'); ?>
 <!----------custom--------->
-<?= $this->js('js/backend/pages/category-main') ?>
+<?= $this->entryJs($assets['assets'] ?? []); ?>
 
 <?php $this->end();

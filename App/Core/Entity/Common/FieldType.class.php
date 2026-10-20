@@ -1,7 +1,6 @@
 <?php
 
 declare(strict_types=1);
-
 enum FieldType: string
 {
     case STRING = 'string';
@@ -16,4 +15,5 @@ enum FieldType: string
     case FLOAT = 'float';
     case BOOLEAN = 'boolean';
     case INT = 'int';
+    case UUID = 'uuid'; // ✅ Add this
 }

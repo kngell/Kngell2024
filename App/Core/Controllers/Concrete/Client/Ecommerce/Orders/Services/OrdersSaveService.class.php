@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+
 class OrdersSaveService extends AbstractSaveService
 {
     public function __construct(
@@ -61,8 +62,7 @@ class OrdersSaveService extends AbstractSaveService
             'model_data' => $modelData,
             'context' => [
                 'is_new' => ($operationType === 'insert'),
-                'parent_id' => $formData['parent_id'] ?? null,
-                'level' => $formData['level'] ?? 0,
+                'status' => $formData['order_status'] ?? null,
             ],
         ];
     }
@@ -82,7 +82,7 @@ class OrdersSaveService extends AbstractSaveService
             'insert' => 'Order has been created successfully',
             'update' => !$wasSkipped
                 ? 'Order has been updated successfully'
-                : 'No changes were made to the the Order',
+                : 'No changes were made to the Order',
             'delete' => 'Order has been deleted successfully',
             default => 'Order operation completed',
         };
@@ -93,26 +93,7 @@ class OrdersSaveService extends AbstractSaveService
         return isset($formData['id']) ? (int) $formData['id'] : null;
     }
 
-    public function updateOrderIndex(array $categoryOrder): bool
-    {
-        foreach ($categoryOrder as $index => $categoryId) {
-            $result = $this->model->update($categoryId, ['order_index' => $index]);
-
-            if (!$result->isSuccess()) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    public function toggleActive(int $categoryId, bool $isActive): bool
-    {
-        $result = $this->model->update($categoryId, ['is_active' => $isActive]);
-        return $result->isSuccess();
-    }
-
-    protected function getAddUrl(): string
+    public function getAddUrl(): string
     {
         return '/admin/orders-page/add';
     }

@@ -1,0 +1,63 @@
+# Footer Column Show — read-model for footer_column, generic-safe.
+plural: column_shows
+displayName: Footer Column Show
+basePath: /admin/footer-page
+
+cache:
+  folder: footer
+  subFolder: footer_column_show
+  pageTtl: 3600
+  entityTtl: 3600
+
+crud:
+  validator: FooterColumnDeleteValidator
+  linksEnum: FooterLinks
+  eventClass: FooterMenuColumEvent
+  validationRules: footerColumnRules
+  modelClass: FooterMenuShowModel
+  # save/delete omitted => generic fallback or read-only
+
+form:
+  title: Footer Column Show Manager
+  breadcrumbs: [Dashboard, Footer, Column Shows]
+  formId: footer-column-show-form__id
+  formName: footer-column-show-frm
+  formClass: [footer-column-show-frm]
+  formContainerClass: [footer-column-show__body]
+  footerClass: [footer-column-show__footer]
+  template: /main_form
+  submitText: Save Column Show
+  submitIcon: icon-save
+  showProgressBar: false
+  displayKey: mainForm
+  defaultInputLayoutName: input
+  defaultSectionIcon: icon-columns
+  customAttributes:
+    data-validate: "true"
+    data-form-type: footer_column_show
+  assets:
+    js:
+      - js/librairies/librairy
+      - js/backend/main/main
+    css:
+      - css/librairies/librairy
+      - css/backend/admin/admin
+    sectionClass: footer_column_show
+
+table:
+  caption: Footer column shows.
+  assets:
+    js:
+      - js/librairies/librairy
+      - js/backend/main/main
+      - js/backend/pages/table-list
+    css:
+      - css/librairies/librairy
+      - css/backend/admin/admin
+      - css/backend/admin/pages/table-list
+    sectionClass: footer_column_show
+
+adapter:
+  sort:
+    created_at: DESC
+  searchFields: [title]

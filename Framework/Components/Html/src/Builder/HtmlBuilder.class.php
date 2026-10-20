@@ -16,12 +16,14 @@ class HtmlBuilder extends AbstractHtmlElement
     ];
 
     public function __construct(
-        TokenInterface $token,
+        ?TokenInterface $token = null,
         ?TranslatorServiceInterface $translator = null,
         string $tag = '',
+        ?string $wireDateFormat = null,
     ) {
         $this->tag = $tag;
-        parent::__construct($token, $translator);
+        parent::__construct($token, $translator, $wireDateFormat);
+        $this->initializeWithDependencies($this->htmlState);
     }
 
     public function form(bool $includeCsrftoken = true): FormBuilder
@@ -34,6 +36,11 @@ class HtmlBuilder extends AbstractHtmlElement
         return new TextAreaElement($content);
     }
 
+    public function customSelect(): CustomSelectElement
+    {
+        return new CustomSelectElement();
+    }
+
     public function div(): static
     {
         return $this->tag('div');
@@ -44,19 +51,9 @@ class HtmlBuilder extends AbstractHtmlElement
         return $this->tag('nav');
     }
 
-    public function link(): HtmlLinkElement
-    {
-        return new HtmlLinkElement();
-    }
-
     public function span(): static
     {
         return $this->tag('span');
-    }
-
-    public function select(): SelectElement
-    {
-        return new SelectElement();
     }
 
     public function tag(string $tag): AbstractHtmlElement

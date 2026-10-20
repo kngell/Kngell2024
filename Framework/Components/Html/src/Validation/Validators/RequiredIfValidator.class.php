@@ -16,22 +16,14 @@ class RequiredIfValidator extends AbstractValidator
 
     public function validate(): array|string|bool
     {
-        [$otherField, $expectedValue] = $this->parseRuleValue($this->ruleValue);
+        foreach ($this->parseConditions($this->ruleValue) as [$otherField, $expectedValue]) {
+            $otherValue = $this->resolveFieldValue($otherField, $this->formData, $this->fieldName);
 
-        $otherValue = $this->resolveFieldValue($otherField, $this->formData, $this->fieldName);
+            $triggered = $expectedValue !== null
+                ? $this->convertToString($otherValue) === $this->convertToString($expectedValue)
+                : !$this->isEmpty($otherValue);
 
-        if ($expectedValue !== null) {
-            $otherValueString = $this->convertToString($otherValue);
-            $expectedValueString = $this->convertToString($expectedValue);
-
-            if ($otherValueString === $expectedValueString && $this->isEmpty($this->inputValue)) {
-                return $this->errorMessage(
-                    sprintf($this->errorParams['message'], $this->display, $otherField),
-                    $this->errorParams['classes'],
-                );
-            }
-        } else {
-            if (!$this->isEmpty($otherValue) && $this->isEmpty($this->inputValue)) {
+            if ($triggered && $this->isEmpty($this->inputValue)) {
                 return $this->errorMessage(
                     sprintf($this->errorParams['message'], $this->display, $otherField),
                     $this->errorParams['classes'],
@@ -42,12 +34,33 @@ class RequiredIfValidator extends AbstractValidator
         return false;
     }
 
-    private function parseRuleValue(string $ruleValue): array
+    /**
+     * Parse a rule value into a list of conditions.
+     *
+     * Grammar:
+     *   condition := field | field=value
+     *   rule      := condition ("|" condition)*
+     *
+     * @return array<int, array{0: string, 1: ?string}>
+     */
+    private function parseConditions(string $ruleValue): array
     {
-        if (str_contains($ruleValue, '=')) {
-            [$field, $value] = explode('=', $ruleValue, 2);
-            return [trim($field), trim($value)];
+        $conditions = [];
+
+        foreach (explode('|', $ruleValue) as $part) {
+            $part = trim($part);
+            if ($part === '') {
+                continue;
+            }
+
+            if (str_contains($part, '=')) {
+                [$field, $value] = explode('=', $part, 2);
+                $conditions[] = [trim($field), trim($value)];
+            } else {
+                $conditions[] = [$part, null];
+            }
         }
-        return [trim($ruleValue), null];
+
+        return $conditions;
     }
 }

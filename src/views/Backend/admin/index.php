@@ -1,7 +1,7 @@
 <?php declare(strict_types=1);
 $this->start('head'); ?>
 <!-------Costum-------->
-<?= $this->css('path') ?>
+<?= $this->entryCss($assets['assets'] ?? []); ?>
 <?php $this->end(); ?>
 <?php $this->start('body'); ?>
 <main class="dashboard__main main" id="main">
@@ -49,8 +49,8 @@ $this->start('head'); ?>
     <!-- Fin Content -->
 </main>
 <?php $this->end(); ?>
-<?php $this->start('footer') ?>
+<?php $this->start('footer'); ?>
 <!----------custom--------->
-<?= $this->js('path') ?>
+<?= $this->entryJs($assets['assets'] ?? []); ?>
 
 <?php $this->end();

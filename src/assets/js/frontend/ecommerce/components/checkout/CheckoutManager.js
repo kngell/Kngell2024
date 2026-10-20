@@ -1,6 +1,11 @@
 import BrowserLogger from "js/core/utils/BrowserLogger";
 import ContentHandler from "js/core/handlers/ContentHandler";
 import CheckoutStepService from "js/Services/Checkout/CheckoutStepService";
+import TransportRegistry from "js/core/feedback/TransportRegistry";
+import FeedbackService from "js/core/feedback/FeedbackService";
+import InlineFlashTransport from "js/core/feedback/transports/InlineFlashTransport";
+import ToastTransport from "js/core/feedback/transports/ToastTransport";
+import SilentTransport from "js/core/feedback/transports/SilentTransport";
 
 export default class CheckoutManager {
   constructor(options = {}) {
@@ -10,10 +15,23 @@ export default class CheckoutManager {
     this.csrfToken = this.form?.querySelector('[name="csrfToken"]')?.value;
     this.formName = this.form?.querySelector('[name="frm_name"]')?.value;
 
+    const registry = new TransportRegistry();
+    registry
+      .register(
+        new InlineFlashTransport({
+          selector: ".flash-container",
+          containerClass: "flash-container"
+        })
+      )
+      .register(new ToastTransport({}))
+      .register(new SilentTransport({ logger: this.logger }));
+
+    this.feedbackService = new FeedbackService({}, null, registry);
+
     // ✅ ContentHandler handles ALL responses and flash messages
     this.contentHandler = new ContentHandler({
       componentId: "checkout-manager",
-      flashSelector: ".flash-container",
+      feedbackService: this.feedbackService,
       enableRedirectProcessor: true,
       processors: {
         enabled: true,
@@ -81,7 +99,11 @@ export default class CheckoutManager {
 
     const terms = document.getElementById("termsAccepted");
     if (terms && !terms.checked) {
-      this.contentHandler.feedbackChannel.error("Please agree to the Terms & Conditions");
+      const plan = this.feedbackService.reconcile(
+        { success: false, operation: "UPDATE", error: "Please agree to the Terms & Conditions" },
+        { scenario: "submit" }
+      );
+      this.feedbackService.execute(plan);
       return;
     }
 
@@ -100,16 +122,19 @@ export default class CheckoutManager {
 
     // ✅ ContentHandler handles everything - no onSuccess/onError needed
     this.contentHandler
-      .post("/checkout/place-order", {
-        ...data,
-        csrfToken: this.csrfToken,
-        frm_name: this.formName
-      }, {
-        form: this.form,
-        operation: "insert",
-        entityType: "order"
-        // ✅ No suppressFlash - we WANT flash messages for order placement
-      })
+      .post(
+        "/checkout/place-order",
+        {
+          ...data,
+          csrfToken: this.csrfToken,
+          frm_name: this.formName
+        },
+        {
+          form: this.form,
+          operation: "insert",
+          entityType: "order"
+        }
+      )
       .finally(() => {
         this.isSubmitting = false;
         if (submitBtn) {
@@ -148,7 +173,8 @@ export default class CheckoutManager {
       this.contentHandler.destroy();
       this.contentHandler = null;
     }
-
+    this.feedbackService?.registry?.destroy();
+    this.feedbackService = null;
     this.logger.debug("CheckoutManager destroyed");
   }
 }

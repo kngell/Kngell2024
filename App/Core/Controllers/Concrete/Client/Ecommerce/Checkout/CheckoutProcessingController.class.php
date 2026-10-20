@@ -39,7 +39,7 @@ final class CheckoutProcessingController extends AbstractCheckoutController
                     isAjax: true,
                     message: $result->message,
                     redirect: $this->getRedirectUrl(),
-                    flashType: FlashType::DANGER,
+                    messageType: MessageType::ERROR,
                     statusCode: $result->statusCode,
                     extraData: [
                         'errors' => $result->errors,
@@ -53,7 +53,7 @@ final class CheckoutProcessingController extends AbstractCheckoutController
                     isAjax: true,
                     message: $result->message,
                     redirect: $this->getRedirectUrl(),
-                    flashType: FlashType::DANGER,
+                    messageType: MessageType::ERROR,
                     extraData: array_merge(
                         $result->data,
                         ['operation' => 'update'],
@@ -68,7 +68,7 @@ final class CheckoutProcessingController extends AbstractCheckoutController
                 isAjax: true,
                 message: $result->message,
                 redirect: $this->getRedirectUrl(),
-                flashType: FlashType::SUCCESS,
+                messageType: MessageType::SUCCESS,
                 extraData: [
                     'data' => $result->data,
                     'progress' => $result->progress,
@@ -88,7 +88,7 @@ final class CheckoutProcessingController extends AbstractCheckoutController
                 isAjax: true,
                 message: 'An error occurred while saving your data',
                 redirect: $this->getRedirectUrl(),
-                flashType: FlashType::DANGER,
+                messageType: MessageType::ERROR,
                 extraData: [
                     'error' => $e->getMessage(),
                     'operation' => 'update',
@@ -105,7 +105,7 @@ final class CheckoutProcessingController extends AbstractCheckoutController
                     isAjax: false,
                     message: 'Invalid request type',
                     redirect: $this->getRedirectUrl(),
-                    flashType: FlashType::DANGER,
+                    messageType: MessageType::ERROR,
                 );
             }
 
@@ -117,7 +117,7 @@ final class CheckoutProcessingController extends AbstractCheckoutController
                     isAjax: true,
                     message: $result->message,
                     redirect: $this->getRedirectUrl(),
-                    flashType: FlashType::DANGER,
+                    messageType: MessageType::ERROR,
                     statusCode: $result->statusCode,
                     extraData: [
                         'errors' => $result->errors,
@@ -131,7 +131,7 @@ final class CheckoutProcessingController extends AbstractCheckoutController
                     isAjax: true,
                     message: $result->message,
                     redirect: $this->getRedirectUrl(),
-                    flashType: FlashType::DANGER,
+                    messageType: MessageType::ERROR,
                     extraData: array_merge(
                         $result->data,
                         ['operation' => 'insert'],
@@ -143,7 +143,7 @@ final class CheckoutProcessingController extends AbstractCheckoutController
                 isAjax: true,
                 message: $result->message,
                 redirect: $result->redirectUrl,
-                flashType: FlashType::SUCCESS,
+                messageType: MessageType::SUCCESS,
                 extraData: array_merge(
                     $result->data,
                     ['operation' => 'insert'],
@@ -159,7 +159,7 @@ final class CheckoutProcessingController extends AbstractCheckoutController
                 isAjax: true,
                 message: 'An error occurred while placing your order',
                 redirect: $this->getRedirectUrl(),
-                flashType: FlashType::DANGER,
+                messageType: MessageType::ERROR,
                 extraData: [
                     'error' => $e->getMessage(),
                     'operation' => 'insert',

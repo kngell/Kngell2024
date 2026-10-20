@@ -11,7 +11,7 @@ class App extends AbstractApp
         AppConstants::enable();
         $this->appConfig = AppConfig::getInstance()->setup();
         $this->registerCoreBindings();
-        ContainerClassRegistrator::register($this);
+        (new ContainerClassRegistrator($this))->register();
     }
 
     public function boot(): self

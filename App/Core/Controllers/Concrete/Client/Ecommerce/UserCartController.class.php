@@ -53,7 +53,7 @@ class UserCartController extends Controller
                     isAjax: true,
                     message: 'Item added to cart',
                     redirect: $this->getRedirectUrl(),
-                    flashType: FlashType::SUCCESS,
+                    messageType: MessageType::SUCCESS,
                     extraData: [
                         'cart' => $this->cartService->formatCartData($cartData),
                         'html' => $html->generate(),
@@ -62,7 +62,7 @@ class UserCartController extends Controller
             }
 
             // ─── Non-AJAX Response ──────────────────────────────
-            $this->flash->add('Item added to cart', FlashType::SUCCESS);
+            $this->flash->add('Item added to cart', MessageType::SUCCESS);
             return $this->redirect($this->getRedirectUrl());
         } catch (InvalidArgumentException $e) {
             return $this->respondError(
@@ -125,7 +125,7 @@ class UserCartController extends Controller
                 isAjax: true,
                 message: 'Item added to cart',
                 redirect: $this->getRedirectUrl(),
-                flashType: FlashType::SUCCESS,
+                messageType: MessageType::SUCCESS,
                 extraData: [
                     'userCart' => $userCart,
                     'cartItems' => $cartItems,
@@ -134,7 +134,7 @@ class UserCartController extends Controller
             );
         }
         // ─── Non-AJAX Response ──────────────────────────────
-        $this->flash->add('Item added to cart', FlashType::SUCCESS);
+        $this->flash->add('Item added to cart', MessageType::SUCCESS);
         return $this->redirect($this->getRedirectUrl());
     }
 
@@ -170,7 +170,7 @@ class UserCartController extends Controller
                     isAjax: true,
                     message: $quantity === 0 ? 'Item removed from cart' : 'Cart updated',
                     redirect: $this->getRedirectUrl(),
-                    flashType: FlashType::SUCCESS,
+                    messageType: MessageType::SUCCESS,
                     extraData: [
                         'cart' => $this->cartService->formatCartData($cartData),
                         'html' => $html->generate(),
@@ -178,7 +178,7 @@ class UserCartController extends Controller
                 );
             }
 
-            $this->flash->add('Cart updated', FlashType::SUCCESS);
+            $this->flash->add('Cart updated', MessageType::SUCCESS);
             return $this->redirect($this->getRedirectUrl());
         } catch (Exception $e) {
             $this->logger->error('Update cart error: ' . $e->getMessage());
@@ -214,7 +214,7 @@ class UserCartController extends Controller
                     isAjax: true,
                     message: 'Item removed from cart',
                     redirect: $this->getRedirectUrl(),
-                    flashType: FlashType::SUCCESS,
+                    messageType: MessageType::SUCCESS,
                     extraData: [
                         'cart' => $this->cartService->formatCartData($cartData),
                         'html' => $html->generate(),
@@ -222,7 +222,7 @@ class UserCartController extends Controller
                 );
             }
 
-            $this->flash->add('Item removed from cart', FlashType::SUCCESS);
+            $this->flash->add('Item removed from cart', MessageType::SUCCESS);
             return $this->redirect($this->getRedirectUrl());
         } catch (Exception $e) {
             $this->logger->error('Remove cart error: ' . $e->getMessage());
@@ -247,7 +247,7 @@ class UserCartController extends Controller
                     isAjax: true,
                     message: 'Cart cleared',
                     redirect: $this->getRedirectUrl(),
-                    flashType: FlashType::SUCCESS,
+                    messageType: MessageType::SUCCESS,
                     extraData: [
                         'cart' => $this->cartService->formatCartData($cartData),
                         'html' => $html->generate(),
@@ -255,7 +255,7 @@ class UserCartController extends Controller
                 );
             }
 
-            $this->flash->add('Cart cleared', FlashType::SUCCESS);
+            $this->flash->add('Cart cleared', MessageType::SUCCESS);
             return $this->redirect($this->getRedirectUrl());
         } catch (Exception $e) {
             $this->logger->error('Clear cart error: ' . $e->getMessage());
@@ -282,7 +282,7 @@ class UserCartController extends Controller
                 isAjax: true,
                 message: 'Cart loaded',
                 redirect: $this->getRedirectUrl(),
-                flashType: FlashType::SUCCESS,
+                messageType: MessageType::SUCCESS,
                 extraData: [
                     'cart' => $this->cartService->formatCartData($cartData),
                     'html' => $html->generate(),
