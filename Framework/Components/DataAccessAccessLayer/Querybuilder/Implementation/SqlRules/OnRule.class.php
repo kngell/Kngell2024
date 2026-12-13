@@ -31,20 +31,37 @@ class OnRule extends WhereRule
     {
         $rawValue = $condition['right'];
 
-        // For column references (most common in ON)
-        if ($this->looksLikeColumnReference($rawValue)) {
+        // onValue / orOnValue run with the 'where' method: their right side is a value, never a column
+        if (!$this->isWhereOrHavingMethod() && $this->looksLikeColumnReference($rawValue)) {
             return $this->buildColumnReference($rawValue, $tableHelper);
         }
 
-        // For BETWEEN with column references
-        if (is_array($rawValue) && $this->isBetweenOperator($condition['operator'] ?? '')) {
+        if (is_array($rawValue) && $this->isBetweenOperator($condition['operator'] ?? '')
+            && !$this->isWhereOrHavingMethod()) {
             return $this->buildBetweenColumns($rawValue, $tableHelper);
         }
 
-        // Fall back to parent for everything else
-        // (parameters, literals, subqueries)
         return parent::buildRightSide($condition, $tableHelper);
     }
+
+    // protected function buildRightSide(array $condition, TablesAliasHelper $tableHelper): string
+    // {
+    //     $rawValue = $condition['right'];
+
+    //     // For column references (most common in ON)
+    //     if ($this->looksLikeColumnReference($rawValue)) {
+    //         return $this->buildColumnReference($rawValue, $tableHelper);
+    //     }
+
+    //     // For BETWEEN with column references
+    //     if (is_array($rawValue) && $this->isBetweenOperator($condition['operator'] ?? '')) {
+    //         return $this->buildBetweenColumns($rawValue, $tableHelper);
+    //     }
+
+    //     // Fall back to parent for everything else
+    //     // (parameters, literals, subqueries)
+    //     return parent::buildRightSide($condition, $tableHelper);
+    // }
 
     private function looksLikeColumnReference(mixed $value): bool
     {

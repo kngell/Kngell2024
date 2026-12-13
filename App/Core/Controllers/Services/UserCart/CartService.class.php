@@ -6,7 +6,7 @@ use Brick\Money\Money;
 use Psr\Log\LoggerInterface;
 
 /**
- * @extends AbstractSingleEntityService<UserCartShow>
+ * @extends AbstractSingleEntityService<CartResponse>
  */
 final class CartService extends AbstractSingleEntityService
 {
@@ -15,38 +15,31 @@ final class CartService extends AbstractSingleEntityService
 
     public function __construct(
         private readonly UserCartShowModel $model,
-        private readonly UserCartCacheManagerFactory $cacheFactory,
+        UserCartCacheManagerFactory $cacheFactory,
         private readonly MoneyManager $moneyManager,
         private readonly TaxManager $taxManager,
         private readonly ProductPriceService $productPriceService,
         private readonly CartWriteOperationsService $writeService,
+        private readonly ResponsiveImageBuilder $images,
         private readonly SessionInterface $session,
         private readonly UserContext $userContext,
-        LoggerInterface $logger,
+        ?LoggerInterface $logger = null,
     ) {
         parent::__construct($cacheFactory->create(), $logger);
     }
 
-    // ─── Read Operations ──────────────────────────────────────────
+    // ─── Read API ──────────────────────────────────────────
 
     public function getCartResponse(): CartResponse
     {
-        $user = $this->userContext->currentUser();
-        $userId = $user?->getUserId() ?? 0;
-        $sessionId = $this->getSessionId();
+        [$userId, $sessionId] = $this->resolveContext();
+        $locator = $userId > 0 ? 'user_' . $userId : 'session_' . $sessionId;
 
-        $page = $userId > 0 ? 'user_' . $userId : 'session_' . $sessionId;
-        $response = $this->getForPage($page);
+        $response = $this->get($locator);
 
-        if ($response instanceof CartResponse) {
-            return $response;
-        }
-
-        return $this->createResponse(
-            image: $this->getDefaultImageData(),
-            entity: null,
-            isDefault: true,
-        );
+        return $response instanceof CartResponse
+            ? $response
+            : $this->getDefaultResponse();
     }
 
     public function getCurrentCart(): CartCollection
@@ -59,30 +52,25 @@ final class CartService extends AbstractSingleEntityService
     {
         $cart = $this->getCurrentCart();
         $items = $cart->getItems();
-        $totalPrice = $this->calculateTotal($items);
 
         return new CartData(
             items: $items,
             totalCount: $cart->getTotalCount(),
-            totalPrice: $totalPrice,
+            totalPrice: $this->calculateTotal($items),
             moneyManager: $this->moneyManager,
         );
     }
 
     public function getCartCount(): int
     {
-        $response = $this->getCartResponse();
-        return $response->getTotalCount();
+        return $this->getCartResponse()->getTotalCount();
     }
 
-    // ─── Write Operations (Delegating to WriteService) ──────────
+    // ─── Write API ─────────────────────────────────────────
 
     public function addItem(int $productId, int $quantity = 1, array $productData = []): CartOperationResult
     {
-        $user = $this->userContext->currentUser();
-        $userId = $user?->getUserId() ?? 0;
-        $sessionId = $this->getSessionId();
-
+        [$userId, $sessionId] = $this->resolveContext();
         $cart = $this->getCurrentCart();
 
         if (!empty($productData)) {
@@ -91,93 +79,43 @@ final class CartService extends AbstractSingleEntityService
             $cart->addItem($productId, $quantity);
         }
 
-        $cartItems = $this->prepareCartItemsForSave($cart);
-        $cartPk = $cart->getCartPk();
-
-        $result = $this->writeService->saveCart($userId, $sessionId, $cartItems, $cartPk);
-
-        if ($result->isSuccess()) {
-            $this->invalidateCartCache($userId, $sessionId);
-            $this->loadCartIntoSession($userId, $sessionId);
-        }
-
-        return $result;
+        return $this->saveAndInvalidate($cart, $userId, $sessionId);
     }
 
     public function removeItem(int $productId): CartOperationResult
     {
-        $user = $this->userContext->currentUser();
-        $userId = $user?->getUserId() ?? 0;
-        $sessionId = $this->getSessionId();
-
+        [$userId, $sessionId] = $this->resolveContext();
         $cart = $this->getCurrentCart();
 
         if (!$cart->hasItem($productId)) {
-            return CartOperationResult::skipped(
-                operation: 'remove',
-                message: 'Item not found in cart',
-            );
+            return CartOperationResult::skipped('remove', 'Item not found in cart');
         }
 
         $cart->removeItem($productId);
-
-        $cartItems = $this->prepareCartItemsForSave($cart);
-        $cartPk = $cart->getCartPk();
-
-        $result = $this->writeService->saveCart($userId, $sessionId, $cartItems, $cartPk);
-
-        if ($result->isSuccess()) {
-            $this->invalidateCartCache($userId, $sessionId);
-            $this->loadCartIntoSession($userId, $sessionId);
-        }
-
-        return $result;
+        return $this->saveAndInvalidate($cart, $userId, $sessionId);
     }
 
     public function updateQuantity(int $productId, int $quantity): CartOperationResult
     {
-        $user = $this->userContext->currentUser();
-        $userId = $user?->getUserId() ?? 0;
-        $sessionId = $this->getSessionId();
-
+        [$userId, $sessionId] = $this->resolveContext();
         $cart = $this->getCurrentCart();
 
         if (!$cart->hasItem($productId)) {
-            return CartOperationResult::skipped(
-                operation: 'update',
-                message: 'Item not found in cart',
-            );
+            return CartOperationResult::skipped('update', 'Item not found in cart');
         }
 
         $cart->updateQuantity($productId, $quantity);
-
-        $cartItems = $this->prepareCartItemsForSave($cart);
-        $cartPk = $cart->getCartPk();
-
-        $result = $this->writeService->saveCart($userId, $sessionId, $cartItems, $cartPk);
-
-        if ($result->isSuccess()) {
-            $this->invalidateCartCache($userId, $sessionId);
-            $this->loadCartIntoSession($userId, $sessionId);
-        }
-
-        return $result;
+        return $this->saveAndInvalidate($cart, $userId, $sessionId);
     }
 
     public function clearCart(): CartOperationResult
     {
-        $user = $this->userContext->currentUser();
-        $userId = $user?->getUserId() ?? 0;
-        $sessionId = $this->getSessionId();
-
+        [$userId, $sessionId] = $this->resolveContext();
         $cart = $this->getCurrentCart();
         $cartPk = $cart->getCartPk();
 
         if (!$cartPk) {
-            return CartOperationResult::skipped(
-                operation: 'clear',
-                message: 'No cart to clear',
-            );
+            return CartOperationResult::skipped('clear', 'No cart to clear');
         }
 
         $result = $this->writeService->clearCart($cartPk);
@@ -192,18 +130,12 @@ final class CartService extends AbstractSingleEntityService
 
     public function deleteCart(): CartOperationResult
     {
-        $user = $this->userContext->currentUser();
-        $userId = $user?->getUserId() ?? 0;
-        $sessionId = $this->getSessionId();
-
+        [$userId, $sessionId] = $this->resolveContext();
         $cart = $this->getCurrentCart();
         $cartPk = $cart->getCartPk();
 
         if (!$cartPk) {
-            return CartOperationResult::notFound(
-                operation: 'delete',
-                message: 'No cart to delete',
-            );
+            return CartOperationResult::notFound('delete', 'No cart to delete');
         }
 
         $result = $this->writeService->deleteCart($cartPk);
@@ -221,8 +153,12 @@ final class CartService extends AbstractSingleEntityService
         $guestCart = $this->getCurrentCart();
         $guestCartPk = $guestCart->getCartPk();
 
+        if (!$guestCartPk) {
+            return CartOperationResult::skipped('merge', 'Guest cart not found');
+        }
+
         $userCart = $this->model->findByUserId($userId);
-        $userCartPk = $userCart ? (int) $userCart->getId() : null;
+        $userCartPk = $userCart !== null ? (int) $userCart->getId() : null;
 
         $result = $this->writeService->mergeCarts($userId, $sessionId, $guestCartPk, $userCartPk);
 
@@ -235,89 +171,76 @@ final class CartService extends AbstractSingleEntityService
         return $result;
     }
 
-    // ─── Override Abstract Methods ──────────────────────────────
-
     #[Override]
     public function getDefaultResponse(): CartResponse
     {
-        return $this->createResponse(
-            image: $this->getDefaultImageData(),
-            entity: null,
+        return new CartResponse(
+            image: $this->emptyCartImage(),
+            cart: null,
+            items: [],
+            totalCount: 0,
+            totalPrice: 0.0,
+            totalPriceFormatted: $this->moneyManager->format($this->moneyManager->zero()),
+            currencyCode: $this->moneyManager->getCurrencyCode(),
             isDefault: true,
         );
     }
 
+    // ─── Abstract base implementations ─────────────────────
+
     #[Override]
-    protected function fetchEntityFromDb(string $page): ?UserCartShow
+    protected function fetchEntityFromDb(string $locator): ?Entity
     {
-        if (str_starts_with($page, 'user_')) {
-            $userId = (int) substr($page, 5);
+        if (str_starts_with($locator, 'user_')) {
+            $userId = (int) substr($locator, strlen('user_'));
             return $this->model->findByUserId($userId);
         }
 
-        $sessionId = substr($page, 8);
+        $sessionId = substr($locator, strlen('session_'));
         return $this->model->findBySessionId($sessionId);
     }
 
     #[Override]
-    protected function fetchEntityByIdFromDb(string $id): ?UserCartShow
+    protected function fetchEntityByIdFromDb(string $id): ?Entity
     {
         return $this->model->findByCartId((int) $id);
     }
 
     #[Override]
-    protected function buildResponsiveImage(Entity $entity): array
+    protected function createResponse(Entity $entity): EntityResponseInterface
     {
         if (!$entity instanceof UserCartShow) {
-            return $this->getDefaultImageData();
+            return $this->getDefaultResponse();
         }
 
-        return $this->buildImageData($entity);
-    }
+        $collection = $this->createCartCollection($entity);
+        $itemsData = $this->buildItemsDataFromCollection($collection);
+        $totalMoney = $this->calculateTotal($collection->getItems());
 
-    #[Override]
-    protected function getDefaultImageData(): array
-    {
-        return [
-            'fallback' => [
-                'src' => '/public/assets/img/empty-cart.png',
-                'srcset' => '/public/assets/img/empty-cart.png 400w',
-                'alt' => 'Empty cart',
-                'width' => 400,
-                'height' => 300,
-            ],
-        ];
-    }
-
-    #[Override]
-    protected function createResponse(array $image, ?Entity $entity, bool $isDefault): EntityResponseInterface
-    {
         return new CartResponse(
-            image: $image,
-            cart: $entity instanceof UserCartShow ? $entity : null,
-            isDefault: $isDefault,
-            moneyManager: $this->moneyManager,
-            productPriceService: $this->productPriceService,
+            image: $this->buildImage($entity),
+            cart: $entity,
+            items: $itemsData,
+            totalCount: $collection->getTotalCount(),
+            totalPrice: (float) $this->moneyManager->getAmount($totalMoney),
+            totalPriceFormatted: $this->moneyManager->format($totalMoney),
+            currencyCode: $this->moneyManager->getCurrencyCode(),
+            isDefault: false,
         );
     }
 
-    #[Override]
-    protected function warmupIdentifier(string $identifier): int
-    {
-        $entity = $this->fetchEntityFromDb($identifier);
-        if ($entity) {
-            $this->cache->getEntityForPage(
-                $identifier,
-                static::class,
-                fn ($p) => $entity,
-                fn ($id) => $this->fetchEntityByIdFromDb($id),
-            );
-            return 1;
-        }
-        return 0;
-    }
+    // ─── Private helpers ───────────────────────────────────
 
-    // ─── Private Helper Methods ──────────────────────────────
+    /**
+     * @return array{int,string} [userId, sessionId]
+     */
+    private function resolveContext(): array
+    {
+        $user = $this->userContext->currentUser();
+        $userId = $user?->getUserId() ?? 0;
+
+        return [$userId, $this->getSessionId()];
+    }
 
     private function getSessionId(): string
     {
@@ -327,6 +250,21 @@ final class CartService extends AbstractSingleEntityService
             $this->session->set(self::SESSION_ID_KEY, $sessionId);
         }
         return $sessionId;
+    }
+
+    private function saveAndInvalidate(CartCollection $cart, int $userId, string $sessionId): CartOperationResult
+    {
+        $items = $this->prepareCartItemsForSave($cart);
+        $cartPk = $cart->getCartPk();
+
+        $result = $this->writeService->saveCart($userId, $sessionId, $items, $cartPk);
+
+        if ($result->isSuccess()) {
+            $this->invalidateCartCache($userId, $sessionId);
+            $this->loadCartIntoSession($userId, $sessionId);
+        }
+
+        return $result;
     }
 
     private function invalidateCartCache(int $userId, string $sessionId): void
@@ -340,7 +278,7 @@ final class CartService extends AbstractSingleEntityService
     private function loadCartIntoSession(int $userId, string $sessionId): void
     {
         $cart = $this->model->findUserCart($userId, $sessionId);
-        if ($cart) {
+        if ($cart !== null) {
             $collection = $this->createCartCollection($cart);
             $this->session->set(self::SESSION_KEY, $collection->toArray());
         }
@@ -348,77 +286,61 @@ final class CartService extends AbstractSingleEntityService
 
     private function createCartCollection(?UserCartShow $cart): CartCollection
     {
-        /** @var UserCartItem[] */
-        $cartItems = $cart->getUserCartItem() ?: [];
-        $cartPk = $cart ? (int) $cart->getId() : null;
+        if ($cart === null) {
+            return new CartCollection([], $this->moneyManager, $this->taxManager, null);
+        }
+
+        $cartPk = (int) $cart->getId();
+        $cartItems = $cart->getUserCartItem() ?? [];
 
         if (empty($cartItems)) {
-            return new CartCollection(
-                items: [],
-                moneyManager: $this->moneyManager,
-                taxManager: $this->taxManager,
-                cartPk: $cartPk,
-            );
+            return new CartCollection([], $this->moneyManager, $this->taxManager, $cartPk);
         }
 
-        $productIds = [];
-
-        foreach ($cartItems as $item) {
-            $productIds[] = $item->getProductId();
-        }
-
-        /** @var ProductPriceResponse[] $priceResponses */
+        $productIds = array_map(fn ($item) => $item->getProductId(), $cartItems);
         $priceResponses = $this->productPriceService->getPricesForProducts($productIds);
 
         $items = [];
         foreach ($cartItems as $item) {
             $productId = $item->getProductId();
-            $response = $priceResponses[$productId] ?? null;
+            $priceResponse = $priceResponses[$productId]
+                ?? $this->productPriceService->getPriceForProduct($productId);
 
-            if ($response === null) {
-                $response = $this->productPriceService->getPriceForProduct($productId);
-            }
-
-            $entity = $response->getEntity();
-            $price = $entity?->getProductRegionalPrice()?->getBasePrice() ?? 0;
-            $name = $response->getName() ?? 'Product ' . $productId;
-            $imageUrl = $response->getImageUrl();
-            $onSale = $response->isOnSale();
-            $discountPercent = $response->getDiscountPercent();
-            $weight = $response->getWeight();
+            $presentation = $priceResponse->getPresentationData();
+            $entity = $priceResponse->getEntity();
+            $basePriceMoney = $entity?->getProductRegionalPrice()?->getBasePrice();
 
             $items[] = [
                 'itemId' => $productId,
                 'quantity' => $item->getQuantity(),
-                'weight' => $weight,
+                'weight' => $presentation['weight'] ?? '',
                 'variant_data' => $item->getVariantData(),
-                'name' => $name,
-                'price' => $price,
+                'name' => $presentation['name'] ?? 'Product ' . $productId,
+                'price' => $basePriceMoney ?? 0,
                 'currency' => $this->moneyManager->getCurrencyCode(),
                 'includes_tax' => $this->taxManager->shouldPriceIncludeTax(),
-                'imageUrl' => $imageUrl,
-                'onSale' => $onSale,
-                'discountPercent' => $discountPercent,
+                'imageUrl' => $presentation['imageUrl'],
+                'onSale' => $priceResponse->isOnSale(),
+                'discountPercent' => $priceResponse->getDiscountPercent(),
             ];
         }
 
-        return new CartCollection(
-            items: $items,
-            moneyManager: $this->moneyManager,
-            taxManager: $this->taxManager,
-            cartPk: $cartPk,
-        );
+        return new CartCollection($items, $this->moneyManager, $this->taxManager, $cartPk);
     }
 
+    /**
+     * @return array<int, array{product_id: int|string, quantity: int, variant_data: mixed}>
+     */
     private function prepareCartItemsForSave(CartCollection $cart): array
     {
-        return array_map(function ($item) {
-            return [
+        return array_map(
+            fn (CartItem $item) => [
                 'product_id' => $item->getItemId(),
                 'quantity' => $item->getQuantity(),
                 'variant_data' => null,
-            ];
-        }, $cart->getItems());
+            ],
+            $cart->getItems(),
+        );
     }
 
     private function calculateTotal(array $items): Money
@@ -429,33 +351,67 @@ final class CartService extends AbstractSingleEntityService
                 $prices[] = $item->getTotalPrice();
             }
         }
-
         return $this->moneyManager->sumMoney($prices);
     }
 
-    private function buildImageData(UserCartShow $cart): array
+    /**
+     * @return array<int, array<string,mixed>>
+     */
+    private function buildItemsDataFromCollection(CartCollection $collection): array
     {
-        $items = $cart->getUserCartItem();
-        if (!empty($items)) {
-            $firstItem = $items[0];
-            $priceResponse = $this->productPriceService->getPriceForProduct(
-                $firstItem->getProductId(),
-            );
+        $items = [];
+        foreach ($collection->getItems() as $item) {
+            $items[] = [
+                'productId' => $item->getItemId(),
+                'quantity' => $item->getQuantity(),
+                'price' => $this->moneyManager->getAmount($item->getPriceWithTax()),
+                'priceFormatted' => $item->getPriceWithTaxFormatted(),
+                'totalPrice' => $this->moneyManager->getAmount($item->getTotalPrice()),
+                'totalPriceFormatted' => $item->getTotalPriceFormatted(),
+                'name' => $item->getName(),
+                'imageUrl' => $item->getImageUrl(),
+                'variantData' => $item->getAttributes(),
+                'onSale' => $item->isOnSale(),
+                'discountPercent' => $item->getDiscountPercent(),
+            ];
+        }
+        return $items;
+    }
 
-            $imageUrl = $priceResponse->getImageUrl();
-            if (!empty($imageUrl)) {
-                return [
-                    'fallback' => [
-                        'src' => $imageUrl,
-                        'srcset' => $imageUrl . ' 400w',
-                        'alt' => 'Cart item',
-                        'width' => 400,
-                        'height' => 300,
-                    ],
-                ];
-            }
+    private function buildImage(Entity $entity): array
+    {
+        if (!$entity instanceof UserCartShow) {
+            return $this->emptyCartImage();
         }
 
-        return $this->getDefaultImageData();
+        $items = $entity->getUserCartItem();
+        if (empty($items)) {
+            return $this->emptyCartImage();
+        }
+
+        $firstProductId = $items[0]->getProductId();
+        $priceResponse = $this->productPriceService->getPriceForProduct($firstProductId);
+        $product = $priceResponse->getEntity();
+
+        return $this->images->build(
+            imageUrl: $product?->getMainImage(),
+            alt: 'Cart item',
+            widths: ImageWidths::DEFAULT,
+            shape: ImageShape::WRAPPED,
+            fallback: $this->emptyCartImage(),
+        );
+    }
+
+    private function emptyCartImage(): array
+    {
+        return [
+            'fallback' => [
+                'src' => '/public/assets/img/empty-cart.png',
+                'srcset' => '/public/assets/img/empty-cart.png 400w',
+                'alt' => 'Empty cart',
+                'width' => 400,
+                'height' => 300,
+            ],
+        ];
     }
 }

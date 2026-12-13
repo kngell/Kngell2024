@@ -6,6 +6,7 @@ final class DeletionController extends AbstractDeleteController
 {
     use ResolvesEntityContextTrait;
     use HandlesControllerErrorsTrait;
+    use ResolveVariantTrait;
 
     private ?DeleteServiceInterface $currentService = null;
 

@@ -3,6 +3,9 @@
 declare(strict_types=1);
 trait QueryResultStatusTrait
 {
+    protected bool $isSkipped = false;
+    protected bool $executionStatus = false;
+
     public function isSuccess(): bool
     {
         if ($this->wasSkipped()) {

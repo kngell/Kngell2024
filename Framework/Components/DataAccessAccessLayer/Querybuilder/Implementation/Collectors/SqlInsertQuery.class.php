@@ -27,7 +27,7 @@ class SqlInsertQuery extends SqlQuery implements SqlInsertQueryBuilderInterface
         return parent::build();
     }
 
-    public function insertInto(string $table): self
+    public function insertInto(string $table): static
     {
         $this->queryFlow[] = 'insert';
         if (!$this->entryMethod === null) {
@@ -36,7 +36,7 @@ class SqlInsertQuery extends SqlQuery implements SqlInsertQueryBuilderInterface
         return $this->into($table);
     }
 
-    public function insert(mixed ...$data): self
+    public function insert(mixed ...$data): static
     {
         if (count($data) === 0) {
             $this->queryFlow[] = __FUNCTION__;
@@ -56,7 +56,7 @@ class SqlInsertQuery extends SqlQuery implements SqlInsertQueryBuilderInterface
         return $this;
     }
 
-    public function columns(string|array ...$columns): self
+    public function columns(string|array ...$columns): static
     {
         try {
             if (isset($this->insertMap['columns'])) {
@@ -70,7 +70,7 @@ class SqlInsertQuery extends SqlQuery implements SqlInsertQueryBuilderInterface
         }
     }
 
-    public function into(string $table): self
+    public function into(string $table): static
     {
         if (empty($table)) {
             throw new InvalidArgumentException('Cannot insert into empty table');
@@ -81,7 +81,7 @@ class SqlInsertQuery extends SqlQuery implements SqlInsertQueryBuilderInterface
         return $this;
     }
 
-    public function values(mixed ...$data): self
+    public function values(mixed ...$data): static
     {
         if (count($data) === 0) {
             throw new InvalidArgumentException('values() cannot be empty');
@@ -98,31 +98,49 @@ class SqlInsertQuery extends SqlQuery implements SqlInsertQueryBuilderInterface
         return $this;
     }
 
-    public function fromSelect(SqlSelectQueryBuilderInterface $selectQuery): self
+    public function returning(bool $returning = true, array|string $fields = ['*']): static
+    {
+        if (!$returning) {
+            unset($this->insertMap['returning']);
+            return $this;
+        }
+
+        $fields = is_string($fields) ? [$fields] : $fields;
+        $fields = array_values(array_filter($fields, static fn ($f) => $f !== '' && $f !== null));
+
+        if ($fields === []) {
+            throw new InvalidArgumentException('RETURNING requires at least one field');
+        }
+        foreach ($fields as $f) {
+            if (is_string($f) && preg_match('/\.[*]$/', $f)) {
+                throw new InvalidArgumentException('RETURNING does not support qualified asterisk (t.*)');
+            }
+        }
+
+        $this->insertMap['returning'] = ['fields' => $fields];
+        // $this->queryFlow[] = __FUNCTION__;
+        return $this;
+    }
+
+    public function fromSelect(SqlSelectQueryBuilderInterface $selectQuery): static
     {
         $this->insertMap['fromSelect'] = $selectQuery;
         $this->queryFlow[] = __FUNCTION__;
         return $this;
     }
 
-    public function onDuplicateKeyUpdate(array $updates): self
+    public function onDuplicateKeyUpdate(array $updates): static
     {
         $this->insertMap['onDuplicateKeyUpdate'] = $updates;
         $this->queryFlow[] = __FUNCTION__;
         return $this;
     }
 
-    public function ignore(): self
+    public function ignore(): static
     {
         $this->insertMap['ignore'] = true;
         $this->queryFlow[] = __FUNCTION__;
         return $this;
-    }
-
-    public function execute(): array
-    {
-        $sql = $this->build();
-        return $this->em->persist()->getQueryResult()->setOperation('all')->asClass();
     }
 
     public function hasInsert(): bool

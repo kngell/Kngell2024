@@ -1,5 +1,6 @@
 import BrowserLogger from "js/core/utils/BrowserLogger";
 import CsrfHandler from "js/core/handlers/CsrfHandler";
+import { resolveTokenSource } from "js/core/csrf/TokenSource";
 
 export default class BaseHandler {
   static MAX_RETRIES = 2;
@@ -89,21 +90,42 @@ export default class BaseHandler {
     this.logger.debug("Processing response", { response, context });
 
     try {
-      if (this.csrfHandler.isTokenMismatchError(response) && context.form) {
-        const retryCount = context.retryCount || 0;
-        if (retryCount < BaseHandler.MAX_RETRIES) {
-          this.logger.warn("Token mismatch, refreshing and retrying...");
+      const tokenSource = context.tokenSource ?? resolveTokenSource(context.form) ?? null;
 
-          const refreshed = await this.csrfHandler.refreshFormToken(context.form);
+      if (this.csrfHandler.isTokenMismatchError(response)) {
+        const reason = response?.reason ?? null;
+        const isRetryable = response?.retryable !== false; // fail-open
+        const retryCount = context.retryCount ?? 0;
+        const canAttemptRetry = isRetryable && retryCount < BaseHandler.MAX_RETRIES && tokenSource;
 
-          if (refreshed) {
-            if (context.retryRequest && typeof context.retryRequest === "function") {
-              return await context.retryRequest(retryCount + 1);
-            }
+        if (canAttemptRetry) {
+          if (typeof context.onCsrfRetry === "function") {
+            try {
+              context.onCsrfRetry(retryCount + 1, reason);
+            } catch {}
           }
+          const refresh = await this.csrfHandler.refreshToken(tokenSource);
+          if (refresh.ok && typeof context.retryRequest === "function") {
+            try {
+              return await context.retryRequest(retryCount + 1);
+            } catch (retryError) {
+              this.logger.error("CSRF retry failed:", retryError);
+            }
+          } else if (refresh.ok) {
+            this.logger.error("CSRF refreshed but no retryRequest provided");
+          } else {
+            this.logger.error("CSRF refresh failed", {
+              reason: refresh.reason,
+              message: refresh.message
+            });
+          }
+        } else if (!isRetryable) {
+          this.logger.warn("CSRF failure is not retryable", { reason });
+        } else if (!tokenSource) {
+          this.logger.warn("419 received but no tokenSource — cannot recover");
+        } else if (retryCount >= BaseHandler.MAX_RETRIES) {
+          this.logger.error("CSRF retry limit reached — surfacing failure");
         }
-
-        this.logger.error("Failed to recover from token mismatch");
       }
 
       const processorContext = this._buildContext(response, context);
@@ -326,6 +348,7 @@ export default class BaseHandler {
     this.processors = [];
     this.options.onSuccess = null;
     this.options.onError = null;
+    this.csrfHandler = null;
     this.logger.debug("BaseHandler destroyed");
   }
 }

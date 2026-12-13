@@ -232,6 +232,9 @@ abstract class Entity
     public function entityKeyIsInitialzed(): bool
     {
         $keyProperty = $this->getEntityKeyProperty();
+        if ($keyProperty === false) {
+            return false;
+        }
         return $this->isInitialized($keyProperty);
     }
 
@@ -243,6 +246,9 @@ abstract class Entity
     public function getEntityPrimarykeyValue(): mixed
     {
         $keyProperty = $this->getEntityKeyProperty();
+        if ($keyProperty === false) {
+            return null;
+        }
         return $this->getFieldValue($keyProperty);
     }
 

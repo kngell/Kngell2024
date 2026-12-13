@@ -91,10 +91,26 @@ abstract class AbstractDataStandardizer implements DataStandardizerInterface
 
     private function couldBeKeyValue(array $data): bool
     {
-        return ArrayUtils::isStringList($data) &&
-               count($data) % 2 === 0 &&
-               count($data) >= 2;
+        $count = count($data);
+        if (!array_is_list($data) || $count < 2 || $count % 2 !== 0) {
+            return false;
+        }
+
+        for ($i = 0; $i < $count; $i += 2) {
+            if (!is_string($data[$i])) {
+                return false;
+            }
+        }
+
+        return true;
     }
+
+    // private function couldBeKeyValue(array $data): bool
+    // {
+    //     return ArrayUtils::isStringList($data) &&
+    //            count($data) % 2 === 0 &&
+    //            count($data) >= 2;
+    // }
 
     private function convertKeyValueList(array $keyValueList): array
     {

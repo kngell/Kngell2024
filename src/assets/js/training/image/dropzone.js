@@ -2,36 +2,22 @@ class Dropzone {
   constructor(dropzone) {
     this.dropzone = dropzone;
     this.dropzoneInput = dropzone.querySelector(".dropzone__input");
-    this.dropzoneBeforeUpload = dropzone.querySelector(
-      ".dropzone__before-upload"
-    );
-    this.dropzoneAfterUpload = dropzone.querySelector(
-      ".dropzone__after-upload"
-    );
-    this.dropzoneImgPreview = dropzone.querySelector(
-      ".dropzone__after-upload--img-preview"
-    );
-    this.dropzoneClearBtn = dropzone.querySelector(
-      ".dropzone__after-upload--btn-clear"
-    );
+    this.dropzoneBeforeUpload = dropzone.querySelector(".dropzone__before-upload");
+    this.dropzoneAfterUpload = dropzone.querySelector(".dropzone__after-upload");
+    this.dropzoneImgPreview = dropzone.querySelector(".dropzone__after-upload--img-preview");
+    this.dropzoneClearBtn = dropzone.querySelector(".dropzone__after-upload--btn-clear");
 
     this.init();
   }
 
   init = () => {
-    this.dropzoneBeforeUpload.addEventListener("click", (e) =>
-      this.handleClick(e)
-    );
+    this.dropzoneBeforeUpload.addEventListener("click", (e) => this.handleClick(e));
     this.dropzone.addEventListener("dragenter", (e) => this.handleDragEnter(e));
     this.dropzone.addEventListener("dragover", (e) => this.handleDragOver(e));
     this.dropzone.addEventListener("dragleave", (e) => this.handleDragLeave(e));
     this.dropzone.addEventListener("drop", (e) => this.handleDrop(e));
-    this.dropzoneInput.addEventListener("change", (e) =>
-      this.handleFileSelect(e)
-    );
-    this.dropzoneClearBtn.addEventListener("click", (e) =>
-      this.clearImagePreview(e)
-    );
+    this.dropzoneInput.addEventListener("change", (e) => this.handleFileSelect(e));
+    this.dropzoneClearBtn.addEventListener("click", (e) => this.clearImagePreview(e));
   };
   handleClick = (e) => {
     e.preventDefault();
@@ -91,7 +77,6 @@ class Dropzone {
       this.dropzoneBeforeUpload.style.display = "none";
       this.dropzoneAfterUpload.style.display = "block";
     };
-    console.log(files);
     reader.readAsDataURL(files[0]);
   };
 }

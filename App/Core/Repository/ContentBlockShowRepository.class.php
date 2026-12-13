@@ -152,7 +152,7 @@ class ContentBlockShowRepository extends Repository
             ->from('content_block');
         $this->applySmartJoins($select, $conditions, $isFullQuery);
 
-        $conditions = $this->applySqlKeywordsForSelect($conditions, $select);
+        $conditions = $this->applySqlKeywords($conditions, $select);
 
         $conditions = $this->applyGlobalScopes($conditions);
 

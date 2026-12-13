@@ -33,12 +33,19 @@ trait SqlWhereConditionTrait
         return $this;
     }
 
-    /**
-     * OR WHERE convenience methods.
-     */
     public function orWhere(mixed ...$conditions): static
     {
         return $this->where(...['innerData' => $conditions, 'innerMethod' => __FUNCTION__]);
+    }
+
+    public function xorWhere(mixed ...$conditions): static
+    {
+        return $this->where(...['innerData' => $conditions, 'innerMethod' => __FUNCTION__]);
+    }
+
+    public function xor(mixed ...$conditions): static
+    {
+        return $this->xorWhere(...$conditions);
     }
 
     public function or(mixed ...$conditions): static
@@ -46,9 +53,6 @@ trait SqlWhereConditionTrait
         return $this->orWhere(...$conditions);
     }
 
-    /**
-     * AND WHERE convenience methods.
-     */
     public function andWhere(mixed ...$conditions): static
     {
         return $this->where(...['innerData' => $conditions, 'innerMethod' => __FUNCTION__]);
@@ -82,9 +86,46 @@ trait SqlWhereConditionTrait
         return $this->where(...['innerData' => $conditions, 'innerMethod' => __FUNCTION__]);
     }
 
-    /**
-     * WHERE BETWEEN methods.
-     */
+    public function whereNot(mixed ...$conditions): static
+    {
+        return $this->where(...['innerData' => $conditions, 'innerMethod' => __FUNCTION__]);
+    }
+
+    public function orWhereNot(mixed ...$conditions): static
+    {
+        return $this->where(...['innerData' => $conditions, 'innerMethod' => __FUNCTION__]);
+    }
+
+    public function andWhereNot(mixed ...$conditions): static
+    {
+        return $this->where(...['innerData' => $conditions, 'innerMethod' => __FUNCTION__]);
+    }
+
+    public function xorWhereNot(mixed ...$conditions): static
+    {
+        return $this->where(...['innerData' => $conditions, 'innerMethod' => __FUNCTION__]);
+    }
+
+    public function not(mixed ...$conditions): static
+    {
+        return $this->whereNot(...$conditions);
+    }
+
+    public function andNot(mixed ...$conditions): static
+    {
+        return $this->andWhereNot(...$conditions);
+    }
+
+    public function orNot(mixed ...$conditions): static
+    {
+        return $this->orWhereNot(...$conditions);
+    }
+
+    public function xorNot(mixed ...$conditions): static
+    {
+        return $this->xorWhereNot(...$conditions);
+    }
+
     public function whereBetween(string $column, mixed $min, mixed $max): static
     {
         return $this->where($column, 'BETWEEN', [$min, $max]);
@@ -153,9 +194,6 @@ trait SqlWhereConditionTrait
         return $this->where($column, '>=', $value);
     }
 
-    /**
-     * WHERE pattern matching methods.
-     */
     public function whereLike(string $column, string $pattern): static
     {
         return $this->where($column, 'LIKE', $pattern);
@@ -212,17 +250,9 @@ trait SqlWhereConditionTrait
         }
     }
 
-    /**
-     * Helper to check if a string is an SQL operator.
-     */
     private function isOperator(string $value): bool
     {
-        $operators = ['=', '!=', '<>', '>', '<', '>=', '<=',
-            'LIKE', 'NOT LIKE', 'ILIKE', 'IN', 'NOT IN',
-            'IS NULL', 'IS NOT NULL', 'BETWEEN', 'NOT BETWEEN',
-            'EXISTS', 'NOT EXISTS'];
-
-        return in_array(strtoupper($value), $operators);
+        return SqlOperator::tryFrom(strtoupper(trim($value)))?->isConditionOperator() ?? false;
     }
 
     /**

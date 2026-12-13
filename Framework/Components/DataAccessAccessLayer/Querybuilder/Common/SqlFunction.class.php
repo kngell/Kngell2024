@@ -10,14 +10,11 @@ enum SqlFunction: string
             return false;
         }
 
-        $parts = explode('(', $value);
-        $funcName = strtoupper(trim($parts[0]));
-        $match = self::tryFrom($funcName);
-
-        if (!$match) {
+        if (!preg_match('/^([A-Za-z_]+)\(([\w.,*\s]*)\)$/', trim($value), $m)) {
             return false;
         }
-        return str_contains($value, '(') && str_ends_with(trim($value), ')');
+
+        return self::tryFrom(strtoupper($m[1])) !== null;
     }
     case COUNT = 'COUNT';
     case SUM = 'SUM';

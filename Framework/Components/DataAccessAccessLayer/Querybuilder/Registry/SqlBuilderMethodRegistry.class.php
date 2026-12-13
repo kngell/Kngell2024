@@ -22,10 +22,35 @@ final class SqlBuilderMethodRegistry
             'link' => SqlConditionLink::AND,
             'operator' => SqlOperator::EQUALS,
         ],
+        'andWhereNot' => [
+            'clause' => SqlClause::WHERE,
+            'link' => SqlConditionLink::NOT,
+            'operator' => SqlOperator::NOT,
+        ],
         'orWhere' => [
             'clause' => SqlClause::WHERE,
             'link' => SqlConditionLink::OR,
             'operator' => SqlOperator::EQUALS,
+        ],
+        'xorWhere' => [
+            'clause' => SqlClause::WHERE,
+            'link' => SqlConditionLink::XOR,
+            'operator' => SqlOperator::EQUALS,
+        ],
+        'whereNot' => [
+            'clause' => SqlClause::WHERE,
+            'link' => SqlConditionLink::NOT,
+            'operator' => SqlOperator::NOT,
+        ],
+        'orWhereNot' => [
+            'clause' => SqlClause::WHERE,
+            'link' => SqlConditionLink::OR_NOT,
+            'operator' => SqlOperator::NOT,
+        ],
+        'xorWhereNot' => [
+            'clause' => SqlClause::WHERE,
+            'link' => SqlConditionLink::XOR_NOT,
+            'operator' => SqlOperator::NOT,
         ],
 
         // Comparison methods
@@ -87,16 +112,6 @@ final class SqlBuilderMethodRegistry
             'operator' => SqlOperator::GREATER_THAN,
         ],
 
-        'xorWhere' => [
-            'clause' => SqlClause::WHERE,
-            'link' => SqlConditionLink::XOR,  // ← Add this
-            'operator' => SqlOperator::EQUALS,
-        ],
-        'xorHaving' => [
-            'clause' => SqlClause::HAVING,
-            'link' => SqlConditionLink::XOR,  // ← Add this
-            'operator' => SqlOperator::EQUALS,
-        ],
         // =========================================
         // PATTERN MATCHING METHODS
         // =========================================
@@ -125,7 +140,6 @@ final class SqlBuilderMethodRegistry
             'link' => SqlConditionLink::AND,
             'operator' => SqlOperator::NOT_REGEXP,
         ],
-
         'orWhereLike' => [
             'clause' => SqlClause::WHERE,
             'link' => SqlConditionLink::OR,
@@ -185,7 +199,6 @@ final class SqlBuilderMethodRegistry
             'link' => SqlConditionLink::AND,
             'operator' => SqlOperator::ALL,
         ],
-
         'orWhereIn' => [
             'clause' => SqlClause::WHERE,
             'link' => SqlConditionLink::OR,
@@ -235,7 +248,6 @@ final class SqlBuilderMethodRegistry
             'link' => SqlConditionLink::AND,
             'operator' => SqlOperator::IS_FALSE,
         ],
-
         'orWhereNull' => [
             'clause' => SqlClause::WHERE,
             'link' => SqlConditionLink::OR,
@@ -260,7 +272,6 @@ final class SqlBuilderMethodRegistry
             'link' => null,
             'operator' => SqlOperator::EQUALS,
         ],
-        // JOIN keywords (link is null - these are not conditions)
         'innerJoin' => [
             'clause' => SqlClause::FROM,
             'link' => null,
@@ -324,21 +335,48 @@ final class SqlBuilderMethodRegistry
             'operator' => SqlOperator::EQUALS,
         ],
 
-        // ON condition methods (link is ON)
+        // ========================================
+        // ON CONDITION METHODS
+        // ========================================
         'on' => [
             'clause' => SqlClause::FROM,
             'link' => SqlConditionLink::ON,
             'operator' => SqlOperator::EQUALS,
         ],
+        'onNot' => [
+            'clause' => SqlClause::FROM,
+            'link' => SqlConditionLink::ON_NOT,
+            'operator' => SqlOperator::NOT,
+        ],
         'andOn' => [
             'clause' => SqlClause::FROM,
-            'link' => SqlConditionLink::ON,
+            'link' => SqlConditionLink::AND,
             'operator' => SqlOperator::EQUALS,
         ],
         'orOn' => [
             'clause' => SqlClause::FROM,
-            'link' => SqlConditionLink::ON,
+            'link' => SqlConditionLink::OR,
             'operator' => SqlOperator::EQUALS,
+        ],
+        'xorOn' => [
+            'clause' => SqlClause::FROM,
+            'link' => SqlConditionLink::XOR,
+            'operator' => SqlOperator::EQUALS,
+        ],
+        'andOnNot' => [
+            'clause' => SqlClause::FROM,
+            'link' => SqlConditionLink::NOT,
+            'operator' => SqlOperator::NOT,
+        ],
+        'orOnNot' => [
+            'clause' => SqlClause::FROM,
+            'link' => SqlConditionLink::OR_NOT,
+            'operator' => SqlOperator::NOT,
+        ],
+        'xorOnNot' => [
+            'clause' => SqlClause::FROM,
+            'link' => SqlConditionLink::XOR_NOT,
+            'operator' => SqlOperator::NOT,
         ],
         'onEqualTo' => [
             'clause' => SqlClause::FROM,
@@ -414,7 +452,31 @@ final class SqlBuilderMethodRegistry
             'link' => SqlConditionLink::OR,
             'operator' => SqlOperator::EQUALS,
         ],
-
+        'xorHaving' => [
+            'clause' => SqlClause::HAVING,
+            'link' => SqlConditionLink::XOR,
+            'operator' => SqlOperator::EQUALS,
+        ],
+        'havingNot' => [
+            'clause' => SqlClause::HAVING,
+            'link' => SqlConditionLink::NOT,
+            'operator' => SqlOperator::NOT,
+        ],
+        'andHavingNot' => [
+            'clause' => SqlClause::HAVING,
+            'link' => SqlConditionLink::NOT,
+            'operator' => SqlOperator::NOT,
+        ],
+        'orHavingNot' => [
+            'clause' => SqlClause::HAVING,
+            'link' => SqlConditionLink::OR_NOT,
+            'operator' => SqlOperator::NOT,
+        ],
+        'xorHavingNot' => [
+            'clause' => SqlClause::HAVING,
+            'link' => SqlConditionLink::XOR_NOT,
+            'operator' => SqlOperator::NOT,
+        ],
         'havingEqualTo' => [
             'clause' => SqlClause::HAVING,
             'link' => SqlConditionLink::AND,
@@ -469,7 +531,6 @@ final class SqlBuilderMethodRegistry
             'link' => null,
             'operator' => SqlOperator::MODULO,
         ],
-
         'bitwiseAnd' => [
             'clause' => SqlClause::SELECT,
             'link' => null,
@@ -490,13 +551,11 @@ final class SqlBuilderMethodRegistry
             'link' => null,
             'operator' => SqlOperator::BITWISE_NOT,
         ],
-
         'concat' => [
             'clause' => SqlClause::SELECT,
             'link' => null,
             'operator' => SqlOperator::CONCAT,
         ],
-
         'jsonExtract' => [
             'clause' => SqlClause::SELECT,
             'link' => null,
@@ -517,7 +576,6 @@ final class SqlBuilderMethodRegistry
             'link' => SqlConditionLink::AND,
             'operator' => SqlOperator::JSON_HAS_KEY,
         ],
-
         'arrayContains' => [
             'clause' => SqlClause::WHERE,
             'link' => SqlConditionLink::AND,
@@ -553,51 +611,59 @@ final class SqlBuilderMethodRegistry
     // PUBLIC API - Method Classification
     // ========================================
 
-    /**
-     * Get complete mapping for a method.
-     */
     public static function getMapping(string $method): array
     {
-        return self::METHOD_MAPPINGS[$method] ?? [
+        if (isset(self::METHOD_MAPPINGS[$method])) {
+            return self::METHOD_MAPPINGS[$method];
+        }
+
+        $lower = strtolower($method);
+        foreach (self::METHOD_MAPPINGS as $key => $mapping) {
+            if (strtolower($key) === $lower) {
+                return $mapping;
+            }
+        }
+
+        return [
             'clause' => SqlClause::WHERE,
             'link' => SqlConditionLink::AND,
             'operator' => SqlOperator::EQUALS,
         ];
     }
 
-    /**
-     * Get clause context for a method.
-     */
     public static function getClauseContext(string $method): SqlClause
     {
         if ($method === 'when') {
             return SqlKeyword::WHEN->toSqlClause();
         }
+
         return self::getMapping($method)['clause'];
     }
 
-    /**
-     * Get logical link for a method.
-     */
     public static function getLogicalLink(string $method): ?SqlConditionLink
     {
         return self::getMapping($method)['link'];
     }
 
-    /**
-     * Get default operator for a method.
-     */
     public static function getDefaultOperator(string $method): ?SqlOperator
     {
         return self::getMapping($method)['operator'];
     }
 
-    /**
-     * Check if method exists in registry.
-     */
     public static function isValidMethod(string $method): bool
     {
-        return array_key_exists($method, self::METHOD_MAPPINGS);
+        if (array_key_exists($method, self::METHOD_MAPPINGS)) {
+            return true;
+        }
+
+        $lower = strtolower($method);
+        foreach (array_keys(self::METHOD_MAPPINGS) as $key) {
+            if (strtolower($key) === $lower) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     // ========================================
@@ -608,161 +674,116 @@ final class SqlBuilderMethodRegistry
     {
         $mapping = self::getMapping($method);
 
-        // Must be FROM clause
-        if ($mapping['clause'] !== SqlClause::FROM) {
-            return false;
-        }
-
-        // Link must be null (JOIN keywords are not conditions)
-        if ($mapping['link'] !== null) {
-            return false;
-        }
-
-        // Exclude the main 'from' method (table source)
-        if ($method === 'from') {
-            return false;
-        }
-
-        // Exclude ON methods (though they'd be caught by link !== null anyway)
-        if (self::isOnMethod($method)) {
-            return false;
-        }
-
-        return true;
+        return $mapping['clause'] === SqlClause::FROM
+            && $mapping['link'] === null
+            && $method !== 'from';
     }
 
     public static function isOnMethod(string $method): bool
     {
         $mapping = self::getMapping($method);
 
-        // Must be FROM clause
-        if ($mapping['clause'] !== SqlClause::FROM) {
-            return false;
-        }
-
-        // Link must be ON (primary indicator)
-        if ($mapping['link'] === SqlConditionLink::ON) {
-            return true;
-        }
-
-        // Fallback: method name starts with 'on' (convention)
-        // This catches any method that follows the naming convention
-        if (str_starts_with($method, 'on')) {
-            return true;
-        }
-
-        return false;
+        return $mapping['clause'] === SqlClause::FROM
+            && $mapping['link'] instanceof SqlConditionLink;
     }
 
-    /**
-     * Check if a method is the main FROM clause (table source).
-     */
     public static function isFromMethod(string $method): bool
     {
         return $method === 'from';
     }
 
-    /**
-     * Get all JOIN keyword methods.
-     */
     public static function getJoinMethods(): array
     {
         static $cachedJoinMethods = null;
 
         if ($cachedJoinMethods === null) {
-            $cachedJoinMethods = array_filter(
+            $cachedJoinMethods = array_values(array_filter(
                 array_keys(self::METHOD_MAPPINGS),
-                fn ($method) => self::isJoinMethod($method),
-            );
-            $cachedJoinMethods = array_values($cachedJoinMethods);
+                fn (string $method): bool => self::isJoinMethod($method),
+            ));
         }
 
         return $cachedJoinMethods;
     }
 
-    /**
-     * Get all ON condition methods.
-     */
     public static function getOnMethods(): array
     {
         static $cachedOnMethods = null;
 
         if ($cachedOnMethods === null) {
-            $cachedOnMethods = array_filter(
+            $cachedOnMethods = array_values(array_filter(
                 array_keys(self::METHOD_MAPPINGS),
-                fn ($method) => self::isOnMethod($method),
-            );
-            $cachedOnMethods = array_values($cachedOnMethods);
+                fn (string $method): bool => self::isOnMethod($method),
+            ));
         }
 
         return $cachedOnMethods;
     }
 
-    /**
-     * Check if a method is a WHERE condition method.
-     */
     public static function isWhereMethod(string $method): bool
     {
-        $mapping = self::getMapping($method);
-        return $mapping['clause'] === SqlClause::WHERE;
+        return self::getMapping($method)['clause'] === SqlClause::WHERE;
     }
 
-    /**
-     * Check if a method is a HAVING condition method.
-     */
     public static function isHavingMethod(string $method): bool
     {
-        $mapping = self::getMapping($method);
-        return $mapping['clause'] === SqlClause::HAVING;
+        return self::getMapping($method)['clause'] === SqlClause::HAVING;
     }
 
-    /**
-     * Check if a method uses AND logic (for WHERE/HAVING).
-     */
     public static function isAndMethod(string $method): bool
     {
         $link = self::getLogicalLink($method);
-        return $link === SqlConditionLink::AND;
+
+        return $link !== null && $link->base() === SqlConditionLink::AND;
     }
 
-    /**
-     * Check if a method uses OR logic (for WHERE/HAVING).
-     */
     public static function isOrMethod(string $method): bool
     {
         $link = self::getLogicalLink($method);
-        return $link === SqlConditionLink::OR;
+
+        return $link !== null && $link->base() === SqlConditionLink::OR;
     }
 
     // ========================================
     // UTILITY METHODS
     // ========================================
 
-    /**
-     * Get all methods that use a specific operator.
-     */
     public static function getMethodsForOperator(SqlOperator $operator): array
     {
         return array_keys(array_filter(
             self::METHOD_MAPPINGS,
-            fn ($mapping) => $mapping['operator'] === $operator,
+            fn (array $mapping): bool => $mapping['operator'] === $operator,
         ));
     }
 
-    /**
-     * Get all methods for a specific clause context.
-     */
     public static function getMethodsForClause(SqlClause $clause): array
     {
         return array_keys(array_filter(
             self::METHOD_MAPPINGS,
-            fn ($mapping) => $mapping['clause'] === $clause,
+            fn (array $mapping): bool => $mapping['clause'] === $clause,
         ));
     }
 
     /**
-     * Get all registered methods.
+     * Resolves the logical connector (AND/OR/XOR and NOT variants) for a condition method.
+     * Initial JOIN links (ON / ON_NOT) normalize to AND / NOT when chained after the 1st condition.
      */
+    public static function getConnector(string $method): SqlConditionLink
+    {
+        $link = self::getMapping($method)['link'] ?? null;
+
+        if ($link instanceof SqlConditionLink) {
+            return $link->asChained();
+        }
+        $negated = str_ends_with($method, 'Not');
+
+        return match (true) {
+            str_starts_with($method, 'or') => $negated ? SqlConditionLink::OR_NOT : SqlConditionLink::OR,
+            str_starts_with($method, 'xor') => $negated ? SqlConditionLink::XOR_NOT : SqlConditionLink::XOR,
+            default => $negated ? SqlConditionLink::NOT : SqlConditionLink::AND,
+        };
+    }
+
     public static function getAllMethods(): array
     {
         return array_keys(self::METHOD_MAPPINGS);

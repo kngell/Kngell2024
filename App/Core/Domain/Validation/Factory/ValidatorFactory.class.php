@@ -16,6 +16,7 @@ final class ValidatorCreatorFactory
         'footerColumnRules' => ProductValidatorCreator::class,
         'checkoutRules' => CheckoutValidatorCreator::class,
         'ordersRules' => OrdersValidatorCreator::class,
+        'stockEventRules' => StockEventValidatorCreator::class,
     ];
 
     public static function create(string $ruleName, ?Model $model, array $inputFields, ValidationConfig $config): AbstractValidatorCreator

@@ -25,51 +25,81 @@ class Repository implements RepositoryInterface
         $this->logger = $logger;
     }
 
-    public function create(): void
+    public function create(array $returning = []): void
     {
         try {
             $qb = $this->em->createQueryBuilder();
-            $qb->insert()->build();
+            $insert = $qb->insert();
+            if ($returning !== []) {
+                $insert->returning(true, $returning);
+            }
+            $insert->build();
             // $this->debugSql($qb);
         } catch (Throwable $th) {
             throw $th;
         }
     }
 
-    public function delete(array $conditions = []): void
-    {
-        $conditions = $this->conditions($conditions);
-        $this->em->createQueryBuilder()->delete()->where($conditions)->build();
-    }
-
-    public function update(null|string|Closure $table = null, array $conditions = []): void
-    {
+    public function update(
+        null|string|Closure $table = null,
+        array $conditions = [],
+        array $returning = [],
+    ): void {
         $conditions = $this->conditions($conditions);
         $conditions = $this->guardSoftDeleteUpdate($conditions);
+
         $qb = $this->em->createQueryBuilder();
+
         $update = $qb->update($table);
 
         if (!empty($conditions)) {
             $this->applyMixedConditions($update, $conditions);
         }
 
+        if ($returning !== []) {
+            $update->returning(true, $returning);
+        }
+
         $update->build();
-        // $this->debugSql($qb, 'json');
+        // $this->debugSql($qb);
     }
 
-    public function conditionalUpdate(null|string|Closure $table = null, array|entity|CollectionInterface $data = [], array $conditions = []): void
-    {
+    public function conditionalUpdate(
+        null|string|Closure $table = null,
+        array|Entity|CollectionInterface $data = [],
+        array $conditions = [],
+        array $returning = [],
+    ): void {
         if (empty($conditions)) {
             return;
         }
         $conditions = $this->guardSoftDeleteUpdate($conditions);
-        $update = $this->em->createQueryBuilder()->update($table)->set($data);
+        $qb = $this->em->createQueryBuilder();
+        $update = $qb->update($table)->set($data);
 
         if (!empty($conditions)) {
             $this->applyMixedConditions($update, $conditions);
         }
 
+        if ($returning !== []) {
+            $update->returning(true, $returning);
+        }
+
         $update->build();
+        // $this->debugSql($qb);
+    }
+
+    public function delete(array $conditions = []): void
+    {
+        $conditions = $this->conditions($conditions);
+        if ($conditions === []) {
+            // Today an empty array produces DELETE without WHERE.
+            throw new RepositoryInvalidArgumentException('delete refuses to run without conditions.');
+        }
+
+        $delete = $this->em->createQueryBuilder()->delete();
+        $this->applyMixedConditions($delete, $conditions);
+        $delete->build();
     }
 
     public function findByID(int|string $id): void
@@ -85,8 +115,6 @@ class Repository implements RepositoryInterface
     }
 
     /**
-     * For backward compatibility, keep findByIds but deprecate it.
-     *
      * @deprecated Use fetchIds() instead - name better reflects purpose
      */
     public function findByIds(array $conditions = [], ?int $limit = null, ?int $offset = null, ?string $keyField = null): void
@@ -98,22 +126,19 @@ class Repository implements RepositoryInterface
     {
         try {
             $keyField = $keyField ?? $this->em->getEntityKeyField();
-            $columns = [$keyField];
 
-            $qb = $this->em->createQueryBuilder();
-            $queryBuilder = $qb
-                ->select($columns)
-                ->where($conditions);
-
+            $select = $this->em->createQueryBuilder()->select([$keyField]);
+            if (!empty($conditions)) {
+                $this->applyMixedConditions($select, $conditions);
+            }
             if ($limit !== null) {
-                $queryBuilder->limit($limit);
+                $select->limit($limit);
             }
             if ($offset !== null) {
-                $queryBuilder->offset($offset);
+                $select->offset($offset);
             }
 
-            $queryBuilder->build();
-            // $this->debugSql($qb);
+            $select->build();
         } catch (Throwable $th) {
             throw new RepositoryException('Failed to fetch IDs: ' . $th->getMessage(), 0, $th);
         }
@@ -128,7 +153,10 @@ class Repository implements RepositoryInterface
             }
 
             $qb = $this->em->createQueryBuilder();
-            $select = $qb->select($columns)->where($conditions);
+            $select = $this->em->createQueryBuilder()->select($columns);
+            if (!empty($conditions)) {
+                $this->applyMixedConditions($select, $conditions);
+            }
             if (!empty($sort)) {
                 $this->applySqlKeywords($sort, $select);
             }
@@ -171,7 +199,7 @@ class Repository implements RepositoryInterface
             }
 
             $select->build();
-            // $this->debugSql($queryBuilder, 'json');
+            // $this->debugSql($queryBuilder);
         } catch (Throwable $th) {
             throw $th;
         }
@@ -188,7 +216,16 @@ class Repository implements RepositoryInterface
         try {
             $qb = $this->em->createQueryBuilder();
             $select = $qb->select($columns);
-            $this->applyMixedConditions($select, $conditions);
+
+            $sort['ORDER BY'] = $conditions['ORDER BY'] ?? null;
+            unset($conditions['ORDER BY']);
+
+            if (!empty($conditions)) {
+                $this->applyMixedConditions($select, $conditions);
+            }
+            if (!empty($sort['ORDER BY'])) {
+                $this->applySqlKeywords($sort, $select);
+            }
 
             $select->forUpdate();
 
@@ -376,15 +413,15 @@ class Repository implements RepositoryInterface
         return $sort;
     }
 
+    protected function shouldApplyGlobalScopes(): bool
+    {
+        return $this->em->getEntity() instanceof SoftDeletableInterface;
+    }
+
     private function detectAjax(): bool
     {
         return isset($_SERVER['HTTP_X_REQUESTED_WITH']) &&
                strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest';
-    }
-
-    private function shouldApplyGlobalScopes(): bool
-    {
-        return $this->em->getEntity() instanceof SoftDeletableInterface;
     }
 
     private function guardSoftDeleteUpdate(array $conditions): array

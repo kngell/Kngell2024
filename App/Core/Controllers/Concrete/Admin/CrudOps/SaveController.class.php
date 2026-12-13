@@ -47,28 +47,28 @@ final class SaveController extends AbstractBaseSaveController
         $this->variant = null;
     }
 
-    protected function resolveRedirectUrlSafe(?string $fallback = null): string
-    {
-        try {
-            if ($this->currentEntityKey !== null) {
-                return $this->routes->listUrl(
-                    $this->currentEntityKey,
-                    $this->variant,
-                );
-            }
-        } catch (Throwable) {
-        }
+    // protected function resolveRedirectUrlSafe(?string $fallback = null): string
+    // {
+    //     try {
+    //         if ($this->currentEntityKey !== null) {
+    //             return $this->routes->listUrl(
+    //                 $this->currentEntityKey,
+    //                 $this->variant,
+    //             );
+    //         }
+    //     } catch (Throwable) {
+    //     }
 
-        try {
-            $history = $this->getNavigationHistory()->getRedirectUrl();
-            if (!empty($history)) {
-                return $history;
-            }
-        } catch (Throwable) {
-        }
+    //     try {
+    //         $history = $this->getNavigationHistory()->getRedirectUrl();
+    //         if (!empty($history)) {
+    //             return $history;
+    //         }
+    //     } catch (Throwable) {
+    //     }
 
-        return $fallback ?? DeletionFlowConfig::DEFAULT_REDIRECT->value;
-    }
+    //     return $fallback ?? DeletionFlowConfig::DEFAULT_REDIRECT->value;
+    // }
 
     private function ensureServiceResolved(?string $type = null): void
     {

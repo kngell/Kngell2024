@@ -4,189 +4,237 @@ declare(strict_types=1);
 
 class ConditionNormalizer
 {
-    public function normalize(array $conditions): array
+    /** @var list<SqlOperator>|null */
+    private ?array $rawOperators = null;
+
+    /**
+     * @return list<array> empty for an empty unit, otherwise exactly one node
+     */
+    public function normalize(array $unit): array
     {
-        if (empty($conditions)) {
+        // Fluent methods receive units through a variadic (having($unit) stores [$unit]).
+        // A lone array element is that wrapper: a unit never starts with an array, because
+        // its first element is a field name, a raw string or a closure.
+        if (count($unit) === 1 && array_is_list($unit) && is_array($unit[0])) {
+            return $this->normalize($unit[0]);
+        }
+
+        if ($unit === []) {
             return [];
         }
 
-        return $this->process($conditions);
+        return [$this->parseUnit($unit)];
     }
 
-    private function process(array $conditions): array
+    private function parseUnit(array $unit): array
     {
-        $result = [];
-        $keys = array_keys($conditions);
-        $count = count($keys);
-        $i = 0;
+        // Associative pair: exactly one entry.
+        if (array_filter(array_keys($unit), 'is_string') !== []) {
+            if (count($unit) !== 1) {
+                throw new InvalidArgumentException(sprintf(
+                    'ConditionNormalizer expects ONE condition per call, got %d entries. '
+                    . 'Conditions must be segmented before they reach the query builder.',
+                    count($unit),
+                ));
+            }
+            $field = array_key_first($unit);
 
-        while ($i < $count) {
-            $key = $keys[$i];
-            $value = $conditions[$key];
+            return $this->associativeNode((string) $field, $unit[$field]);
+        }
 
-            // 1. Associative Pair: ['field' => 'value']
-            if (is_string($key)) {
-                $result[] = $key;
-                if (is_string($value) && ($op = $this->findOperator($value))) {
-                    $result[] = $op->value;
-                } else {
-                    $result[] = $value;
+        $parts = array_values($unit);
+        $count = count($parts);
+
+        if ($parts[0] instanceof Closure) {
+            if ($count !== 1) {
+                throw new InvalidArgumentException('A closure condition cannot be combined with other parts.');
+            }
+            return ['type' => 'closure', 'closure' => $parts[0]];
+        }
+
+        if (!is_string($parts[0])) {
+            throw new InvalidArgumentException(
+                sprintf('A condition must start with a field name, got %s.', get_debug_type($parts[0])),
+            );
+        }
+
+        return match ($count) {
+            1 => $this->parseRawCondition($parts[0])
+                ?? throw new InvalidArgumentException("Cannot interpret '{$parts[0]}' as a condition."),
+            2 => $this->pairNode($parts[0], $parts[1]),
+            3 => $this->tripleNode($parts[0], $parts[1], $parts[2]),
+            default => throw new InvalidArgumentException(
+                sprintf('A condition has at most 3 parts (field, operator, value), got %d.', $count),
+            ),
+        };
+    }
+
+    private function associativeNode(string $field, mixed $value): array
+    {
+        // Only IS NULL / IS TRUE / ... may be written as the value. Words like
+        // 'and', 'all', 'range' are data and stay data.
+        if (is_string($value)) {
+            $op = $this->findConditionOperator($value);
+            if ($op !== null && $op->isPostfixUnary()) {
+                return $this->conditionNode($field, $op->value, null);
+            }
+        }
+
+        return $this->conditionNode($field, SqlOperator::EQUALS->value, $value);
+    }
+
+    /** [field, X]: X is a postfix operator (IS NULL) or the value of an equality. */
+    private function pairNode(string $field, mixed $second): array
+    {
+        // ['EXISTS', $subquery] / ['NOT EXISTS', $subquery]: prefix operator, no left-hand column.
+        if ($second instanceof SqlQuery) {
+            $keyword = strtoupper((string) preg_replace('/\s+/', ' ', trim($field)));
+            if ($keyword === 'EXISTS' || $keyword === 'NOT EXISTS') {
+                return ['type' => 'exists', 'operator' => $keyword, 'right' => $second];
+            }
+        }
+
+        if (is_string($second)) {
+            $op = $this->findConditionOperator($second);
+            if ($op !== null) {
+                if ($op->isPostfixUnary()) {
+                    return $this->conditionNode($field, $op->value, null);
                 }
-                $i++;
-                continue;
+                throw new InvalidArgumentException("Operator '{$op->value}' on '{$field}' requires a value.");
             }
-
-            // 2. Logical Junction: ['OR']
-            if (is_string($value) && ($op = $this->findOperator($value)) && $op->isLogical()) {
-                $result[] = $op->value;
-                $i++;
-                continue;
-            }
-
-            // 3. Raw SQL String: "field IS NOT NULL"
-            if (is_string($value) && ($parsed = $this->parseRawCondition($value))) {
-                $result = array_merge($result, $parsed);
-                $i++;
-                continue;
-            }
-
-            // 4. Sequential: ['field', '<=', 10]
-            if ($i < $count) {
-                $this->handleSequential($result, $conditions, $keys, $i);
-                $i = $this->getNextIndex($conditions, $keys, $i);
-                continue;
-            }
-
-            $i++;
         }
 
-        return $result;
+        return $this->conditionNode($field, SqlOperator::EQUALS->value, $second);
     }
 
-    private function findOperator(string $value): ?SqlOperator
+    /** [field, op, value] */
+    private function tripleNode(string $field, mixed $operator, mixed $value): array
     {
-        $upperValue = strtoupper(trim($value));
-
-        // Direct match first
-        $operator = SqlOperator::tryFrom($upperValue);
-        if ($operator) {
-            return $operator;
+        $op = is_string($operator) ? $this->findConditionOperator($operator) : null;
+        if ($op === null) {
+            throw new InvalidArgumentException(sprintf(
+                "Unknown operator %s on '%s'.",
+                is_string($operator) ? "'{$operator}'" : get_debug_type($operator),
+                $field,
+            ));
+        }
+        if ($op->isPostfixUnary()) {
+            throw new InvalidArgumentException("Operator '{$op->value}' on '{$field}' takes no value.");
         }
 
-        // Try to find by matching value (for multi-word operators)
-        foreach (SqlOperator::cases() as $operator) {
-            if (strtoupper($operator->value) === $upperValue) {
-                return $operator;
+        return $this->conditionNode($field, $op->value, $value);
+    }
+
+    /**
+     * Parse "icon IS NOT NULL", "age >= 18", "id IN (1, 2)", "age BETWEEN 1 AND 5".
+     * Returns null when the string contains no recognisable operator.
+     */
+    private function parseRawCondition(string $condition): ?array
+    {
+        if (!preg_match('/^\s*(\S+)\s+(.+?)\s*$/s', $condition, $m)) {
+            return null;
+        }
+        [, $field, $rest] = $m;
+
+        foreach ($this->operatorsLongestFirst() as $op) {
+            $pattern = '/^' . str_replace(' ', '\s+', preg_quote($op->value, '/')) . '(?:\s+(.*))?$/is';
+            if (!preg_match($pattern, $rest, $om)) {
+                continue;
             }
+
+            $operand = trim($om[1] ?? '');
+
+            if ($op->isPostfixUnary()) {
+                if ($operand !== '') {
+                    throw new InvalidArgumentException("Unexpected '{$operand}' after '{$op->value}' in \"{$condition}\".");
+                }
+                return $this->conditionNode($field, $op->value, null);
+            }
+
+            if ($operand === '') {
+                throw new InvalidArgumentException("Operator '{$op->value}' requires a value in \"{$condition}\".");
+            }
+
+            return $this->conditionNode($field, $op->value, $this->parseOperand($op, $operand, $condition));
         }
 
         return null;
     }
 
+    private function parseOperand(SqlOperator $op, string $operand, string $original): mixed
+    {
+        if ($op->isListOperator()) {
+            if (!preg_match('/^\((.*)\)$/s', $operand, $m)) {
+                throw new InvalidArgumentException("Expected a parenthesised list after '{$op->value}' in \"{$original}\".");
+            }
+            if (trim($m[1]) === '') {
+                return [];
+            }
+            return array_map(
+                fn (?string $item): string => $this->unquote((string) $item),
+                str_getcsv($m[1], ',', "'", ''),
+            );
+        }
+
+        if ($op->isRangeOperator()) {
+            $parts = preg_split('/\s+AND\s+/i', $operand);
+            if ($parts === false || count($parts) !== 2) {
+                throw new InvalidArgumentException("Expected 'x AND y' after '{$op->value}' in \"{$original}\".");
+            }
+            return [$this->unquote($parts[0]), $this->unquote($parts[1])];
+        }
+
+        return $this->unquote($operand);
+    }
+
     /**
-     * Parse a raw SQL condition like "icon IS NOT NULL" into [field, operator, value?].
+     * Syntax only: removes one pair of matching surrounding quotes from a raw-string
+     * operand. No type inference: "10", "null", "01234" all stay strings and the
+     * type normalizer decides what they are when the parameter is created.
      */
-    private function parseRawCondition(string $condition): ?array
+    private function unquote(string $value): string
     {
-        // Split into parts
-        $parts = explode(' ', $condition);
-        if (count($parts) < 2) {
-            return null;
+        $value = trim($value);
+
+        if (preg_match('/^([\'"])(.*)\1$/s', $value, $m)) {
+            return $m[2];
         }
 
-        $field = array_shift($parts);
-
-        // Try to find the longest matching operator
-        $matchedOperator = null;
-        $operatorLength = 0;
-
-        // Try to match multi-word operators (e.g., "IS NOT NULL" is 3 words)
-        for ($i = count($parts); $i >= 1; $i--) {
-            $testOperator = implode(' ', array_slice($parts, 0, $i));
-            $operator = $this->findOperator($testOperator);
-            if ($operator) {
-                $matchedOperator = $operator;
-                $operatorLength = $i;
-                break;
-            }
-        }
-
-        if (!$matchedOperator) {
-            return null;
-        }
-
-        // Remove the matched operator parts
-        array_splice($parts, 0, $operatorLength);
-
-        $result = [$field, $matchedOperator->value];
-
-        // For binary operators, add the remaining parts as value
-        if ($matchedOperator->isBinary() && !empty($parts)) {
-            $value = implode(' ', $parts);
-            // Try to convert numeric values
-            if (is_numeric($value)) {
-                $value = $value + 0; // Convert to int/float
-            }
-            // Remove quotes if present
-            if (preg_match('/^[\'"](.+)[\'"]$/', $value, $matches)) {
-                $value = $matches[1];
-            }
-            $result[] = $value;
-        }
-
-        return $result;
-    }
-
-    private function handleSequential(array &$result, array $conditions, array $keys, int $i): void
-    {
-        $field = $conditions[$keys[$i]];
-        $next = $conditions[$keys[$i + 1] ?? null] ?? null;
-        $afterNext = $conditions[$keys[$i + 2] ?? null] ?? null;
-
-        $result[] = $field;
-
-        // Check if next token is an operator
-        $op = is_string($next) ? $this->findOperator($next) : null;
-
-        if ($op) {
-            $result[] = $op->value;
-            // Only take the third element if it's a binary operator (like =)
-            // and the element actually exists.
-            if ($op->isBinary() && $afterNext !== null) {
-                $result[] = $this->resolveValue($afterNext);
-            }
-        } elseif ($next !== null) {
-            // No operator found? Assume equality: [field, value]
-            $result[] = $this->resolveValue($next);
-        }
-    }
-
-    private function resolveValue(mixed $value): mixed
-    {
-        if (is_string($value)) {
-            $cleanValue = rtrim(strtoupper($value), '()');
-            $func = SqlFunction::tryFrom($cleanValue);
-
-            if ($func) {
-                return $func->value . '()';
-            }
-
-            // Try to convert numeric strings
-            if (is_numeric($value)) {
-                return $value + 0;
-            }
-        }
         return $value;
     }
 
-    private function getNextIndex(array $conditions, array $keys, int $i): int
+    private function conditionNode(string $left, string $operator, mixed $right): array
     {
-        $next = $conditions[$keys[$i + 1] ?? null] ?? null;
-        $op = is_string($next) ? $this->findOperator($next) : null;
+        return ['type' => 'condition', 'left' => $left, 'operator' => $operator, 'right' => $right];
+    }
 
-        if ($op) {
-            return $op->isUnary() ? $i + 2 : $i + 3;
+    /**
+     * Operators that may appear between a field and a value. Logical, arithmetic,
+     * prefix (ALL/ANY/EXISTS/DISTINCT) and SQL keyword cases (ON, RANGE, END...)
+     * are deliberately excluded so ordinary words are never mistaken for operators.
+     */
+    private function findConditionOperator(string $value): ?SqlOperator
+    {
+        $normalized = strtoupper((string) preg_replace('/\s+/', ' ', trim($value)));
+        $op = SqlOperator::tryFrom($normalized);
+
+        return $op !== null && $op->isConditionOperator() ? $op : null;
+    }
+
+    /**
+     * @return list<SqlOperator>
+     */
+    private function operatorsLongestFirst(): array
+    {
+        if ($this->rawOperators === null) {
+            $ops = array_values(array_filter(
+                SqlOperator::cases(),
+                static fn (SqlOperator $op): bool => $op->isConditionOperator(),
+            ));
+            usort($ops, static fn (SqlOperator $a, SqlOperator $b): int => strlen($b->value) <=> strlen($a->value));
+            $this->rawOperators = $ops;
         }
-        return $i + 2;
+
+        return $this->rawOperators;
     }
 }

@@ -61,7 +61,7 @@ final class StockMovementClassifierTest extends TestCase
     {
         $result = $this->classifier->classify(
             incoming: [
-                ['id' => null, 'product_id' => 10, 'variant_id' => null, 'quantity' => 5, 'item_condition' => 'new'],
+                ['id' => null, 'product_id' => 10, 'variant_id' => null, 'quantity' => 5, 'item_condition' => StockItemCondition::NEW->value],
             ],
             existing: [],
         );
@@ -80,7 +80,7 @@ final class StockMovementClassifierTest extends TestCase
 
         $result = $this->classifier->classify(
             incoming: [
-                ['id' => 30, 'product_id' => 10, 'variant_id' => null, 'quantity' => 8, 'item_condition' => 'new'],
+                ['id' => 30, 'product_id' => 10, 'variant_id' => null, 'quantity' => 8, 'item_condition' => StockItemCondition::NEW->value],
             ],
             existing: $existing,
         );
@@ -97,7 +97,7 @@ final class StockMovementClassifierTest extends TestCase
 
         $result = $this->classifier->classify(
             incoming: [
-                ['id' => 30, 'product_id' => 11, 'variant_id' => null, 'quantity' => 5, 'item_condition' => 'new'],
+                ['id' => 30, 'product_id' => 11, 'variant_id' => null, 'quantity' => 5, 'item_condition' => StockItemCondition::NEW->value],
             ],
             existing: $existing,
         );
@@ -111,7 +111,7 @@ final class StockMovementClassifierTest extends TestCase
 
         $result = $this->classifier->classify(
             incoming: [
-                ['id' => 30, 'product_id' => 10, 'variant_id' => 20, 'quantity' => 5, 'item_condition' => 'new'],
+                ['id' => 30, 'product_id' => 10, 'variant_id' => 20, 'quantity' => 5, 'item_condition' => StockItemCondition::NEW->value],
             ],
             existing: $existing,
         );
@@ -139,7 +139,7 @@ final class StockMovementClassifierTest extends TestCase
 
         $result = $this->classifier->classify(
             incoming: [
-                ['id' => 30, 'product_id' => 10, 'variant_id' => 20, 'quantity' => 5, 'item_condition' => 'new'],
+                ['id' => 30, 'product_id' => 10, 'variant_id' => 20, 'quantity' => 5, 'item_condition' => StockItemCondition::NEW->value],
             ],
             existing: $existing,
         );
@@ -154,14 +154,14 @@ final class StockMovementClassifierTest extends TestCase
     public function test_existing_id_not_in_incoming_is_deleted(): void
     {
         $existing = [
-            30 => $this->movement(30, 10, null, 5, 'new'),
-            31 => $this->movement(31, 11, null, 3, 'used'),
+            30 => $this->movement(30, 10, null, 5, StockItemCondition::NEW->value),
+            31 => $this->movement(31, 11, null, 3, StockItemCondition::USED->value),
         ];
 
         // Only 30 survives.
         $result = $this->classifier->classify(
             incoming: [
-                ['id' => 30, 'product_id' => 10, 'variant_id' => null, 'quantity' => 5, 'item_condition' => 'new'],
+                ['id' => 30, 'product_id' => 10, 'variant_id' => null, 'quantity' => 5, 'item_condition' => StockItemCondition::NEW->value],
             ],
             existing: $existing,
         );
@@ -176,11 +176,11 @@ final class StockMovementClassifierTest extends TestCase
         // Regression guard: an unchanged row must be counted as "surviving",
         // not as orphaned. Otherwise a save with no changes would delete
         // every movement.
-        $existing = [30 => $this->movement(30, 10, null, 5, 'new')];
+        $existing = [30 => $this->movement(30, 10, null, 5, StockItemCondition::NEW->value)];
 
         $result = $this->classifier->classify(
             incoming: [
-                ['id' => 30, 'product_id' => 10, 'variant_id' => null, 'quantity' => 5, 'item_condition' => 'new'],
+                ['id' => 30, 'product_id' => 10, 'variant_id' => null, 'quantity' => 5, 'item_condition' => StockItemCondition::NEW->value],
             ],
             existing: $existing,
         );
@@ -193,19 +193,19 @@ final class StockMovementClassifierTest extends TestCase
     public function test_mixed_insert_update_delete(): void
     {
         $existing = [
-            30 => $this->movement(30, 10, null, 5, 'new'),
-            31 => $this->movement(31, 11, null, 3, 'used'),
-            32 => $this->movement(32, 12, null, 2, 'new'),
+            30 => $this->movement(30, 10, null, 5, StockItemCondition::NEW->value),
+            31 => $this->movement(31, 11, null, 3, StockItemCondition::USED->value),
+            32 => $this->movement(32, 12, null, 2, StockItemCondition::NEW->value),
         ];
 
         $result = $this->classifier->classify(
             incoming: [
                 // new
-                ['id' => null, 'product_id' => 10, 'variant_id' => null, 'quantity' => 5, 'item_condition' => 'new'],
+                ['id' => null, 'product_id' => 10, 'variant_id' => null, 'quantity' => 5, 'item_condition' => StockItemCondition::NEW->value],
                 // update: quantity changed
-                ['id' => 31, 'product_id' => 11, 'variant_id' => null, 'quantity' => 6, 'item_condition' => 'used'],
+                ['id' => 31, 'product_id' => 11, 'variant_id' => null, 'quantity' => 6, 'item_condition' => StockItemCondition::USED->value],
                 // unchanged: id 32 survives but is not updated
-                ['id' => 32, 'product_id' => 12, 'variant_id' => null, 'quantity' => 2, 'item_condition' => 'new'],
+                ['id' => 32, 'product_id' => 12, 'variant_id' => null, 'quantity' => 2, 'item_condition' => StockItemCondition::NEW->value],
                 // id 30 not present → delete
             ],
             existing: $existing,
@@ -220,8 +220,8 @@ final class StockMovementClassifierTest extends TestCase
     public function test_all_rows_deleted(): void
     {
         $existing = [
-            30 => $this->movement(30, 10, null, 5, 'new'),
-            31 => $this->movement(31, 11, null, 3, 'used'),
+            30 => $this->movement(30, 10, null, 5, StockItemCondition::NEW->value),
+            31 => $this->movement(31, 11, null, 3, StockItemCondition::USED->value),
         ];
 
         $result = $this->classifier->classify(incoming: [], existing: $existing);
@@ -240,9 +240,9 @@ final class StockMovementClassifierTest extends TestCase
 
         $this->classifier->classify(
             incoming: [
-                ['id' => 99, 'product_id' => 10, 'variant_id' => null, 'quantity' => 5, 'item_condition' => 'new'],
+                ['id' => 99, 'product_id' => 10, 'variant_id' => null, 'quantity' => 5, 'item_condition' => StockItemCondition::NEW->value],
             ],
-            existing: [30 => $this->movement(30, 10, null, 5, 'new')],
+            existing: [30 => $this->movement(30, 10, null, 5, StockItemCondition::NEW->value)],
         );
     }
 
@@ -263,7 +263,7 @@ final class StockMovementClassifierTest extends TestCase
             'product_id' => $productId,
             'variant_id' => $variantId,
             'quantity' => $qty,
-            'item_condition' => $condition,
+            'item_condition' => StockItemCondition::from(ucfirst(strtolower($condition)))->value,
         ];
     }
 
@@ -279,7 +279,7 @@ final class StockMovementClassifierTest extends TestCase
         $m->method('getProductId')->willReturn($productId);
         $m->method('getVariantId')->willReturn($variantId);
         $m->method('getQuantity')->willReturn($qty);
-        $m->method('getItemCondition')->willReturn(StockItemCondition::from($condition));
+        $m->method('getItemCondition')->willReturn(StockItemCondition::from(ucfirst(strtolower($condition))));
         return $m;
     }
 }

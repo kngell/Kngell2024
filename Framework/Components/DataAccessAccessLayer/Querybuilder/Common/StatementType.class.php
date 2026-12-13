@@ -60,6 +60,11 @@ enum StatementType: string
                 SqlMethodCategory::FROM,
                 SqlMethodCategory::WHERE,
             ],
+            self::BULK_UPDATE_CASE => [
+                SqlMethodCategory::UPDATE,
+                SqlMethodCategory::SET,
+                SqlMethodCategory::WHERE,
+            ],
             default => []
         };
     }
@@ -79,9 +84,10 @@ enum StatementType: string
     {
         $required = match($this) {
             self::SIMPLE_UPDATE => ['update', 'set'],
-            self::BULK_UPDATE => ['bulkUpdate', 'innerJoin', 'on', 'set'],
+            self::BULK_UPDATE => ['bulkUpdate', 'set'],//'innerJoin', 'on'
             self::BULK_UPDATE_MARIADB => ['bulkUpdate', 'innerJoin', 'on', 'set'],
-            self::BULK_UPDATE_CASE => ['bulkUpdateCase', 'when', 'then', 'else', 'end', 'set'],
+            self::BULK_UPDATE_CASE => ['bulkUpdate', 'set'],
+            // self::BULK_UPDATE_CASE => ['bulkUpdateCase', 'when', 'then', 'else', 'end', 'set'],
             self::BULK_INSERT => ['bulkInsert', 'into', 'values'],
             self::SIMPLE_DELETE => ['delete', 'from'],
             self::SIMPLE_INSERT => ['insert', 'into'],

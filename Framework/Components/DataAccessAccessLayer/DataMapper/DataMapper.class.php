@@ -93,25 +93,6 @@ class DataMapper extends AbstractDataMapper
     }
 
     /**
-     * @param string $param
-     * @param mixed $value
-     * @param int|null $type
-     *
-     * @throws DataMapperExceptions
-     *
-     * @return DataMapper
-     */
-    private function bindValues(string $param, mixed $value, int|null $type = null): self
-    {
-        try {
-            $this->_query->bindValue($param, $value, $type === null ? $this->valueType($value) : $type);
-            return $this;
-        } catch (Throwable $ex) {
-            throw new DataMapperExceptions($ex->getMessage(), $ex->getCode());
-        }
-    }
-
-    /**
      * @param string $sql
      *
      * @return DataMapper

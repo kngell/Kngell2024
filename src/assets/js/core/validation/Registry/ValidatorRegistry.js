@@ -30,6 +30,14 @@ import EmailValidator from "js/core/validation/Validators/EmailValidator";
 import ListValidator from "js/core/validation/Validators/ListValidator";
 import MapValidator from "js/core/validation/Validators/MapValidator";
 import MinItemsValidator from "js/core/validation/Validators/MinItemsValidator";
+import MinLengthValidator from "js/core/validation/Validators/MinLengthValidator";
+import MaxLengthValidator from "js/core/validation/Validators/MaxLengthValidator";
+import UrlValidator from "js/core/validation/Validators/UrlValidator";
+import DateFormatValidator from "js/core/validation/Validators/DateFormatValidator";
+import TimeValidator from "js/core/validation/Validators/TimeValidator";
+import FutureDateValidator from "js/core/validation/Validators/FutureDateValidator";
+import DateAfterValidator from "js/core/validation/Validators/DateAfterValidator";
+// import BackDatingValidator from "js/core/validation/Validators/BackDatingValidator";
 
 export default class ValidatorRegistry {
   static validators = {
@@ -47,6 +55,8 @@ export default class ValidatorRegistry {
     array: ArrayValidator,
     max_items: MaxItemsValidator,
     min_items: MinItemsValidator,
+    min_length: MinLengthValidator,
+    max_length: MaxLengthValidator,
     items: ItemsValidator,
     file_size: FileSizeValidator,
     upload_limit: UploadLimitValidator,
@@ -57,7 +67,13 @@ export default class ValidatorRegistry {
     integer: IntegerValidator,
     required_checked: RequiredCheckedValidator,
     decimal: DecimalValidator,
-    // ✅ New validators
+    url: UrlValidator,
+    date_format: DateFormatValidator,
+    future_date: FutureDateValidator,
+    date_after_or_equal: DateAfterValidator,
+    date_after: DateAfterValidator,
+    // back_dating: BackDatingValidator,
+    time: TimeValidator,
     string: StringValidator,
     boolean: BooleanValidator,
     accepted: AcceptedValidator,

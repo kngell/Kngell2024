@@ -7,6 +7,7 @@ class ConditionGroup extends SqlQuery implements ClauseComponentInterface, Opera
     private array $conditions = [];
     private ?string $groupLink = null;
     private bool $isExplicit = false;
+    private bool $negated = false;
 
     public function __construct(private SqlClause $clauseContext)
     {
@@ -19,29 +20,37 @@ class ConditionGroup extends SqlQuery implements ClauseComponentInterface, Opera
             return '';
         }
 
-        $builtParts = [];
+        $parts = 0;
+        $sqlParts = [];
 
         foreach ($this->children->all() as $index => $child) {
             $this->prepareChild($child);
 
-            $conditionSql = $child->build();
-            if (empty($conditionSql)) {
+            $built = $child->build();
+            if ($built === '') {
                 continue;
             }
 
-            // Add logical operator if not first condition
-            if ($index > 0) {
-                $logicalOperator = $this->getLogicalOperatorForChild($child, $index);
-                $builtParts[] = $logicalOperator;
+            if ($parts > 0) {
+                $sqlParts[] = $this->getLogicalOperatorForChild($child, $index);
             }
+            $sqlParts[] = $built;
+            $parts++;
 
-            $builtParts[] = $conditionSql;
             $this->mergeChildState($child);
         }
+        if ($parts === 0) {
+            return $this->query = '';
+        }
 
-        $result = implode(' ', $builtParts);
+        $this->query = implode(' ', $sqlParts);
 
-        return $this->needsGroupParentheses() ? "({$result})" : $result;
+        if ($this->negated) {
+            return "NOT ({$this->query})";
+        }
+
+        $wrap = $this->isExplicit || ($parts > 1 && $this->isNested());
+        return $wrap ? "({$this->query})" : $this->query;
     }
 
     public function addCondition(ConditionClause $condition): void
@@ -59,6 +68,12 @@ class ConditionGroup extends SqlQuery implements ClauseComponentInterface, Opera
         return $this->clauseContext;
     }
 
+    public function setLogicalLink(?string $link): void
+    {
+        $this->logicalLink = $link;
+        $this->groupLink = $link;
+    }
+
     public function isEmpty(): bool
     {
         return empty($this->conditions);
@@ -72,6 +87,7 @@ class ConditionGroup extends SqlQuery implements ClauseComponentInterface, Opera
     public function setGroupLink(string $link): void
     {
         $this->groupLink = $link;
+        $this->logicalLink = $link;
     }
 
     public function getGroupLink(): string
@@ -102,26 +118,9 @@ class ConditionGroup extends SqlQuery implements ClauseComponentInterface, Opera
         return false;
     }
 
-    public function hasMixedOperators(): bool
+    public function toggleNegation(): void
     {
-        $hasAnd = false;
-        $hasOr = false;
-
-        foreach ($this->conditions as $condition) {
-            $link = $condition->getLogicalLink();
-            if ($link === 'AND') {
-                $hasAnd = true;
-            }
-            if ($link === 'OR') {
-                $hasOr = true;
-            }
-
-            if ($hasAnd && $hasOr) {
-                return true;
-            }
-        }
-
-        return false;
+        $this->negated = !$this->negated;
     }
 
     public function getLastCondition(): ?ConditionClause
@@ -146,6 +145,28 @@ class ConditionGroup extends SqlQuery implements ClauseComponentInterface, Opera
         return $this;
     }
 
+    private function isNested(): bool
+    {
+        $parent = $this->getParent();
+
+        if ($parent instanceof ConditionGroup) {
+            return true;
+        }
+
+        if ($parent instanceof SqlQuery) {
+            $operands = 0;
+
+            foreach ($parent->getChildren()->all() as $sibling) {
+                if ($sibling instanceof ConditionGroup || $sibling instanceof ConditionClause) {
+                    $operands++;
+                }
+            }
+            return $operands > 1;
+        }
+
+        return false;
+    }
+
     private function getLogicalOperatorForChild(ClauseComponentInterface $child, int $index): string
     {
         if ($child instanceof ConditionClause) {
@@ -158,27 +179,5 @@ class ConditionGroup extends SqlQuery implements ClauseComponentInterface, Opera
 
         // Default to AND for safety
         return 'AND';
-    }
-
-    // Inside ConditionGroup
-    private function needsGroupParentheses(): bool
-    {
-        if ($this->isExplicit) {
-            return true;
-        }
-
-        foreach ($this->children->all() as $child) {
-            $linkName = ($child instanceof ConditionClause)
-                ? $child->getLogicalLink()
-                : $child->getGroupLink();
-
-            $op = SqlOperator::tryFrom($linkName);
-
-            if ($op && $op->getPrecedence() < SqlOperator::AND->getPrecedence()) {
-                return true;
-            }
-        }
-
-        return false;
     }
 }

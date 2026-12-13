@@ -44,6 +44,8 @@ class CsrfTokenMiddleware extends AbstractMiddleware implements MiddlewareInterf
 
     private function handleCsrfFailure(Request $request): Response
     {
+        $reason = $this->classifyFailure($request);
+
         // Get data from request (handles both POST and JSON)
         $data = $request->all();
         unset($data['csrfToken']);
@@ -62,6 +64,7 @@ class CsrfTokenMiddleware extends AbstractMiddleware implements MiddlewareInterf
             [],
             $allMediaPaths,
         );
+
         $referedUrl = $this->navigationHistory->getRedirectUrl();
         $routes = $this->routeMatchingService->getRoutes();
         $routeInfos = $this->routeMatchingService->findRouteForPath($referedUrl, $routes);
@@ -70,31 +73,32 @@ class CsrfTokenMiddleware extends AbstractMiddleware implements MiddlewareInterf
             $controller = ucfirst($routeInfos['controller']) . 'Controller';
             $method = $routeInfos['action'];
 
-            // ✅ Initialize HTML cache before invalidating
             $this->initializeHtmlCache($this->pageCacheFactory);
-
-            // ✅ Invalidate cache using the trait method
             $this->invalidateCache($controller, $method);
         }
 
-        $message = 'Security token mismatch. Your uploaded files have been preserved. Please try again.';
-        $this->flash->add($message, MessageType::ERROR);
+        $message = $reason->defaultMessage();
+        if ($message !== null) {
+            $this->flash->add($message, MessageType::ERROR);
+        }
 
-        $redirectUrl = $this->navigationHistory->getIntendedUrl();
+        $redirectUrl = $this->navigationHistory->getIntendedUrl() ?? $referedUrl;
+
         if ($request->isAjax()) {
             return $this->respondError(
                 isAjax: $request->isAjax(),
-                message: $message,
-                redirect: $referedUrl ?? $referedUrl,
+                message: $message ?? 'Security token mismatch. Please try again.',
+                redirect: $redirectUrl,
                 messageType: MessageType::ERROR,
                 statusCode: HttpStatusCode::HTTP_PAGE_EXPIRED_LARAVEL_FRAMEWORK,
                 extraData: [
                     'intended_route' => $request->getRequestedUri(),
-                    'reason' => 'token_mismatch',
+                    'reason' => $reason->value,
+                    'retryable' => $reason->isRetryable(),
                 ],
             );
         }
-        return new RedirectResponse($redirectUrl ?? $referedUrl, HttpStatusCode::HTTP_FOUND);
+        return new RedirectResponse($redirectUrl, HttpStatusCode::HTTP_FOUND);
     }
 
     private function requiresCsrfValidation(Request $request): bool
@@ -136,5 +140,37 @@ class CsrfTokenMiddleware extends AbstractMiddleware implements MiddlewareInterf
         // }
 
         return $this->token->validate($data);
+    }
+
+    private function classifyFailure(Request $request): CsrfFailureReason
+    {
+        // 1. Origin check — security first.
+        //    Uses the actual Request API: getHeaders()->get(), not getHeaderLine().
+        $origin = $request->getHeaders()->get('Origin');
+        $host = $request->getHeaders()->get('Host');
+        if (is_string($origin) && $origin !== '' && is_string($host) && $host !== '') {
+            $originHost = parse_url($origin, PHP_URL_HOST);
+            if (is_string($originHost) && $originHost !== $host) {
+                return CsrfFailureReason::ORIGIN_MISMATCH;
+            }
+        }
+
+        $data = $request->all();
+
+        // 2. No token in the request at all.
+        if (empty($data['csrfToken'])) {
+            return CsrfFailureReason::TOKEN_MISSING;
+        }
+
+        // 3. Token present but invalid.
+        //    frm_name is optional by design (some button forms have no name).
+        //    FORM_NAME_INVALID is reserved for when/if frm_name enforcement
+        //    is enabled — currently unused.
+        if (!$this->token->validate($data)) {
+            return CsrfFailureReason::TOKEN_MISMATCH;
+        }
+
+        // Unreachable in practice — validateCsrfToken already returned true.
+        return CsrfFailureReason::TOKEN_MISMATCH;
     }
 }

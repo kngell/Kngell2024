@@ -4,6 +4,20 @@ declare(strict_types=1);
 
 class StockEventModel extends AbstractSaveModel
 {
+    public function markProjected(int $eventId, DateTimeImmutable $at): void
+    {
+        $save = $this->save([
+            'id' => $eventId,
+            'projected_at' => $at->format('Y-m-d H:i:s'),
+        ]);
+
+        if (!$save->isSuccess()) {
+            throw new RuntimeException(
+                "Failed to mark stock event #{$eventId} as projected.",
+            );
+        }
+    }
+
     #[Override]
     protected function validateData(array $data): void
     {
@@ -14,7 +28,6 @@ class StockEventModel extends AbstractSaveModel
     {
         return $data;
     }
-
     //  #[Override]
     // public function save(null|array|Entity $data = null, array $conditions = []): QueryResult
     // {

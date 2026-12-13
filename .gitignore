@@ -3,7 +3,6 @@
 /vendor/
 /Temp/
 /public/
-/webpack/
 /storage/
 
 # IDE/editor settings

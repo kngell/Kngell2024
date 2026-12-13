@@ -47,9 +47,6 @@ class FromGroup extends SqlComponent implements ClauseComponentInterface
         return self::CLAUSE;
     }
 
-    /**
-     * Add any FROM-related component (FromClause, JoinClause, etc.).
-     */
     public function add(SqlComponent $component): void
     {
         $this->children->add($component);

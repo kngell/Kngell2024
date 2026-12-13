@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 abstract class Model
 {
-    use CommonQueryMethodsTrait;
+    use ModelConvenientMethodsTrait;
+    use BatchSaveTrait;
     protected const string DELETE_OPTION = 'deleteOption';
     protected const string DEFAULT_ENTITY = 'defaultEntity';
 
@@ -12,8 +13,7 @@ abstract class Model
     protected Entity $entity;
     protected array $columns = [];
     private array $eventData = [];
-    private ?string $currentOp = null;
-    private ?DateTimeImmutable $archiveAt = null;
+    private array $returningFields = [];
     protected static array $identityMap = [];
 
     public function __construct(
@@ -27,6 +27,8 @@ abstract class Model
         $this->context->initialize($this, $this->utils);
     }
 
+    // ═════════════ __call ═════════════
+
     public function __call(string $method, array $arguments): mixed
     {
         try {
@@ -36,13 +38,19 @@ abstract class Model
         }
     }
 
+    public function raw(string $sql, string $mode = 'all'): ?QueryResult
+    {
+        return $this->context->execute('raw', $this->em, $this->entity, [
+            'sql' => $sql,
+            'mode' => $mode,
+        ]);
+    }
+
     public function all(array $params = [], bool $withRelations = false): QueryResult
     {
-        $result = $this->context->execute('all', $this->em, $this->entity, $params);
+        $params = $this->mergeCachedColumns($params);
 
-        if (!empty($this->columns)) {
-            $params['columns'] = $this->columns;
-        }
+        $result = $this->context->execute('all', $this->em, $this->entity, $params);
 
         if ($withRelations) {
             $result->setFetchStrategy(FetchStrategy::RELATIONSHIP_AWARE);
@@ -53,114 +61,161 @@ abstract class Model
 
     public function columns(string ...$columns): self
     {
+        if (!ArrayUtils::isStringList($columns)) {
+            throw new BadQueryArgumentException('Columns must be a list of string');
+        }
         $this->columns = $columns;
         return $this;
     }
 
     public function one(array $params = [], bool $withRelations = false): QueryResult
     {
+        $params = $this->mergeCachedColumns($params);
         $result = $this->context->execute('one', $this->em, $this->entity, $params);
-
         if ($withRelations) {
             $result->setFetchStrategy(FetchStrategy::RELATIONSHIP_AWARE);
         }
-
         return $result;
+    }
+
+    public function findManyByIds(array $ids = []): QueryResult
+    {
+        if (empty($ids)) {
+            return $this->em->getQueryResult()->setSkipped(true, 'No IDs provided');
+        }
+
+        $keyField = $this->entity->getEntityKeyField();
+        if (!$keyField) {
+            throw new DataAccessLayerException('Entity does not have a key field defined');
+        }
+
+        $conditions = [$keyField => array_unique($ids)];
+        return $this->all($conditions);
     }
 
     public function find(string|int $id): QueryResult
     {
-        if (isset(self::$identityMap[static::class][$id])) {
-            return self::$identityMap[static::class][$id];
-        }
+        // if (isset(self::$identityMap[static::class][$id])) {
+        //     return self::$identityMap[static::class][$id];
+        // }
         return $this->context->execute('find', $this->em, $this->entity, $id);
     }
 
     public function lockForUpdate(array $params = []): QueryResult
     {
+        $params = $this->mergeCachedColumns($params);
         return $this->context->execute('lockForUpdate', $this->em, $this->entity, $params);
     }
 
-    public function first(array $conditions = [], int $limit = 1): QueryResult
+    public function first(array $params = [], int $limit = 1): QueryResult
     {
-        $params = ['conditions' => $conditions, 'limit' => $limit];
+        if (!array_key_exists('limit', $params)) {
+            $params['limit'] = $limit;
+        }
+        $params = $this->mergeCachedColumns($params);
         return $this->context->execute('first', $this->em, $this->entity, $params);
     }
 
-    public function last(array $conditions = [], int $limit = 1): QueryResult
+    public function last(array $params = [], int $limit = 1): QueryResult
     {
-        $params = ['conditions' => $conditions, 'limit' => $limit];
+        if (!array_key_exists('limit', $params)) {
+            $params['limit'] = $limit;
+        }
+        $params = $this->mergeCachedColumns($params);
         return $this->context->execute('last', $this->em, $this->entity, $params);
     }
 
     public function page(int $page, int $perPage, array $conditions = [], array $columns = []): QueryResult
     {
         $params = ['page' => $page, 'perPage' => $perPage, 'columns' => $columns, 'conditions' => $conditions];
+        $params = $this->mergeCachedColumns($params);
         return $this->context->execute('page', $this->em, $this->entity, $params);
     }
 
-    public function ids(null|int|string $page = null, ?int $perPage = null, array $conditions = []): QueryResult
+    public function ids(array $params = []): QueryResult
     {
-        $params = ['page' => $page, 'perPage' => $perPage, 'conditions' => $conditions];
+        $this->columns = [];
+
         $keyField = $this->entity->getEntityKeyField();
-        if ($keyField) {
+        if ($keyField && !array_key_exists('keyField', $params)) {
             $params['keyField'] = $keyField;
         }
+
         return $this->context->execute('ids', $this->em, $this->entity, $params);
     }
 
     public function get(int $limit, array $conditions = []): QueryResult
     {
         $params = ['conditions' => $conditions, 'limit' => $limit];
+        $params = $this->mergeCachedColumns($params);
         return $this->context->execute('get', $this->em, $this->entity, $params);
     }
 
-    public function save(null|array|Entity $data = null, array $conditions = []): QueryResult
+    public function save(null|array|Entity $data = null, array $params = []): QueryResult
     {
-        $payload = $this->utils->normalizeData($data, $this->entity);
+        [$payload] = $this->utils->prepareSave($data, $this->entity, $params);
+
         if ($payload->isCollection()) {
-            return $this->syncCollection($payload, $conditions);
+            return $this->syncCollection($payload);
         }
-        if ($payload->hasId()) {
-            return $this->update($payload, $conditions);
+        if ($payload->hasId() || $payload->isConditionalUpdate()) {
+            return $this->update($payload);
         }
         return $this->insert($payload);
     }
 
-    public function insert(mixed $data = null): QueryResult
+    public function insert(mixed $data = null, array $params = []): QueryResult
     {
-        try {
-            return $this->context->execute('insert', $this->em, $this->entity, $data);
-        } finally {
+        if (!$data instanceof ModelOperationPayload) {
+            $data = $this->utils->prepareSave($data, $this->entity, $params)[0];
         }
+        return $this->context->execute('insert', $this->em, $this->entity, $data);
     }
 
-    public function update(mixed $data = null, array $conditions = []): ?QueryResult
+    public function update(mixed $data = null, array $params = []): ?QueryResult
     {
-        try {
-            $params = ['data' => $data, 'conditions' => $conditions];
-            return $this->context->execute('update', $this->em, $this->entity, $params);
-        } finally {
+        if (!$data instanceof ModelOperationPayload) {
+            [$data] = $this->utils->prepareSave($data, $this->entity, $params);
         }
+        return $this->context->execute('update', $this->em, $this->entity, $data);
     }
 
     public function delete(mixed $params = []): QueryResult
     {
+        $originalParams = $params;
+        if (is_array($params) && array_key_exists('returning', $params)) {
+            throw new DataAccessLayerException('RETURNING is not supported on delete yet.');
+        }
+
         try {
             $entity = $this->entity;
-            if (!empty($params[self::DEFAULT_ENTITY])) {
+            if (is_array($params) && !empty($params[self::DEFAULT_ENTITY])) {
                 $entity = $params[self::DEFAULT_ENTITY];
                 unset($params[self::DEFAULT_ENTITY]);
             }
-            if (is_int($params)) {
-                $params = [$this->entity->getEntityKeyField(), $params];
+            if (is_int($params) || is_string($params)) {
+                $params = [$this->entity->getEntityKeyField() => $params];
             }
-            return $this->context->execute('delete', $this->em, $entity, $params);
+
+            $data = [];
+            if (is_array($params) && array_key_exists('data', $params)) {
+                $data = $params['data'];
+                unset($params['data']);
+            }
+
+            $payload = ModelOperationPayload::create(
+                $data,
+                $entity,
+                [],
+                is_array($params) ? $params : [],
+            );
+
+            return $this->context->execute('delete', $this->em, $entity, $payload);
         } finally {
-            if (is_string($params)) {
-                $this->clearIdentityMap($params);
-            } elseif (is_array($params) && isset($params['id'])) {
-                $this->clearIdentityMap($params['id']);
+            if (is_string($originalParams)) {
+                $this->clearIdentityMap($originalParams);
+            } elseif (is_array($originalParams) && isset($originalParams['id'])) {
+                $this->clearIdentityMap($originalParams['id']);
             }
         }
     }
@@ -172,7 +227,22 @@ abstract class Model
 
     public function restore(mixed $params = []): QueryResult
     {
-        return $this->context->execute('restore', $this->em, $this->entity, $params);
+        if (is_array($params) && array_key_exists('returning', $params)) {
+            throw new DataAccessLayerException('RETURNING is not supported on restore yet.');
+        }
+
+        if (is_int($params) || is_string($params)) {
+            $params = [$this->entity->getEntityKeyField() => $params];
+        }
+
+        $payload = ModelOperationPayload::create(
+            [],
+            $this->entity,
+            [],
+            is_array($params) ? $params : [],
+        );
+
+        return $this->context->execute('restore', $this->em, $this->entity, $payload);
     }
     // ============ UTILITIES ============
 
@@ -257,13 +327,6 @@ abstract class Model
         return self::$identityMap[static::class][$id] ?? null;
     }
 
-    public function currentOperation(): ?string
-    {
-        $currentOp = $this->currentOp;
-        $this->currentOp = null;
-        return $currentOp;
-    }
-
     public function clearIdentityMap(mixed $id): void
     {
         if (isset(self::$identityMap[static::class][$id])) {
@@ -297,51 +360,32 @@ abstract class Model
         return self::DEFAULT_ENTITY;
     }
 
-    /**
-     * @param null|string $currentOp
-     *
-     * @return Model
-     */
-    public function setCurrentOperation(?string $currentOp): Model
-    {
-        $this->currentOp = $currentOp;
-
-        return $this;
-    }
-
-    /**
-     * @return null|DateTimeImmutable
-     */
-    public function getArchiveAt(): ?DateTimeImmutable
-    {
-        $archiveAt = $this->archiveAt;
-        $this->archiveAt = null;
-        return $archiveAt;
-    }
-
-    /**
-     * @param null|DateTimeImmutable $archiveAt
-     *
-     * @return Model
-     */
-    public function setArchiveAt(?DateTimeImmutable $archiveAt): Model
-    {
-        $this->archiveAt = $archiveAt;
-
-        return $this;
-    }
-
     public function getEntity(): Entity
     {
-        // if ($this->entityClassName === Orders::class) {
-        //     $stop = true;
-        // }
         if (!isset($this->entity) || $this->entity->isEmpty()) {
             $this->entity = $this->factory->create(
                 $this->entityClassName,
             );
         }
         return $this->entity;
+    }
+
+    public function getQueryBuilder(): SqlCompositeQueryBuilderInterface
+    {
+        return $this->em->setEntity($this->getEntity())->createQueryBuilder();
+    }
+
+    public function getSql(): string
+    {
+        return $this->em->getQueryResult()->getQueryString();
+    }
+
+    /**
+     * @return array
+     */
+    public function getReturningFields(): array
+    {
+        return $this->returningFields;
     }
 
     protected function saveEventData(array $normalizedData): void
@@ -356,43 +400,74 @@ abstract class Model
         }
     }
 
-    protected function syncCollection(ModelOperationPayload $payload, array $conditions = []): QueryResult
+    protected function syncCollection(ModelOperationPayload $payload): QueryResult
     {
         $results = [];
 
         if ($payload->hasIds()) {
-            if (empty($conditions)) {
-                $conditions = [$payload->getKeyField() => array_unique($payload->getIds())];
-            }
-
-            $results['update'] = $this->update($payload, $conditions);
+            $results['update'] = $this->update($payload);
         }
 
         if ($payload->hasInserts()) {
             $results['insert'] = $this->insert($payload);
         }
+
         if (empty($results)) {
             return $this->em->getQueryResult()->setSkipped(true, 'Nothing to sync');
         }
+
+        // Single-operation case: return the actual result so RETURNING rows survive.
+        if (count($results) === 1) {
+            return reset($results);
+        }
+
+        // Mixed case: aggregate counts, and preserve per-operation RETURNING
+        // results in subResults so the caller can retrieve them individually.
         /** @var QueryResult $finalResult */
         $finalResult = $this->em->getQueryResult();
         $totalRows = 0;
         $skipped = true;
         $reason = '';
 
-        foreach ($results as $res) {
+        foreach ($results as $operation => $res) {
             if (!$res->isSuccess()) {
                 return $res;
             }
             $totalRows += $res->count();
             $skipped = $skipped && $res->wasSkipped();
             $reason .= ' ' . $res->getSkipReason();
+            $finalResult->addSubResult($operation, $res);
         }
 
-        // Set the final state as the aggregate of all parts
-        $finalResult->setRowCount($totalRows)->setOperation('sync')->setSkipped($skipped)->setSkipReason($reason);
+        $finalResult
+            ->setRowCount($totalRows)
+            ->setOperation('sync')
+            ->setSkipped($skipped)
+            ->setSkipReason($reason)
+            ->markAsAggregate();
 
         return $finalResult;
+    }
+
+    private function mergeCachedColumns(array $params): array
+    {
+        $cached = $this->columns;
+        $this->columns = [];
+
+        $explicit = $params['columns'] ?? [];
+        if (!is_array($explicit)) {
+            $explicit = [$explicit];
+        }
+
+        $merged = array_merge($cached, $explicit);
+
+        if ($merged === []) {
+            unset($params['columns']);
+            return $params;
+        }
+
+        $params['columns'] = array_values(array_unique($merged, SORT_REGULAR));
+        return $params;
     }
 
     private function saveEntitySnapshot(mixed $id): void

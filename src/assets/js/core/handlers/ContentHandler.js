@@ -1,5 +1,6 @@
 import AjaxHandler from "js/core/utils/AjaxHandler";
 import BaseHandler from "./BaseHandler";
+import { resolveTokenSource } from "js/core/csrf/TokenSource";
 
 export default class ContentHandler extends BaseHandler {
   constructor(options = {}) {
@@ -43,55 +44,58 @@ export default class ContentHandler extends BaseHandler {
     // ...any other async init steps ContentHandler needs
     return this;
   }
+
   async request(url, method = "GET", data = null, context = {}) {
-    if (this._isProcessing) {
+    const isRetry = (context.retryCount ?? 0) > 0;
+
+    if (this._isProcessing && !isRetry) {
       this.logger.debug("Already processing a request, skipping");
       return null;
     }
 
-    this._isProcessing = true;
+    if (!isRetry) this._isProcessing = true;
 
     try {
       this.logger.debug(`Making ${method} request to ${url}`, { data, context });
 
-      // ✅ Get CSRF token and form name from form if available
-      let requestData = data || {};
-      if (context.form) {
-        const tokenInput = context.form.querySelector('input[name="csrfToken"]');
-        if (tokenInput) {
-          requestData.csrfToken = tokenInput.value;
-        }
+      const tokenSource = context.tokenSource ?? resolveTokenSource(context.form) ?? null;
 
-        const formNameInput = context.form.querySelector('input[name="frm_name"]');
-        if (formNameInput) {
-          requestData.frm_name = formNameInput.value;
+      // Inject current token into plain-object payloads. FormData callers
+      // are responsible for their own csrfToken field (via buildPayload).
+      let requestData = data;
+      if (tokenSource && !(requestData instanceof FormData)) {
+        requestData = { ...(requestData || {}) };
+        if (requestData.csrfToken === undefined && tokenSource.token) {
+          requestData.csrfToken = tokenSource.token;
+        }
+        if (requestData.frm_name === undefined && tokenSource.name) {
+          requestData.frm_name = tokenSource.name;
         }
       }
 
-      const response = await this._makeRequest(url, method, requestData, context);
+      const response = await this._makeRequest(url, method, requestData, {
+        ...context,
+        tokenSource
+      });
 
-      // ✅ Process response with retry capability
       return await this.processResponse(response, {
         ...context,
-        form: context.form,
-        retryRequest: async (retryCount) => {
-          return this.request(url, method, data, {
+        tokenSource,
+        form: context.form ?? null,
+        retryRequest: async (nextRetryCount) =>
+          this.request(url, method, data, {
             ...context,
-            retryCount: retryCount
-          });
-        }
+            tokenSource,
+            retryCount: nextRetryCount
+          })
       });
     } catch (error) {
       this.logger.error(`Request failed:`, error);
       this._dispatchErrorEvent(error, context);
-
-      if (this.options.onError) {
-        this.options.onError(error, context);
-      }
-
+      this.options.onError?.(error, context);
       throw error;
     } finally {
-      this._isProcessing = false;
+      if (!isRetry) this._isProcessing = false;
     }
   }
 

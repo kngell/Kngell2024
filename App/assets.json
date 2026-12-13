@@ -5,7 +5,7 @@
   "js/backend/pages/products-save-main": "/public/assets/js/backend/pages/products-save-main.js",
   "js/backend/pages/warehouse-main": "/public/assets/js/backend/pages/warehouse-main.js",
   "js/backend/pages/stock-event-main": "/public/assets/js/backend/pages/stock-event-main.js",
-  "js/backend/pages/table-list": "/public/assets/js/backend/pages/table-list.js",
+  "js/backend/pages/table-list-main": "/public/assets/js/backend/pages/table-list-main.js",
   "js/backend/pages/hero-main": "/public/assets/js/backend/pages/hero-main.js",
   "js/backend/pages/footer-main": "/public/assets/js/backend/pages/footer-main.js",
   "js/backend/pages/content-block-main": "/public/assets/js/backend/pages/content-block-main.js",
@@ -35,6 +35,8 @@
   "sharedCustom": "/public/assets/js/commons/shared/custom.js",
   "backendVendor": "/public/assets/js/commons/backend/vendors.js",
   "backendCustom": "/public/assets/js/commons/backend/custom.js",
+  "librairy.css.map": "/public/assets/css/librairies/librairy.css.map",
+  "librairy.js.map": "/public/assets/js/librairies/librairy.js.map",
   "__entrypoints": {
     "js/frontend/main/main": {
       "js": [
@@ -91,19 +93,20 @@
         "/public/assets/runtime.js",
         "/public/assets/js/commons/shared/vendors.js",
         "/public/assets/js/commons/shared/custom.js",
+        "/public/assets/js/commons/backend/vendors.js",
         "/public/assets/js/commons/backend/custom.js",
         "/public/assets/js/backend/pages/stock-event-main.js"
       ],
       "css": []
     },
-    "js/backend/pages/table-list": {
+    "js/backend/pages/table-list-main": {
       "js": [
         "/public/assets/runtime.js",
         "/public/assets/js/commons/shared/vendors.js",
         "/public/assets/js/commons/shared/custom.js",
         "/public/assets/js/commons/backend/vendors.js",
         "/public/assets/js/commons/backend/custom.js",
-        "/public/assets/js/backend/pages/table-list.js"
+        "/public/assets/js/backend/pages/table-list-main.js"
       ],
       "css": []
     },

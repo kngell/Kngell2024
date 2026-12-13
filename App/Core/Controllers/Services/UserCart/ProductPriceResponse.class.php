@@ -7,66 +7,39 @@ class ProductPriceResponse extends AbstractBaseEntityResponse
     use EntityDisplayTrait;
     use ProductPriceTrait;
 
-    public function __construct(
-        array $image,
-        private readonly HtmlSectionPresentationService $presenter,
-        ?ProductCollection $product,
-        bool $isDefault = false,
-    ) {
-        parent::__construct($image, $product, $isDefault);
-    }
-
     public function getEntity(): ?ProductCollection
     {
-        return $this->entity;
+        /* @var ProductCollection|null */
+        return parent::getEntity();
     }
 
-    public function getName(): ?string
-    {
+    #[Override]
+    public function getPresentationData(
+        ?HtmlSectionPresentationService $presentation = null,
+    ): array {
         $entity = $this->getEntity();
-        if ($entity === null) {
-            return null;
-        }
-        return $this->presenter->showField($this->getEntity(), 'name') ?? null;
+
+        return array_merge(
+            $this->getPriceData(),
+            [
+                'productId' => $entity?->getId(),
+                'name' => $entity !== null ? $this->show($entity, 'name') : null,
+                'slug' => $entity !== null ? $this->show($entity, 'slug') : null,
+                'sku' => $entity !== null ? $this->show($entity, 'sku') : null,
+                'imageUrl' => $this->getImageUrl(),
+                'weight' => $entity !== null ? $this->show($entity, 'product_weight') : null,
+                'isDefault' => $this->isDefault(),
+            ],
+        );
     }
 
     public function getImageUrl(): ?string
     {
         $img = $this->getEntity()?->getMainImage();
-        if ($img === null) {
-            $imgArr = $this->getImage();
-            $img = $imgArr['fallback']['src'] ?? null;
+        if ($img !== null) {
+            return $img;
         }
-        return $img;
-    }
 
-    public function getSlug(): ?string
-    {
-        return $this->presenter->showField($this->getEntity(), 'slug') ?? null;
-    }
-
-    public function getWeight(): ?string
-    {
-        return $this->presenter->showField($this->getEntity(), 'product_weight');
-    }
-
-    public function getSku(): ?string
-    {
-        return $this->presenter->showField($this->getEntity(), 'sku') ?? null;
-    }
-
-    public function toArray(): array
-    {
-        return array_merge(
-            $this->getPriceData(),
-            [
-                'productId' => $this->getEntity()?->getId(),
-                'name' => $this->getName(),
-                'slug' => $this->getSlug(),
-                'sku' => $this->getSku(),
-                'imageUrl' => $this->getImageUrl(),
-                'isDefault' => $this->isDefault(),
-            ],
-        );
+        return $this->image['fallback']['src'] ?? null;
     }
 }

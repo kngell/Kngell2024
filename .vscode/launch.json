@@ -7,56 +7,6 @@
       "request": "launch",
       "port": 9003
     },
-    
-    
-    {
-      "name": "Listen for Xdebug",
-      "type": "php",
-      "request": "launch",
-      "port": 9003
-    },
-    {
-      "name": "Listen for Xdebug",
-      "type": "php",
-      "request": "launch",
-      "port": 9003
-    },
-    {
-      "name": "Listen for Xdebug",
-      "type": "php",
-      "request": "launch",
-      "port": 9003
-    },
-    {
-      "name": "Listen for Xdebug",
-      "type": "php",
-      "request": "launch",
-      "port": 9003
-    },
-    {
-      "name": "Listen for Xdebug",
-      "type": "php",
-      "request": "launch",
-      "port": 9003
-    },
-    {
-      "name": "Listen for Xdebug",
-      "type": "php",
-      "request": "launch",
-      "port": 9003
-    },
-    {
-      "name": "Xdebug Cloud",
-      "type": "php",
-      "request": "launch",
-      "xdebugCloudToken": ""
-    },
-    {
-      "name": "Listen for Xdebug",
-      "type": "php",
-      "request": "launch",
-      "port": 9003
-    },
     {
       "name": "Launch currently open script",
       "type": "php",
@@ -81,12 +31,56 @@
         "localhost:0"
       ],
       "program": "",
-      "cwd": "${workspaceRoot}",
+      "cwd": "${workspaceFolder}",
       "port": 9003,
       "serverReadyAction": {
         "pattern": "Development Server \\(http://localhost:([0-9]+)\\) started",
         "uriFormat": "http://localhost:%s",
         "action": "openExternally"
+      }
+    },
+    {
+      "name": "Debug Webpack (Chrome)",
+      "type": "pwa-chrome",
+      "request": "launch",
+      "url": "https://localhost:3003",
+      "webRoot": "${workspaceFolder}",
+      "sourceMaps": true,
+      "runtimeArgs": ["--ignore-certificate-errors", "--allow-insecure-localhost"],
+      "sourceMapPathOverrides": {
+        "webpack://kngell-ecom/./src/*": "${workspaceFolder}/src/*",
+        "webpack:///*": "*"
+      },
+      "skipFiles": ["<node_internals>/**", "**/node_modules/**"]
+    },
+    // Start Chrome first, then attach:
+    // google-chrome --remote-debugging-port=9222 --user-data-dir=/tmp/chrome-debug --ignore-certificate-errors --allow-insecure-localhost https://localhost:3003
+    {
+      "name": "Attach to Chrome (port 9222)",
+      "type": "pwa-chrome",
+      "request": "attach",
+      // "preLaunchTask": "Start debug Chrome",
+      "port": 9222,
+      "browserAttachLocation": "ui",
+      "urlFilter": "https://localhost:3003/*",
+      "webRoot": "${workspaceFolder}",
+      "sourceMaps": true,
+      "sourceMapPathOverrides": {
+        "webpack://kngell-ecom/./src/*": "${workspaceFolder}/src/*",
+        "webpack:///*": "*"
+      },
+      "skipFiles": ["<node_internals>/**", "**/node_modules/**"]
+    },
+    {
+      "type": "pwa-chrome",
+      "request": "attach",
+      "name": "Attach to Windows Chrome",
+      "port": 9222,
+      "webRoot": "${workspaceFolder}",
+      "sourceMaps": true,
+      "sourceMapPathOverrides": {
+        "webpack://kngell-ecom/./src/*": "${workspaceFolder}/src/*",
+        "webpack:///*": "*"
       }
     }
   ]

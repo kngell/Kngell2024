@@ -31,7 +31,8 @@ export default class ValidatorFactory {
         "lte",
         "gte",
         "unique_in_array",
-        "required_checked" // ⬅️ ADD THIS LINE
+        "required_checked",
+        "date_after_or_equal"
       ].includes(ruleName);
 
       logger.debug(`Needs context: ${needsContext} for ${ruleName}`);

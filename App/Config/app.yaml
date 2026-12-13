@@ -134,9 +134,18 @@ validation:
 
     # Type validators
     url: "%s must be a valid URL."
-    date: "%s must be a valid date."
-    datetime: "%s must be a valid date and time."
-    time: "%s must be a valid time."
+    datetime_format: "%s must be a valid date and time."
+    time_format: "%s must be a valid time."
+    date_after: "%s must be after %s."
+    date_after_or_equal: "%s must be on or after %s."
+    date_format: "%s must be a valid date."
+    future_date:
+      not_allowed: "%s cannot be in the future."
+      required: "%s must be in the future."
+      default: "%s has an invalid future-date policy."
+    back_dating:
+      default: "%s cannot be more than %s days in the past."
+      zero: "%s cannot be in the past."
 
     # File validators
     file: "%s must be a file."
@@ -280,6 +289,11 @@ validation:
       required_if: "%s est requis lorsque %s est présent."
       file_size: "%s dépasse la taille maximale de fichier (%s)"
       mimes: "Le fichier '%s' a une extension invalide '%s'. Autorisé: %s."
+      date_format: "%s doit être une date valide."
+      future_date.not_allowed: "%s ne peut pas être dans le futur."
+      future_date.required: "%s doit être dans le futur."
+      back_dating.default: "%s ne peut pas remonter à plus de %s jours."
+      back_dating.zero: "%s ne peut pas être dans le passé."
     es:
       required: "%s es requerido."
       min: "%s debe tener al menos %s caracteres."
@@ -296,6 +310,11 @@ validation:
       required_if: "%s es requerido cuando %s está presente."
       file_size: "%s excede el tamaño máximo de archivo (%s)"
       mimes: "El archivo '%s' tiene una extensión inválida '%s'. Permitido: %s."
+      date_format: "%s debe ser una fecha válida."
+      future_date.not_allowed: "%s no puede estar en el futuro."
+      future_date.required: "%s debe estar en el futuro."
+      back_dating.default: "%s no puede retroceder más de %s días."
+      back_dating.zero: "%s no puede estar en el pasado."
 # CACHE CONFIGURATIONS
 #================================
 #================================

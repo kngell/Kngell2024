@@ -22,7 +22,74 @@ class CartesianHydrator
         $groupedRows = $this->groupRowsByPrimaryKey($rows, $prefixedPk);
         $idRows = reset($groupedRows);
 
+        return $this->hydrateOneFromGroup($idRows, $entityClass, $tableAlias, $tableMap, $rootPrefix);
+    }
+
+    public function hydrateCollection(array $rows, string $entityClass, array $tableAlias, array $tableMap): array
+    {
+        if (empty($rows)) {
+            return [];
+        }
+
+        $primaryKeyField = $this->entityFactory->getPrimaryKeyField($entityClass);
+        if (!$primaryKeyField) {
+            return $this->hydrateSeparateEntities($rows, $entityClass, $tableAlias, $tableMap);
+        }
+
+        $prefixedPk = $this->getPrefixedFieldName($primaryKeyField, $rows[0], $tableAlias);
+        $rootPrefix = $this->getPrefixFromKey($prefixedPk);
+        $groupedRows = $this->groupRowsByPrimaryKey($rows, $prefixedPk);
+
+        $entities = [];
+        foreach ($groupedRows as $idRows) {
+            $entities[] = $this->hydrateOneFromGroup($idRows, $entityClass, $tableAlias, $tableMap, $rootPrefix);
+        }
+        return $entities;
+    }
+
+    public function hydrateSeparateEntities(array $rows, string $entityClass, array $tableAlias, array $tableMap): array
+    {
+        if (!ArrayUtils::isMultidimentional($rows)) {
+            $rows = [$rows];
+        }
+        $entities = [];
+        foreach ($rows as $row) {
+            $entities[] = $this->hydrateOneFromRow($row, $entityClass, $tableAlias, $tableMap);
+        }
+        return $entities;
+    }
+
+    /**
+     * Hydrate a single entity from a single flat row (no prefix segmentation,
+     * no grouping). Used for RETURNING results and for tables with no PK.
+     */
+    public function hydrateOneFromRow(array $row, string $entityClass, array $tableAlias, array $tableMap): Entity
+    {
         $entity = $this->entityFactory->create($entityClass, $tableAlias, $tableMap);
+
+        foreach ($row as $key => $value) {
+            $entity->__set($key, $value);
+        }
+
+        $entity->completeHydration();
+        $entity->track();
+        return $entity;
+    }
+
+    /**
+     * Hydrate a single entity from a group of cartesian rows that all share
+     * the same primary key. Each row contributes its prefixed fields; rows
+     * within the group are merged (prepareRowHydration between them).
+     */
+    private function hydrateOneFromGroup(
+        array $idRows,
+        string $entityClass,
+        array $tableAlias,
+        array $tableMap,
+        string $rootPrefix,
+    ): Entity {
+        $entity = $this->entityFactory->create($entityClass, $tableAlias, $tableMap);
+
         foreach ($idRows as $index => $row) {
             if ($index > 0) {
                 $entity->prepareRowHydration();
@@ -47,70 +114,6 @@ class CartesianHydrator
         $entity->completeHydration();
         $entity->track();
         return $entity;
-    }
-
-    public function hydrateCollection(array $rows, string $entityClass, array $tableAlias, array $tableMap): array
-    {
-        $entities = [];
-
-        if (empty($rows)) {
-            return $entities;
-        }
-
-        $primaryKeyField = $this->entityFactory->getPrimaryKeyField($entityClass);
-
-        if (!$primaryKeyField) {
-            return $this->hydrateSeparateEntities($rows, $entityClass, $tableAlias, $tableMap);
-        }
-
-        $prefixedPk = $this->getPrefixedFieldName($primaryKeyField, $rows[0], $tableAlias);
-        $rootPrefix = $this->getPrefixFromKey($prefixedPk);
-        $groupedRows = $this->groupRowsByPrimaryKey($rows, $prefixedPk);
-
-        foreach ($groupedRows as $idRows) {
-            $entity = $this->entityFactory->create($entityClass, $tableAlias, $tableMap);
-
-            foreach ($idRows as $index => $row) {
-                if ($index > 0) {
-                    $entity->prepareRowHydration();
-                }
-                $segmentedRow = $this->segmentRowByPrefix($row, $rootPrefix);
-                $rowKeys = array_keys($row);
-                foreach ($segmentedRow as $prefix => $packet) {
-                    if (!$packet['is_root']) {
-                        $pkKey = $this->findPrefixedPrimaryKey($rowKeys, $prefix);
-                        if ($pkKey !== null && ($row[$pkKey] ?? null) === null) {
-                            continue;
-                        }
-                    }
-
-                    foreach ($packet['data'] as $key => $value) {
-                        $entity->__set($key, $value);
-                    }
-                }
-            }
-
-            $entity->completeHydration();
-            $entity->track();
-            $entities[] = $entity;
-        }
-
-        return $entities;
-    }
-
-    private function hydrateSeparateEntities(array $rows, string $entityClass, array $tableAlias, array $tableMap): array
-    {
-        $entities = [];
-        foreach ($rows as $row) {
-            $entity = $this->entityFactory->create($entityClass, $tableAlias, $tableMap);
-            foreach ($row as $key => $value) {
-                $entity->__set($key, $value);
-            }
-            $entity->completeHydration();
-            $entity->track();
-            $entities[] = $entity;
-        }
-        return $entities;
     }
 
     private function groupRowsByPrimaryKey(array $rows, string $primaryKeyField): array

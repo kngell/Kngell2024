@@ -32,7 +32,7 @@ export default class RowValueAccessor {
   /**
    *
    * @param {HTMLElement} row
-   * @param {object} values - key/value map (plus optional `<key>_label` for display text)
+   * @param {object} values
    */
   write(row, values) {
     this.logger.debug("Writing values", { values });

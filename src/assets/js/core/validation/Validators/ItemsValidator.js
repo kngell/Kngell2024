@@ -4,157 +4,149 @@ import BrowserLogger from "js/core/utils/BrowserLogger";
 
 const logger = new BrowserLogger("ItemsValidator");
 
+/** Metadata / schema keys never dispatched as leaf validators. */
+const META = new Set(["display", "message", "custom_message", "type"]);
+
+/**
+ * Unwrap a rule entry that may be either a scalar value, or the metadata
+ * object shape `{ ruleValue, message? }` (or legacy `custom_message`).
+ */
+function unwrapRuleValue(raw) {
+  if (
+    raw !== null &&
+    typeof raw === "object" &&
+    !Array.isArray(raw) &&
+    Object.prototype.hasOwnProperty.call(raw, "ruleValue")
+  ) {
+    const message =
+      typeof raw.message === "string"
+        ? raw.message
+        : typeof raw.custom_message === "string"
+          ? raw.custom_message
+          : null;
+    return { ruleValue: raw.ruleValue, message };
+  }
+  return { ruleValue: raw, message: null };
+}
+
 export default class ItemsValidator extends BaseValidator {
   constructor(errorParams, display, value, ruleValue = null, formData = {}) {
-    super(errorParams, display, value, ruleValue);
+    super(errorParams, display, value, ruleValue, formData);
     this.parentFieldName = errorParams.fieldName || display;
   }
+
   validate(formData = {}) {
-    if (this.value === null || typeof this.value !== "object") {
-      return null; // not a container — nothing to iterate
-    }
+    if (formData && Object.keys(formData).length > 0) this.formData = formData;
+
+    if (this.value === null || typeof this.value !== "object") return null;
 
     const itemsRule = this.ruleValue;
-    if (!itemsRule || itemsRule.type !== "object" || !itemsRule.rules) {
-      return null;
-    }
+    if (!itemsRule || itemsRule.type !== "object" || !itemsRule.rules) return null;
 
-    // Iterate the container's entries. Arrays → elements by index.
-    // Objects → keyed entries (numeric indices AND named UI slots like
-    // a draft "add" row). Both kinds of entries are validated against the
-    // same item rules; the shape of the container is not this validator's
-    // concern.
     const entries = Array.isArray(this.value)
       ? this.value.map((item, index) => [index, item])
       : Object.entries(this.value);
-
-    let firstError = null;
-
     for (const [key, item] of entries) {
       if (!item || typeof item !== "object") continue;
-
-      const itemError = this.validateItem(item, key, itemsRule.rules, formData);
-      if (itemError) {
-        firstError = itemError;
-        break;
-      }
+      const itemError = this.validateItem(item, key, itemsRule.rules);
+      if (itemError) return itemError;
     }
-
-    return firstError;
+    return null;
   }
 
-  // validate(formData = {}) {
-  //   if (!Array.isArray(this.value)) return null;
-
-  //   const itemsRule = this.ruleValue;
-  //   if (!itemsRule || itemsRule.type !== "object" || !itemsRule.rules) {
-  //     return null;
-  //   }
-
-  //   let firstError = null;
-
-  //   this.value.forEach((item, index) => {
-  //     const itemError = this.validateItem(item, index, itemsRule.rules, formData);
-  //     if (itemError && !firstError) {
-  //       firstError = itemError;
-  //     }
-  //   });
-
-  //   return firstError;
-  // }
-  validateItem(item, index, itemRules, formData) {
+  validateItem(item, index, itemRules) {
     for (const [field, fieldRules] of Object.entries(itemRules)) {
+      if (!fieldRules || typeof fieldRules !== "object") continue;
+      if (META.has(field)) continue;
+
       const fieldValue = item[field];
       const fullFieldName = `${this.getParentFieldName()}[${index}][${field}]`;
       const display = fieldRules.display || this.formatDisplayName(field);
 
-      if (fieldRules.array && fieldRules.items) {
-        const nestedValidator = new ItemsValidator(
-          { ...this.errorParams, fieldName: fullFieldName },
-          display,
-          fieldValue,
-          fieldRules.items,
-          formData
-        );
-        nestedValidator.setParentFieldName(fullFieldName);
-        const nestedError = nestedValidator.validate(formData);
-        if (nestedError) return nestedError;
-      } else {
-        // ✅ We pass fullFieldName into validateFieldRules
-        const fieldError = this.validateFieldRules(
-          fieldValue,
-          fieldRules,
-          display,
-          formData,
-          fullFieldName
-        );
-        if (fieldError) {
-          return {
-            ...fieldError,
-            fieldPath: fullFieldName, // Critical for UI highlighting
-            displayName: display
-          };
-        }
+      const fieldError = this.validateFieldRules(fieldValue, fieldRules, display, fullFieldName);
+      if (fieldError) {
+        return {
+          ...fieldError,
+          fieldPath: fullFieldName,
+          displayName: display
+        };
       }
     }
     return null;
   }
 
-  // 1. Update the signature to accept 'fieldPath'
-  validateFieldRules(value, rules, display, formData, fieldPath) {
+  validateFieldRules(value, rules, display, fieldPath) {
+    // Dispatch `required` first so it wins over `required_if` regardless of key order.
     if (rules.required !== undefined) {
-      const requiredValidator = ValidatorFactory.createValidator(
+      const { ruleValue, message } = unwrapRuleValue(rules.required);
+      const v = ValidatorFactory.createValidator(
         "required",
-        { ...this.errorParams, displayName: display, fieldPath: fieldPath }, // Use passed path
+        {
+          ...this.errorParams,
+          fieldName: fieldPath,
+          displayName: display,
+          fieldPath,
+          message: message ?? this.errorParams.message
+        },
         display,
         value,
-        rules.required,
-        formData
+        ruleValue,
+        this.formData
       );
-
-      if (requiredValidator) {
-        const error = requiredValidator.validate(formData);
-        if (error) return error;
-      }
+      const error = v?.validate(this.formData);
+      if (error) return error;
     }
 
-    // Check other rules
-    for (const [ruleName, ruleValue] of Object.entries(rules)) {
-      logger.debug(`🔍 Validating field ${fieldPath} with rules:`, Object.keys(rules));
-      if (
-        ruleName === "display" ||
-        ruleName === "array" ||
-        ruleName === "items" ||
-        ruleName === "required"
-      )
-        continue;
+    for (const [ruleName, rawRuleValue] of Object.entries(rules)) {
+      if (META.has(ruleName)) continue;
+      if (ruleName === "required") continue;
 
-      logger.debug(`  → Creating ${ruleName} validator with ruleValue:`, ruleValue);
+      // Nested-array schema on a leaf field → recurse via ItemsValidator
+      if (ruleName === "items") {
+        const { ruleValue, message } = unwrapRuleValue(rawRuleValue);
+        const nested = new ItemsValidator(
+          {
+            ...this.errorParams,
+            fieldName: fieldPath,
+            fieldPath,
+            message: message ?? this.errorParams.message
+          },
+          display,
+          value,
+          ruleValue,
+          this.formData
+        );
+        nested.setParentFieldName(fieldPath);
+        const nestedError = nested.validate(this.formData);
+        if (nestedError) return nestedError;
+        continue;
+      }
+
+      const { ruleValue, message } = unwrapRuleValue(rawRuleValue);
 
       const validator = ValidatorFactory.createValidator(
         ruleName,
-        { ...this.errorParams, displayName: display, fieldPath: fieldPath },
+        {
+          ...this.errorParams,
+          fieldName: fieldPath,
+          displayName: display,
+          fieldPath,
+          message: message ?? this.errorParams.message
+        },
         display,
         value,
-        ruleName === "items" ? rules[ruleName] : ruleValue,
-        formData
+        ruleValue,
+        this.formData
       );
 
-      if (validator) {
-        const error = validator.validate(formData);
-
-        logger.debug(`  ❌ ${ruleName} validation failed:`, error);
-        if (error) {
-          logger.debug(`  ❌ ${ruleName} validation failed:`, error);
-          return error;
-        } else {
-          logger.debug(`  ✅ ${ruleName} validation passed`);
-        }
-      } else {
-        logger.debug(`  ⚠️ No validator found for rule: ${ruleName}`);
+      if (!validator) {
+        logger.warn(`No validator registered for rule "${ruleName}" (field: ${fieldPath})`);
+        continue;
       }
-    }
 
+      const error = validator.validate(this.formData);
+      if (error) return error;
+    }
     return null;
   }
 

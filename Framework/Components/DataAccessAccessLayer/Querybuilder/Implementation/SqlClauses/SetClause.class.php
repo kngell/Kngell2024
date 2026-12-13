@@ -8,7 +8,7 @@ class SetClause extends SqlComponent implements RegularClauseComponentInterface,
 
     private bool $hasMultiple;
     private bool $hasSingle;
-    private ?QueryRulesInterface $setRule;
+    private ?QueryRulesInterface $setRule = null;
     private ?SqlOperator $operator = null;
     private ?BulkUpdateType $bulkUpdateType = null;
 
@@ -20,7 +20,7 @@ class SetClause extends SqlComponent implements RegularClauseComponentInterface,
         EntityManagerInterface $em,
         private null|string $sourceTable = null,
     ) {
-        parent::__construct(em:$em);
+        parent::__construct(em: $em);
         $this->method = $method;
         $this->setData = $setData;
         $this->hasMultiple = $hasMultiple;
@@ -71,27 +71,16 @@ class SetClause extends SqlComponent implements RegularClauseComponentInterface,
         return '';
     }
 
-    /**
-     * Check if this SET clause has multiple value pairs.
-     */
     public function hasMultiple(): bool
     {
         return $this->hasMultiple;
     }
 
-    /**
-     * Check if this SET clause has single value pair.
-     */
     public function hasSingle(): bool
     {
         return $this->hasSingle;
     }
 
-    /**
-     * @param null|BulkUpdateType $bulkUpdateType
-     *
-     * @return SetClause
-     */
     public function setBulkUpdateType(?BulkUpdateType $bulkUpdateType): SetClause
     {
         $this->bulkUpdateType = $bulkUpdateType;
@@ -100,17 +89,23 @@ class SetClause extends SqlComponent implements RegularClauseComponentInterface,
 
     private function initializeSetRule(): void
     {
-        if (!isset($this->conditionRule)) {
-            if ($this->joinContext !== null) {
-                $this->state->joinContext = $this->joinContext;
-            }
-            $registry = new SqlFactoryRegistry(
-                $this,
-                $this->em,
-                $this->state,
-            );
+        if (isset($this->setRule)) {
+            return;
+        }
 
-            $this->setRule = $registry->getRule($this->method, $this->setData);
+        if ($this->joinContext !== null) {
+            $this->state->joinContext = $this->joinContext;
+        }
+
+        $registry = new SqlFactoryRegistry(
+            $this,
+            $this->em,
+            $this->state,
+        );
+
+        $this->setRule = $registry->getRule($this->method, $this->setData);
+        if ($this->bulkUpdateType !== null && $this->setRule instanceof BulkSetRule) {
+            $this->setRule->setBulkUpdateType($this->bulkUpdateType);
         }
     }
 }

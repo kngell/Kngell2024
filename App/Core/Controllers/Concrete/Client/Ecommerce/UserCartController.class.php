@@ -303,24 +303,4 @@ class UserCartController extends Controller
             'count' => $this->cartService->itemCount(),
         ]);
     }
-
-    private function debugCacheStatus(string $label): void
-    {
-        $cache = $this->getHtmlCache();
-
-        // Check if the cache keys exist
-        $keys = [
-            'ShoppingCart_index',
-            'Ecommerce_index',
-        ];
-
-        foreach ($keys as $key) {
-            $fullKey = 'html_page_' . $key . '_*';
-            error_log("[Cache] $label - Checking pattern: $fullKey");
-
-            // Try to get the cache
-            $cached = $cache->getPage($key, []);
-            error_log("[Cache] $label - $key exists: " . ($cached ? 'YES' : 'NO'));
-        }
-    }
 }

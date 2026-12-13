@@ -8,7 +8,6 @@ final class ValidationMessageService
         private readonly array $validationConfig,
         private readonly ?SessionInterface $session = null,
     ) {
-        // Validate that we have the expected structure
         if (empty($this->validationConfig)) {
             throw new InvalidArgumentException('Validation configuration is empty');
         }
@@ -19,8 +18,10 @@ final class ValidationMessageService
         $locale = $this->getCurrentLocale();
         $messages = $this->validationConfig['messages'] ?? $this->getDefaultMessages();
         $message = $messages[$rule] ?? $messages['default'] ?? '%s is invalid.';
-
-        return $this->localizeMessage($message, $locale);
+        if (is_array($message)) {
+            $message = $message['default'] ?? '%s is invalid.';
+        }
+        return $this->localizeMessage((string) $message, $locale, $rule);
     }
 
     public function getHintClasses(): array
@@ -36,7 +37,6 @@ final class ValidationMessageService
     public function formatMessage(string $rule, array $params): string
     {
         $message = $this->getMessage($rule);
-
         foreach ($params as $key => $value) {
             if (is_int($key)) {
                 $message = preg_replace('/%[sdf]/', (string) $value, $message, 1);
@@ -44,7 +44,6 @@ final class ValidationMessageService
                 $message = str_replace("{{$key}}", (string) $value, $message);
             }
         }
-
         return $message;
     }
 
@@ -54,9 +53,6 @@ final class ValidationMessageService
     }
 
     /**
-     * @param string $ruleName
-     * @param mixed  $ruleValue
-     *
      * @return array{ruleValue: mixed, message: string}
      */
     public function resolveRuleMessage(string $ruleName, mixed $ruleValue): array
@@ -65,25 +61,23 @@ final class ValidationMessageService
         $messageKey = RuleMetaKey::MESSAGE->value;
         $customKey = RuleMetaKey::CUSTOM_MESSAGE->value;
 
-        // Scalar input → wrap with the default message.
+        // Scalar input → wrap with resolved message.
         if (!is_array($ruleValue) || !array_key_exists($ruleValueKey, $ruleValue)) {
             return [
                 $ruleValueKey => $ruleValue,
-                $messageKey => $this->getMessage($ruleName),
+                $messageKey => $this->getRuleMessage($ruleName, $this->deriveMode($ruleName, $ruleValue)),
             ];
         }
 
         // Object input → unwrap and resolve.
-        $resolved = [
-            $ruleValueKey => $ruleValue[$ruleValueKey],
-        ];
-
+        $resolved = [$ruleValueKey => $ruleValue[$ruleValueKey]];
         $override = $ruleValue[$customKey] ?? null;
+        $innerValue = $ruleValue[$ruleValueKey];
+
         $resolved[$messageKey] = is_string($override) && $override !== ''
             ? $override
-            : $this->getMessage($ruleName);
+            : $this->getRuleMessage($ruleName, $this->deriveMode($ruleName, $innerValue));
 
-        // Carry other metadata through unchanged.
         foreach (RuleMetaKey::cases() as $metaKey) {
             if (
                 $metaKey === RuleMetaKey::RULE_VALUE
@@ -96,13 +90,44 @@ final class ValidationMessageService
                 $resolved[$metaKey->value] = $ruleValue[$metaKey->value];
             }
         }
-
         return $resolved;
     }
 
     public function getConfig(): array
     {
         return $this->validationConfig;
+    }
+
+    private function getRuleMessage(string $rule, ?string $mode = null): string
+    {
+        $locale = $this->getCurrentLocale();
+        $messages = $this->validationConfig['messages'] ?? $this->getDefaultMessages();
+        $entry = $messages[$rule] ?? null;
+        $compositeKey = $mode !== null ? "{$rule}.{$mode}" : $rule;
+
+        if (is_string($entry)) {
+            return $this->localizeMessage($entry, $locale, $compositeKey);
+        }
+        if (is_array($entry)) {
+            if ($mode !== null && isset($entry[$mode]) && is_string($entry[$mode])) {
+                return $this->localizeMessage($entry[$mode], $locale, $compositeKey);
+            }
+            if (isset($entry['default']) && is_string($entry['default'])) {
+                return $this->localizeMessage($entry['default'], $locale, "{$rule}.default");
+            }
+        }
+        return $this->localizeMessage('%s is invalid.', $locale, 'default');
+    }
+
+    private function deriveMode(string $ruleName, mixed $value): ?string
+    {
+        if ($ruleName === 'back_dating' && is_int($value) && $value === 0) {
+            return 'zero';
+        }
+        if ($ruleName === 'future_date' && is_string($value)) {
+            return $value;
+        }
+        return null;
     }
 
     private function getCurrentLocale(): string
@@ -130,30 +155,61 @@ final class ValidationMessageService
             'password_match' => 'Passwords do not match.',
             'email' => '%s must be a valid email address.',
             'url' => '%s must be a valid URL.',
-            'date' => '%s must be a valid date.',
+            'date_format' => '%s must be a valid date.',
+            'future_date' => [
+                'not_allowed' => '%s cannot be in the future.',
+                'required' => '%s must be in the future.',
+                'default' => '%s has an invalid future-date policy.',
+            ],
+            'back_dating' => [
+                'default' => '%s cannot be more than %s days in the past.',
+                'zero' => '%s cannot be in the past.',
+            ],
             'boolean' => '%s must be true or false.',
             'default' => '%s is invalid.',
         ];
     }
 
-    private static function localizeMessage(string $message, string $locale): string
+    private function localizeMessage(string $message, string $locale, ?string $key = null): string
     {
-        // Simple localization - you can extend this with translation files
         $translations = [
             'fr' => [
-                '%s is required.' => '%s est requis.',
-                '%s must be at least %s characters.' => '%s doit avoir au moins %s caractères.',
-                '%s must be at most %s characters.' => '%s doit avoir au maximum %s caractères.',
-                '%s format is invalid.' => 'Le format de %s est invalide.',
-                // Add more translations as needed
+                'required' => '%s est requis.',
+                'min' => '%s doit avoir au moins %s caractères.',
+                'max' => '%s doit avoir au maximum %s caractères.',
+                'pattern' => '%s a un format invalide.',
+                'date_format' => '%s doit être une date valide.',
+                'future_date.not_allowed' => '%s ne peut pas être dans le futur.',
+                'future_date.required' => '%s doit être dans le futur.',
+                'future_date.default' => '%s a une politique de date future invalide.',
+                'back_dating.default' => '%s ne peut pas remonter à plus de %s jours.',
+                'back_dating.zero' => '%s ne peut pas être dans le passé.',
+                'date_after' => '%s doit être après %s.',
+                'date_after_or_equal' => '%s doit être égal ou après %s.',
+                'default' => '%s est invalide.',
             ],
             'es' => [
-                '%s is required.' => '%s es requerido.',
-                '%s must be at least %s characters.' => '%s debe tener al menos %s caracteres.',
-                // Add more translations as needed
+                'required' => '%s es requerido.',
+                'min' => '%s debe tener al menos %s caracteres.',
+                'max' => '%s debe tener como máximo %s caracteres.',
+                'pattern' => '%s tiene un formato inválido.',
+                'date_format' => '%s debe ser una fecha válida.',
+                'future_date.not_allowed' => '%s no puede estar en el futuro.',
+                'future_date.required' => '%s debe estar en el futuro.',
+                'future_date.default' => '%s tiene una política de fecha futura inválida.',
+                'back_dating.default' => '%s no puede retroceder más de %s días.',
+                'back_dating.zero' => '%s no puede estar en el pasado.',
+                'date_after' => '%s debe ser después de %s.',
+                'date_after_or_equal' => '%s debe ser igual o después de %s.',
+                'default' => '%s es inválido.',
             ],
         ];
 
-        return $translations[$locale][$message] ?? $message;
+        // 1. Prefer composite/rule key.
+        if ($key !== null && isset($translations[$locale][$key])) {
+            return $translations[$locale][$key];
+        }
+        // 2. Fall back to English (the message was already resolved in English).
+        return $message;
     }
 }

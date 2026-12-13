@@ -79,6 +79,9 @@ CREATE TABLE
 
 ALTER TABLE product ADD INDEX idx_product_deleted_at (deleted_at);
 
+ALTER TABLE product
+ADD COLUMN tracking_mode ENUM ('none', 'lot', 'serial') NOT NULL DEFAULT 'lot' AFTER is_track_stock;
+
 CREATE INDEX idx_regional_price_lookup ON product_regional_price (product_id, region_code, is_active, base_price);
 
 -- product_variation

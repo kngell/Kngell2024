@@ -8,4 +8,5 @@ enum FeedbackOperation: string
     case UPDATE = 'update';
     case DELETE = 'delete';
     case SKIP = 'skip';
+    case ARCHIVE = 'archive';
 }

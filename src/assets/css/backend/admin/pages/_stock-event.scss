@@ -178,3 +178,56 @@ $stock-form-gap: 1.6rem;
     @include page-footer();
   }
 }
+
+.movements-impact-summary {
+  margin-bottom: 1.5rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--border-color, #e0e0e0);
+  border-radius: 8px;
+  background: var(--surface-color, #fafafa);
+}
+
+.movements-impact-summary__title {
+  margin: 0 0 0.75rem 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.movements-impact-summary__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.movements-impact-summary__item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.35rem 0;
+  font-size: 0.9rem;
+}
+
+.movements-impact-summary__product {
+  flex: 1;
+  font-weight: 500;
+}
+
+.movements-impact-summary__transition {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary, #666);
+}
+
+.movements-impact-summary__delta {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--color-success, #22a06b);
+  min-width: 4rem;
+  text-align: right;
+}
+
+.movements-impact-summary__disclaimer {
+  margin: 0.75rem 0 0 0;
+  font-size: 0.8rem;
+  color: var(--text-muted, #999);
+  font-style: italic;
+}

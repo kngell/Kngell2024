@@ -39,15 +39,15 @@ final class ButtonConfig
         if (empty($this->ariaLabel) && !empty($this->label)) {
             $this->ariaLabel = $this->label;
         }
-        if ($this->iconOnly && empty($this->ariaLabel)) {
-            throw new InvalidArgumentException('Icon-only buttons must have an aria label');
-        }
+        // if ($this->iconOnly && empty($this->ariaLabel)) {
+        //     throw new InvalidArgumentException('Icon-only buttons must have an aria label');
+        // }
     }
 
     public function setIcon(IconConfig|string $icon, string $position = self::ICON_POSITION_LEFT): self
     {
         if (is_string($icon)) {
-            $icon = IconConfig::create($icon, $this->ariaLabel ?: $this->label);
+            $icon = IconConfig::create($icon);
         }
 
         $this->iconConfig = $icon;
@@ -206,7 +206,7 @@ final class ButtonConfig
             size: $size,
             style: $style,
             ariaLabel: $ariaLabel ?: ($label ?: $icon),
-            iconConfig: IconConfig::create($icon, $ariaLabel ?: ($label ?: $icon)),
+            iconConfig: IconConfig::create($icon),
             iconPosition: $iconPosition,
         );
     }
@@ -224,7 +224,7 @@ final class ButtonConfig
             size: $size,
             style: $style,
             ariaLabel: $ariaLabel,
-            iconConfig: IconConfig::create($icon, $ariaLabel),
+            iconConfig: IconConfig::create($icon),
             iconOnly: true,
         );
     }

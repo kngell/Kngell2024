@@ -11,23 +11,16 @@ class DataQueryRuleFactory extends AbstractRulesFactory implements RuleFactoryIn
 
     public function create(string $method, mixed $data, ?string $customAlias): QueryRulesInterface
     {
-        $methodKey = strtolower($method);
-        if (SqlBuilderMethodRegistry::isValidMethod($methodKey) && SqlBuilderMethodRegistry::isOnMethod($methodKey)) {
-            return $this->createOnRules($method, $data, $customAlias);
-        }
+        if (SqlBuilderMethodRegistry::isValidMethod($method)) {
+            if (SqlBuilderMethodRegistry::isOnMethod($method)) {
+                return $this->createOnRules($method, $data, $customAlias);
+            }
 
-        // First, check if it's an ON method using the registry
-        // if ($this->isOnMethod($methodKey)) {
-        //     return $this->createOnRules($method, $data);
-        // }
+            $clause = SqlBuilderMethodRegistry::getClauseContext($method);
 
-        // Use the registry to get clause context
-        if (SqlBuilderMethodRegistry::isValidMethod($methodKey)) {
-            $clause = SqlBuilderMethodRegistry::getClauseContext($methodKey);
             return $this->createFromClause($clause, $method, $data, $customAlias);
         }
 
-        // Fallback for methods not in registry
         return $this->createFromMethodName($method, $data, $customAlias);
     }
 
@@ -36,38 +29,16 @@ class DataQueryRuleFactory extends AbstractRulesFactory implements RuleFactoryIn
         if (method_exists($rule, 'initialize')) {
             $rule->initialize($this->state);
         }
+
         return $rule;
-    }
-
-    /**
-     * Check if method is an ON clause method.
-     */
-    private function isOnMethod(string $method): bool
-    {
-        // Check registry first
-        if (SqlBuilderMethodRegistry::isValidMethod($method)) {
-            // $this->component->getContext()->isOnmethod();
-            $clause = SqlBuilderMethodRegistry::getClauseContext($method);
-            $link = SqlBuilderMethodRegistry::getLogicalLink($method);
-
-            // ON methods have SqlClause::FROM with SqlConditionLink::ON
-            return $clause === SqlClause::FROM &&
-                   $link === SqlConditionLink::ON;
-        }
-
-        // Also check common ON method patterns
-        return str_starts_with($method, 'on') ||
-               str_ends_with($method, 'on') ||
-               in_array($method, ['on', 'andon', 'oron', 'onclause']);
     }
 
     private function createOnRules(string $method, mixed $data, ?string $customAlias = null): QueryRulesInterface
     {
-        return match(true) {
-            in_array($method, ['FROM', 'INNER']) && ($this->component->getBulkUpdateType() !== null) =>
-                 $this->createBulkRowStrategy($method, $data),
+        return match (true) {
+            in_array(strtoupper($method), ['FROM', 'INNER'], true) && ($this->component->getBulkUpdateType() !== null) =>
+                $this->createBulkRowStrategy($method, $data),
 
-            // Regular ON clauses
             default => $this->initialize(new OnRule(
                 $data,
                 $this->em,
@@ -75,7 +46,7 @@ class DataQueryRuleFactory extends AbstractRulesFactory implements RuleFactoryIn
                 $this->state,
                 new ConditionNormalizer(),
                 $customAlias,
-            ))
+            )),
         };
     }
 
@@ -92,22 +63,20 @@ class DataQueryRuleFactory extends AbstractRulesFactory implements RuleFactoryIn
         return $this->initialize($bulkRow);
     }
 
-    private function createGroupByRules(string $method, mixed $data): QueryRulesInterface
+    private function createGroupByRules(string $method, mixed $data, ?string $customAlias = null): QueryRulesInterface
     {
         return $this->initialize(new GroupByRule(
             $data,
             $this->em,
             $method,
             $this->state,
+            $customAlias,
         ));
     }
 
-    /**
-     * Create rule based on SQL clause.
-     */
     private function createFromClause(SqlClause $clause, string $method, mixed $data, ?string $customAlias = null): QueryRulesInterface
     {
-        return match($clause) {
+        return match ($clause) {
             SqlClause::WHERE,
             SqlClause::HAVING => $this->initialize(new WhereRule(
                 $data,
@@ -142,18 +111,10 @@ class DataQueryRuleFactory extends AbstractRulesFactory implements RuleFactoryIn
                 $customAlias,
             )),
 
-            SqlClause::GROUP_BY => $this->initialize(new GroupByRule(
-                $data,
-                $this->em,
-                $method,
-                $this->state,
-                $customAlias,
-            )),
+            SqlClause::GROUP_BY => $this->createGroupByRules($method, $data, $customAlias),
 
-            // ON methods map to SqlClause::FROM but use OnRules
-            SqlClause::FROM => $this->handleFromClause($method, $data),
+            SqlClause::FROM => $this->handleFromClause($method, $data, $customAlias),
 
-            // Other clauses that don't need rules
             SqlClause::SELECT,
             SqlClause::INTO,
             SqlClause::VALUES => throw new LogicException(
@@ -166,40 +127,16 @@ class DataQueryRuleFactory extends AbstractRulesFactory implements RuleFactoryIn
         };
     }
 
-    private function handleFromClause(string $method, mixed $data): QueryRulesInterface
+    private function handleFromClause(string $method, mixed $data, ?string $customAlias = null): QueryRulesInterface
     {
-        $methodKey = strtolower($method);
-        // Check if this is an ON method
-        if (SqlBuilderMethodRegistry::isValidMethod($methodKey)) {
-            $link = SqlBuilderMethodRegistry::getLogicalLink($methodKey);
-
-            if ($link === SqlConditionLink::ON || SqlBuilderMethodRegistry::isFromMethod($methodKey) || SqlMethodCategory::isFromMethod($methodKey)) {
-                return $this->createOnRules($method, $data);
-            }
+        if (SqlBuilderMethodRegistry::isFromMethod($method) || SqlMethodCategory::isFromMethod($method)) {
+            return $this->createOnRules($method, $data, $customAlias);
         }
 
-        // Default for other FROM operations
         throw new LogicException(
             "FROM clause operation '{$method}' does not have a rule implementation",
         );
     }
-
-    // private function handleFromClause(string $method, mixed $data): QueryRulesInterface
-    // {
-    //     $methodKey = strtolower($method);
-
-    //     if (SqlBuilderMethodRegistry::isValidMethod($methodKey)) {
-    //         $link = SqlBuilderMethodRegistry::getLogicalLink($methodKey);
-
-    //         if ($link === SqlConditionLink::ON) {
-    //             return $this->createOnRules($method, $data);
-    //         }
-    //     }
-
-    //     throw new LogicException(
-    //         "FROM clause operation '{$method}' does not have a rule implementation",
-    //     );
-    // }
 
     private function createFromMethodName(string $method, mixed $data, ?string $customAlias = null): QueryRulesInterface
     {
@@ -217,7 +154,7 @@ class DataQueryRuleFactory extends AbstractRulesFactory implements RuleFactoryIn
         }
 
         if (str_starts_with($methodKey, 'having')) {
-            return $this->initialize(new WhereRule( // HAVING uses WhereRule
+            return $this->initialize(new WhereRule(
                 $data,
                 $this->em,
                 $method,
@@ -228,10 +165,11 @@ class DataQueryRuleFactory extends AbstractRulesFactory implements RuleFactoryIn
         }
 
         if (str_starts_with($methodKey, 'on')) {
-            return $this->createOnRules($method, $data);
+            return $this->createOnRules($method, $data, $customAlias);
         }
+
         if (str_starts_with($methodKey, 'groupby')) {
-            return $this->createGroupByRules($method, $data);
+            return $this->createGroupByRules($method, $data, $customAlias);
         }
 
         if ($methodKey === 'limit') {

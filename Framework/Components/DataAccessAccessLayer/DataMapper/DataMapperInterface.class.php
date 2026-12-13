@@ -36,6 +36,8 @@ interface DataMapperInterface
 
     public function getDriverName(): string;
 
+    public function getDatabaseName(): ?string;
+
     public function getServerVersion(): string;
 
     public function isMariaDB(): bool;

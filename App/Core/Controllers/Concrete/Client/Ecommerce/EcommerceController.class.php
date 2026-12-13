@@ -15,18 +15,18 @@ class EcommerceController extends Controller
     {
         $this->pageTitle('Ecommerce');
         $this->invalidateCacheIfFlagged(static::class, 'index');
-        return $this->cachePage(
-            function () {
-                $decoratedPage = $this->decorate(RegularPageDecorator::class, $this, [
-                    'factory' => $this->pageWrapperFactory,
-                ]);
-                $decoratedPage = $this->decorate(RegularPageDecorator::class, $decoratedPage, [
-                    'factory' => $this->indexFactory,
-                ]);
-                return $this->render('index', $decoratedPage->page());
-            },
-            ttl: 3600, // 1 hour
-        );
+        // return $this->cachePage(
+        //     function () {
+        $decoratedPage = $this->decorate(RegularPageDecorator::class, $this, [
+            'factory' => $this->pageWrapperFactory,
+        ]);
+        $decoratedPage = $this->decorate(RegularPageDecorator::class, $decoratedPage, [
+            'factory' => $this->indexFactory,
+        ]);
+        return $this->render('index', $decoratedPage->page());
+        //     },
+        //     ttl: 3600, // 1 hour
+        // );
     }
 
     public function shop(): string

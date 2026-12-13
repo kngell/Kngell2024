@@ -28,9 +28,7 @@ class JoinClause extends SqlQuery implements RegularClauseComponentInterface
         if (!$this->helper) {
             throw new RuntimeException('TablesAliasHelper not initialized');
         }
-        // if ($this->table === 'product_regional_price') {
-        //     $stop = true;
-        // }
+
         $parts = [];
         $query = $this->selectQuery;
         $innerSql = '';
@@ -81,15 +79,19 @@ class JoinClause extends SqlQuery implements RegularClauseComponentInterface
         $this->state->aliasCheck = $aliasCheck;
 
         $parts[] = $table . ' AS ' . $alias;
-
+        $initial = true;
         foreach ($this->children as $child) {
             $this->prepareChild($child);
-            if (method_exists($child, 'getLogicalLink')) {
-                $parts[] = $child->getLogicalLink();
+            $childSql = $child->build();
+            $this->mergeChildState($child);
+
+            if ($childSql === '') {
+                continue;
             }
 
-            $parts[] = $child->build();
-            $this->mergeChildState($child);
+            $parts[] = $this->getConnector($child, $initial);
+            $parts[] = $childSql;
+            $initial = false;
         }
 
         $this->query = implode(' ', $parts);
@@ -120,19 +122,24 @@ class JoinClause extends SqlQuery implements RegularClauseComponentInterface
         return str_replace('_', ' ', $joinType->value);
     }
 
-    /**
-     * @param null|StatementType $context
-     *
-     * @return JoinClause
-     */
-    public function setContext(?StatementType $context): JoinClause
-    {
-        $this->context = $context;
-        return $this;
-    }
-
     public function getContext(): null|StatementType
     {
         return $this->context;
+    }
+
+    private function getConnector(SqlComponent $child, bool $isFirstCondition = true): string
+    {
+        $rawLink = $child->getLogicalLink();
+        $connector = SqlConditionLink::tryFrom($rawLink);
+
+        if ($connector === null) {
+            throw new InvalidArgumentException(
+                sprintf('Invalid join condition link "%s" on %s.', get_debug_type($rawLink), $child::class),
+            );
+        }
+        if ($isFirstCondition) {
+            return $connector->asInitial()->value;
+        }
+        return $connector->asChained()->value;
     }
 }

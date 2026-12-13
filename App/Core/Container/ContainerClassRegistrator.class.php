@@ -70,6 +70,7 @@ final class ContainerClassRegistrator
 
     private function bindClasses(): array
     {
+        $app = $this->app;
         return [
             // ========================================
             // APP GLOBAL FEATURES
@@ -99,11 +100,14 @@ final class ContainerClassRegistrator
             // ========================================
             // CONFIGURATION LOADERS (request-scoped)
             // ========================================
-            DatabaseEnvironmentConfig::class => [
-                function () {
-                    return YamlFile::loadFile('database');
-                }, 'mysql',
-            ],
+            DatabaseEnvironmentConfig::class => (function () use ($app) {
+                $driver = $app->getEnvFile() === '.env.test' ? 'mysql_test' : 'mysql';
+
+                return [
+                    fn () => YamlFile::loadFile('database'),
+                    $driver,
+                ];
+            })(),
             ListenerProviderInterface::class => [
                 ListenerProvider::class,
                 YamlFile::loadFile('eventListener'),
@@ -349,6 +353,10 @@ final class ContainerClassRegistrator
             // 18. AUTHENTICATION
             // ========================================
             AuthService::class => AuthService::class,
+            // ========================================
+            // 19. SYSTEM
+            // ========================================
+            ClockInterface::class => SystemClock::class,
         ];
     }
 

@@ -31,8 +31,12 @@ class InsertStatement extends AbstractStatement
         if (!empty($restOfQuery)) {
             $parts[] = $restOfQuery;
         }
-
+        // $kf = $this->em->getEntityKeyField();
         $this->query = implode(' ', $parts);
+
+        if (!empty($this->map['returning']['fields'])) {
+            $this->query .= ' RETURNING ' . implode(', ', $this->map['returning']['fields']);
+        }
         return $this->query;
     }
 

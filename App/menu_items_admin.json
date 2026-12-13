@@ -51,8 +51,7 @@
       "Stock In (Receipt)": "/admin/stock-event-page/add/receipt",
       "Stock Sales": "/admin/stock-event-list/index/sale",
       "Stock Out (Sales)": "/admin/stock-event-page/add/sale",
-      "Transfers": "/admin/stock-event-list/index/transfer",
-      "Transfer": "/admin/stock-event-page/add/transfer",
+      "Transfers": "/admin/stock-event-page/add/transfer",
       "Adjustments": "/admin/stock-event-list/index/adjustment",
       "Adjustments (add)": "/admin/stock-event-page/add/adjustment",
       "Warehouse": {

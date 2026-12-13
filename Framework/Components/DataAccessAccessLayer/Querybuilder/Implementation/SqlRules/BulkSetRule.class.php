@@ -6,22 +6,74 @@ class BulkSetRule extends AbstractRules implements QueryRulesInterface
 {
     use ChangeDetectionTrait;
 
+    private ?BulkUpdateType $bulkUpdateType = null;
+
     public function __construct(
         EntityManagerInterface $em,
         string $method,
         QueryState $state,
         private array $setData,
+        private BulkRowFactory $bulkRowFactory,
         ?string $customAlias = null,
     ) {
         parent::__construct($em, $method, $customAlias, $state);
     }
 
+    public function setBulkUpdateType(?BulkUpdateType $bulkUpdateType): self
+    {
+        $this->bulkUpdateType = $bulkUpdateType;
+        return $this;
+    }
+
     public function getRule(array $data): string
+    {
+        if ($this->bulkUpdateType === BulkUpdateType::CASE_WHEN) {
+            return $this->buildCaseWhenSql($data);
+        }
+        return $this->buildCoalesceSql($data);
+    }
+
+    protected function normalize(array $arrayInput): array
+    {
+        if (ArrayUtils::isArrayList($arrayInput) || ArrayUtils::isObjectList($arrayInput)) {
+            return $arrayInput;
+        }
+        throw new InvalidParameterException('The row value data must be an array of values');
+    }
+
+    /**
+     * CASE_WHEN path: delegate to BulkRowFactory (single instantiation point
+     * for all bulk row strategies), then merge its state back into ours.
+     */
+    private function buildCaseWhenSql(array $data): string
+    {
+        $rule = $this->bulkRowFactory->create(
+            em: $this->em,
+            method: $this->method ?? 'set',
+            state: $this->state,
+            data: $data,
+            strategy: BulkUpdateType::CASE_WHEN,
+        );
+
+        if (!$rule instanceof QueryRulesInterface) {
+            return '';
+        }
+
+        $rule->initialize($this->state);
+        $sql = $rule->getRule($data);
+        $this->state = $this->state->merge($rule->getState());
+
+        return $sql;
+    }
+
+    /**
+     * Existing COALESCE path (derived / temp table). Body unchanged.
+     */
+    private function buildCoalesceSql(array $data): string
     {
         $setParts = [];
 
         $setData = $this->getConsolidateDataWithIds($data);
-
         $normalized = $this->normalize($setData);
 
         if (empty($normalized)) {
@@ -31,8 +83,6 @@ class BulkSetRule extends AbstractRules implements QueryRulesInterface
         $helper = $this->createTableHelper();
 
         $allColumns = [];
-        $emData = $this->em->getEntity();
-
         foreach ($normalized as $item) {
             foreach (array_keys($item) as $col) {
                 $allColumns[$col] = true;
@@ -50,15 +100,6 @@ class BulkSetRule extends AbstractRules implements QueryRulesInterface
         }
 
         return implode(', ', $setParts);
-    }
-
-    protected function normalize(array $arrayInput): array
-    {
-        if (ArrayUtils::isArrayList($arrayInput) || ArrayUtils::isObjectList($arrayInput)) {
-            return $arrayInput;
-        } else {
-            throw new InvalidParameterException('The row value data must be an array of values');
-        }
     }
 
     private function buildSetColumn(string $columnName): string

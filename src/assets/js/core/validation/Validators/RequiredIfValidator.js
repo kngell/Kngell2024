@@ -20,22 +20,14 @@ export default class RequiredIfValidator extends BaseValidator {
 
     return null;
   }
-
-  /**
-   * Parse a rule value into a list of [field, value?] conditions.
-   * Grammar: condition = field | field=value; rule = condition ("|" condition)*
-   */
   parseConditions(ruleValue) {
     return String(ruleValue)
       .split("|")
-      .map((part) => part.trim())
-      .filter((part) => part !== "")
-      .map((part) => {
-        const eqIndex = part.indexOf("=");
-        if (eqIndex !== -1) {
-          return [part.slice(0, eqIndex).trim(), part.slice(eqIndex + 1).trim()];
-        }
-        return [part, null];
+      .map((p) => p.trim())
+      .filter((p) => p !== "")
+      .map((p) => {
+        const sep = p.search(/[=:]/);
+        return sep === -1 ? [p, null] : [p.slice(0, sep).trim(), p.slice(sep + 1).trim()];
       });
   }
 }

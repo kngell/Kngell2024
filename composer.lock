@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "b8eb5592fd6b928d1372c1dd576a5534",
+    "content-hash": "fb0a82ab5b3d59cbdbe085aa210b49a1",
     "packages": [
         {
             "name": "apimatic/core",

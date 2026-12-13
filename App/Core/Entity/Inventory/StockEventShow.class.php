@@ -45,7 +45,7 @@ final class StockEventShow extends Entity implements TimestampableInterface
     #[EntityFieldId(name: 'id', type: FieldType::INT)]
     private int $id;
 
-    private StockEventType $stockEventType;
+    private StockEventType $eventType;
     private ?StockReferenceType $stockReferenceType = null;
     private ?string $referenceNumber = null;
     private WarehouseShow $warehouse;
@@ -75,26 +75,6 @@ final class StockEventShow extends Entity implements TimestampableInterface
     public function setId(int $id): StockEventShow
     {
         $this->id = $id;
-
-        return $this;
-    }
-
-    /**
-     * @return StockEventType
-     */
-    public function getStockEventType(): StockEventType
-    {
-        return $this->stockEventType;
-    }
-
-    /**
-     * @param StockEventType $stockEventType
-     *
-     * @return StockEventShow
-     */
-    public function setStockEventType(StockEventType $stockEventType): StockEventShow
-    {
-        $this->stockEventType = $stockEventType;
 
         return $this;
     }
@@ -295,6 +275,26 @@ final class StockEventShow extends Entity implements TimestampableInterface
     public function setMovements(array $movements): StockEventShow
     {
         $this->movements = $movements;
+
+        return $this;
+    }
+
+    /**
+     * @return StockEventType
+     */
+    public function getEventType(): StockEventType
+    {
+        return $this->eventType;
+    }
+
+    /**
+     * @param StockEventType $eventType
+     *
+     * @return StockEventShow
+     */
+    public function setEventType(StockEventType $eventType): StockEventShow
+    {
+        $this->eventType = $eventType;
 
         return $this;
     }

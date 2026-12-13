@@ -190,7 +190,7 @@ final class EntityServiceFactory
                 parent::__construct($registry);
             }
 
-            protected function entityKey(): ?EntityKey
+            protected function entityKey(): EntityKey
             {
                 return $this->entityKey;
             }

@@ -20,7 +20,6 @@ class SqlSelectQuery extends SqlQuery implements SqlSelectQueryBuilderInterface
     private array $limitMap = [];
     private array $offsetMap = [];
     private array $columns = [];
-    private array $havingConditions = [];
     private array $cteMap = [];
     private array $unionMap = [];
     private ?bool $isRecursive = false;
@@ -146,11 +145,6 @@ class SqlSelectQuery extends SqlQuery implements SqlSelectQueryBuilderInterface
     public function getStatement(): SqlStatement
     {
         return self::TYPE;
-    }
-
-    public function getHavingConditions(): array
-    {
-        return $this->havingConditions ?? [];
     }
 
     public function getOrderByColumns(): array
@@ -430,17 +424,17 @@ class SqlSelectQuery extends SqlQuery implements SqlSelectQueryBuilderInterface
         return $this->context;
     }
 
-    /**
-     * @param null|StatementType $context
-     *
-     * @return SqlSelectQuery
-     */
-    public function setContext(?StatementType $context): SqlSelectQuery
-    {
-        $this->context = $context;
+    // /**
+    //  * @param null|StatementType $context
+    //  *
+    //  * @return static
+    //  */
+    // public function setContext(?StatementType $context): static
+    // {
+    //     $this->context = $context;
 
-        return $this;
-    }
+    //     return $this;
+    // }
 
     /**
      * @return ColumnCollector

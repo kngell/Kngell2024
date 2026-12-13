@@ -33,44 +33,8 @@ export default class DeletionResponseProcessor extends BaseResponseProcessor {
     return this._isDeletionForm(context?.form);
   }
 
-  // handle(context) {
-  //   const { result, form } = context;
-
-  //   // Cancel any redirect/reload baked into the response (success OR error path).
-  //   // Deletion is an in-place action — never navigate away from this flow.
-  //   context.shouldRedirect = false;
-  //   context.shouldReload = false;
-  //   context.preventDefault = true;
-  //   context.redirectUrl = null;
-
-  //   // Only run success-side logic when the deletion actually succeeded
-  //   if (result?.success !== true) {
-  //     return;
-  //   }
-
-  //   const entityId = this.extractEntityId(form);
-
-  //   logger.debug("Entity deleted:", entityId);
-
-  //   // Populate metadata for downstream consumers
-  //   context.metadata = context.metadata || {};
-  //   context.metadata.isDeletion = true;
-  //   context.metadata.entityId = entityId;
-  //   context.metadata.deletionType = result.data?.deletion_type || null;
-  //   context.metadata.entityName = result.data?.name || null;
-  //   context.metadata.wasSkipped = result.data?.was_skipped || false;
-
-  //   if (entityId && this.onEntityDeleted) {
-  //     this.onEntityDeleted(entityId, result);
-  //   }
-  // }
-
   handle(context) {
     const { result, form } = context;
-
-    console.log("🔍 DeletionResponseProcessor.handle called");
-    console.log("result:", result);
-    console.log("result.success:", result?.success);
 
     // Cancel any redirect/reload
     context.shouldRedirect = false;
@@ -80,18 +44,18 @@ export default class DeletionResponseProcessor extends BaseResponseProcessor {
 
     // Only run success-side logic when the deletion actually succeeded
     if (result?.success !== true) {
-      console.log("❌ Deletion not successful, skipping");
+      logger.debbug("❌ Deletion not successful, skipping");
       return;
     }
 
     const entityId = this.extractEntityId(form);
-    console.log("✅ Entity ID:", entityId);
+    logger.info("✅ Entity ID:", entityId);
 
     if (entityId && this.onEntityDeleted) {
-      console.log("📢 Calling onEntityDeleted callback");
+      logger.debbug("📢 Calling onEntityDeleted callback");
       this.onEntityDeleted(entityId, result);
     } else {
-      console.log("⚠️ No entityId or no callback");
+      logger.debbug("⚠️ No entityId or no callback");
     }
   }
 

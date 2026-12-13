@@ -32,6 +32,7 @@ class StockMovement extends Entity implements TimestampableInterface
     private ?array $metadata = null;
     private int $warehouseId;
     private ?int $performedBy = null;
+    private ?string $supplierLotRef = null;
 
     /**
      * @return int
@@ -309,6 +310,26 @@ class StockMovement extends Entity implements TimestampableInterface
     public function setPerformedBy(?int $performedBy): StockMovement
     {
         $this->performedBy = $performedBy;
+
+        return $this;
+    }
+
+    /**
+     * @return null|string
+     */
+    public function getSupplierLotRef(): ?string
+    {
+        return $this->supplierLotRef;
+    }
+
+    /**
+     * @param null|string $supplierLotRef
+     *
+     * @return StockMovement
+     */
+    public function setSupplierLotRef(?string $supplierLotRef): StockMovement
+    {
+        $this->supplierLotRef = $supplierLotRef;
 
         return $this;
     }

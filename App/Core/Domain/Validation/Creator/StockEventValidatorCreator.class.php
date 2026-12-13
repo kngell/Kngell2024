@@ -51,7 +51,20 @@ final class StockEventValidatorCreator extends AbstractValidatorCreator
             'min_length' => new MinLengthValidator($errorParams, $display, $inputValue, $ruleValue),
             'max_length' => new MaxLengthValidator($errorParams, $display, $inputValue, $ruleValue),
             'pattern' => new PatternValidator($errorParams, $display, $inputValue, $ruleValue),
-            'date' => new DateValidator($errorParams, $display, $inputValue, $ruleValue),
+            // Dates
+            'date_format' => new DateFormatValidator($errorParams, $display, $inputValue, $ruleValue),
+            'future_date' => new FutureDateValidator($errorParams, $display, $inputValue, (string) $ruleValue),
+            'back_dating' => new BackDatingValidator(
+                $errorParams,
+                $display,
+                $inputValue,
+                $ruleValue,
+                $this->model,
+                $this->inputFields,
+                $fieldName,
+            ),
+            'date_after' => new DateAfterValidator($errorParams, $display, $inputValue, (string) $ruleValue, $this->inputFields, $fieldName, false),
+            'date_after_or_equal' => new DateAfterValidator($errorParams, $display, $inputValue, (string) $ruleValue, $this->inputFields, $fieldName, true),
 
             // Structural (for movements array)
             'array' => new ArrayValidator($errorParams, $display, $inputValue, $ruleValue),

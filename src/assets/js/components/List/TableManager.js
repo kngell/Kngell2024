@@ -14,47 +14,6 @@ import { PlacementStrategy } from "js/core/feedback/FeedbackEnums";
 
 const logger = new BrowserLogger("TableManager");
 
-function looksLikeRawSqlError(msg) {
-  if (!msg || typeof msg !== "string") return false;
-  return /SQLSTATE$$|Integrity constraint|FOREIGN KEY|Cannot delete or update a parent row|SQL syntax|Duplicate entry|Cannot add or update a child row/i.test(
-    msg
-  );
-}
-
-function humanizeDeletionError({ status, message, displayName = "item" }) {
-  const lower = displayName.toLowerCase();
-
-  if (status == null) {
-    if (looksLikeRawSqlError(message)) {
-      return `This ${lower} can't be deleted because it's still referenced by other records.`;
-    }
-    return message || "Couldn't reach the server. Please check your connection and try again.";
-  }
-
-  if (status === 401 || status === 403) {
-    return "You don't have permission to perform this action.";
-  }
-  if (status === 404) {
-    return `This ${lower} no longer exists. The list will refresh.`;
-  }
-  if (status === 409) {
-    return `This ${lower} can't be deleted because it's still in use by other records.`;
-  }
-  if (status === 422) {
-    return looksLikeRawSqlError(message)
-      ? `This ${lower} can't be deleted right now.`
-      : message || `This ${lower} can't be deleted.`;
-  }
-  if (status >= 500) {
-    return "Something went wrong on our end. Please try again.";
-  }
-
-  if (looksLikeRawSqlError(message)) {
-    return `This ${lower} can't be deleted because it's still referenced by other records.`;
-  }
-  return message || `Failed to delete ${lower}. Please try again.`;
-}
-
 export default class TableManager {
   constructor(entityConfig = {}, options = {}) {
     const effective = {
@@ -62,10 +21,18 @@ export default class TableManager {
       entityName: "product",
       entityDisplayName: "Product",
       entityNamePlural: "products",
-      idAttribute: "data-product-id",
-      checkboxName: "products[]",
       ...entityConfig
     };
+    // Derive idAttribute / checkboxName from entityName so that any
+    // entity other than "product" gets the right attribute name. Do NOT
+    // hardcode "data-product-id" here — it silently breaks row lookup
+    // for every other entity (stock_movement, category, etc.).
+    if (effective.idAttribute == null) {
+      effective.idAttribute = `data-${effective.entityName}-id`;
+    }
+    if (effective.checkboxName == null) {
+      effective.checkboxName = `${effective.entityNamePlural}[]`;
+    }
 
     this.entityConfig = {
       ...effective,
@@ -85,40 +52,52 @@ export default class TableManager {
 
     this.tableElement = options.tableElement || null;
     this.ajaxHandler = new AjaxHandler();
-    const registry = new TransportRegistry();
-    registry
-      .register(
-        new InlineFlashTransport({
-          selector: this.entityConfig.tableSelector,
-          containerClass: "flash-container table-flash",
-          placement: PlacementStrategy.BEFORE_TABLE,
-          durations: {
-            success: 5000,
-            error: 0,
-            warning: 5000,
-            info: 4000,
-            ...(this.entityConfig.flash?.durations || {})
-          }
-        })
-      )
-      .register(new ToastTransport({}))
-      .register(new SilentTransport({ logger }));
 
-    this.feedbackService = new FeedbackService(
-      this.entityConfig.flash?.policy || {},
-      null,
-      registry
-    );
+    this.feedbackService =
+      options.feedbackService ??
+      (() => {
+        const registry = new TransportRegistry();
+        registry
+          .register(
+            new InlineFlashTransport({
+              selector: this.entityConfig.tableSelector,
+              containerClass: "flash-container table-flash",
+              placement: PlacementStrategy.BEFORE_TABLE,
+              durations: {
+                success: 5000,
+                error: 0,
+                warning: 5000,
+                info: 4000,
+                ...(this.entityConfig.flash?.durations || {})
+              }
+            })
+          )
+          .register(new ToastTransport({}))
+          .register(new SilentTransport({ logger }));
+        return new FeedbackService(this.entityConfig.flash?.policy || {}, null, registry);
+      })();
+
     this.contentHandler = new ContentHandler({
       feedbackService: this.feedbackService,
-      enableRedirectProcessor: false,
       processors: { enabled: true, redirect: { enabled: false } },
+      ajaxOptions: {
+        timeout: 30000,
+        headers: {
+          "X-Requested-With": "XMLHttpRequest",
+          Accept: "application/json"
+        }
+      },
       onSuccess: (response, context) => {
         logger.debug(`${this.entityConfig.entityName} operation successful`, { response, context });
       },
       onError: (error, context) => {
         logger.error(`${this.entityConfig.entityName} operation failed:`, error);
       }
+    });
+
+    this._contentReady = this.contentHandler.initialize().catch((err) => {
+      logger.error("ContentHandler failed to initialize:", err);
+      return null;
     });
 
     this.modalRegistry = getModalRegistry();
@@ -232,6 +211,8 @@ export default class TableManager {
       url.searchParams.set("per_page", perPage);
       url.searchParams.set("ajax", "1");
 
+      await this._contentReady;
+
       // ✅ Use ContentHandler for the request
       const response = await this.contentHandler.get(url.toString(), {
         operation: "paginate",
@@ -322,19 +303,17 @@ export default class TableManager {
     if (entityId && !this._belongsToThisTable(entityId)) return;
 
     const status = error?.status ?? error?.result?.status ?? null;
-    const displayName = this.entityConfig.entityDisplayName;
-    const friendlyMessage = humanizeDeletionError({
-      status,
-      message: message || error?.message,
-      displayName
-    });
 
+    // FeedbackService humanizes + emits. No pre-humanization here.
     const plan = this.feedbackService.reconcile(
       {
         success: false,
-        operation: "DELETE",
+        operation: "delete",
         status,
-        error: friendlyMessage
+        error: message || error?.message || error?.error || null,
+        feedback: {
+          extra: { entityLabel: this.entityConfig.entityDisplayName }
+        }
       },
       { scenario: "delete" }
     );
@@ -357,8 +336,7 @@ export default class TableManager {
       }
     });
   }
-
-  bindBulkDelete() {
+  async bindBulkDelete() {
     const btn = document.querySelector(this.entityConfig.bulkDeleteBtn);
     if (!btn) return;
 
@@ -375,11 +353,27 @@ export default class TableManager {
         const row = this.tableElement?.querySelector(
           `${this.entityConfig.rowSelector}[${this.entityConfig.idAttribute}="${itemId}"]`
         );
-        const deleteBtn = row?.querySelector('.modal-open-btn[data-action="open-delete-modal"]');
-        if (deleteBtn) {
-          deleteBtn.click();
-          await new Promise((resolve) => setTimeout(resolve, 300));
-        }
+        const deleteBtn = row?.querySelector(
+          '.modal-open-btn[data-action="confirm-delete"], .modal-open-btn[data-action="delete-link"], .modal-open-btn[data-action="delete-social"]'
+        );
+        if (!deleteBtn) continue;
+
+        await this.getDeletionModal().then((m) => m.openModal(deleteBtn));
+
+        await new Promise((resolve) => {
+          const cleanup = () => {
+            document.removeEventListener("modal:delete", onDone);
+            document.removeEventListener("modal:delete-error", onDone);
+            document.removeEventListener("modal:closed", onDone);
+          };
+          const onDone = () => {
+            cleanup();
+            resolve();
+          };
+          document.addEventListener("modal:delete", onDone);
+          document.addEventListener("modal:delete-error", onDone);
+          document.addEventListener("modal:closed", onDone);
+        });
       }
     });
   }
@@ -420,6 +414,7 @@ export default class TableManager {
 
     // ✅ Destroy ContentHandler
     if (this.contentHandler) {
+      this._contentReady = null;
       this.contentHandler.destroy();
       this.contentHandler = null;
     }

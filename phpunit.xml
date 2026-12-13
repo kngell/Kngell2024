@@ -9,6 +9,9 @@
          displayDetailsOnPhpunitDeprecations="true"
          failOnNotice="false"
          failOnWarning="false">
+    <php>
+        <env name="APP_ENV" value="test" force="true"/>
+    </php>
     <testsuites>
         <testsuite name="App">
             <directory>./App/Tests</directory>

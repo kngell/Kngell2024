@@ -1,5 +1,8 @@
 {
-  "files.associations": ["*.php", "*.phtml"],
+  "files.associations": {
+    "*.php": "php",
+    "*.phtml": "php"
+  },
   "files.exclude": [
     "**/tests/**",
     "**/test/**",

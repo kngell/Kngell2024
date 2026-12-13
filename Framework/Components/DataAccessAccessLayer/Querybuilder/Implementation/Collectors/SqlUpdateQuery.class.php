@@ -110,15 +110,18 @@ class SqlUpdateQuery extends SqlQuery implements SqlUpdateQueryBuilderInterface
         return $this->addJoin(__FUNCTION__, '', $query);
     }
 
-    // public function where(mixed ...$conditions): static
-    // {
-    //     if (!isset($this->queryFlow['set'])) {
-    //         $this->set();
-    //     }
-    //     $this->updateMap[__FUNCTION__][] = $this->standardizer->setMethod('where')->standardize($conditions);
-    //     $this->queryFlow[__FUNCTION__] = true;
-    //     return $this;
-    // }
+    public function returning(bool $returning = false, array $fields = []): static
+    {
+        if ($returning === true) {
+            $returningFields = $fields ?: ['*'];
+            $this->updateMap['returning'] = [
+                'returning' => true,
+                'fields' => $returningFields,
+            ];
+            // $this->queryFlow[] = __FUNCTION__;
+        }
+        return $this;
+    }
 
     public function getStatement(): SqlStatement
     {
@@ -216,6 +219,7 @@ class SqlUpdateQuery extends SqlQuery implements SqlUpdateQueryBuilderInterface
     private function buildStatement(): void
     {
         $updateMap = $this->updateMap;
+        $updateMap['where'] = $this->conditionsMap;
 
         if ($this->isBulkUpdate()) {
             $statement = new BulkUpdateStatement(
@@ -227,7 +231,6 @@ class SqlUpdateQuery extends SqlQuery implements SqlUpdateQueryBuilderInterface
                 $this->bulkType,
             );
         } else {
-            $updateMap['where'] = $this->conditionsMap;
             $statement = new UpdateStatement(
                 $updateMap,
                 $this->queryFlow,

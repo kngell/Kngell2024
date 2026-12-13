@@ -1,0 +1,10 @@
+# Warehouse entity — custom shape (inventory), keep per-entity services/table/adapter.
+plural: warehouses
+displayName: Warehouse
+basePath: /admin/warehouse-page
+
+cache:
+  folder: warehouse
+  subFolder: warehouse_show
+  pageTtl: 3600
+  entityTtl: 3600

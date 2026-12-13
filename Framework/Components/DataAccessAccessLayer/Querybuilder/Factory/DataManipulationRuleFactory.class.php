@@ -20,6 +20,7 @@ class DataManipulationRuleFactory extends AbstractRulesFactory
     {
         $statement = SqlClause::tryFrom(strtoupper($method))->toStatementType();
         $context = $this->component->getContext();
+
         return match(true) {
             $statement === SqlStatement::INSERT => $this->initialize(new InsertRules(
                 $this->em,
@@ -38,19 +39,21 @@ class DataManipulationRuleFactory extends AbstractRulesFactory
                 $method,
                 $this->state,
                 $data,
+                $this->bulkRowFactory,
             )),
             $statement === SqlStatement::UPDATE && $context === StatementType::BULK_UPDATE_MARIADB => $this->initialize(new BulkSetRule(
                 $this->em,
                 $method,
                 $this->state,
                 $data,
+                $this->bulkRowFactory,
             )),
-
             default => $this->initialize(new GenericRule(
                 $this->em,
                 $method,
+                null,
                 $this->state,
-            ))
+            )),
         };
     }
 }

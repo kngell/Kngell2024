@@ -7,11 +7,10 @@ class App extends AbstractApp
     public function __construct()
     {
         parent::__construct();
-        $this->isCli = php_sapi_name() === 'cli';
         AppConstants::enable();
-        $this->appConfig = AppConfig::getInstance()->setup();
-        $this->registerCoreBindings();
-        (new ContainerClassRegistrator($this))->register();
+        $this->appConfig = new AppConfig();
+        $this->appConfig->setup();
+        $this->loadContainerClasses();
     }
 
     public function boot(): self
@@ -21,7 +20,7 @@ class App extends AbstractApp
         $this->loadEnvironment();
         $this->loadCache();
 
-        if (!$this->isCli) {
+        if (!$this->isCli()) {
             $this->loadSession();
             $this->loadCookies();
             $this->createAppProperties();
@@ -73,6 +72,13 @@ class App extends AbstractApp
 
     public function isCli(): bool
     {
-        return $this->isCli;
+        return $this->appConfig->isCli();
+    }
+
+    private function loadContainerClasses(): void
+    {
+        $this->registerCoreBindings();
+        $registrator = new ContainerClassRegistrator($this);
+        $registrator->register();
     }
 }

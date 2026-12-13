@@ -14,7 +14,7 @@ class ClosureConditionRule extends AbstractRules
         EntityManagerInterface $em,
         array $tables,
         string $method,
-        private QueryState $state,
+        QueryState $state,
         private mixed $conditions,
         ?string $customAlias = null,
     ) {
@@ -121,7 +121,7 @@ class ClosureConditionRule extends AbstractRules
         return '';
     }
 
-    private function processRegularCondition($condition): string
+    private function processRegularCondition(array $condition): string
     {
         // For non-closure conditions, use the existing WhereRule
         $WhereRule = new WhereRule([$condition], $this->em, $this->method, $this->state, new ConditionNormalizer());

@@ -6,7 +6,7 @@ class Collection implements CollectionInterface
 {
     use CollectionTrait;
 
-    /** @var array - collection items */
+    /** @var array collection items */
     protected mixed $items = [];
 
     public function __construct(mixed $items = [])
@@ -27,44 +27,25 @@ class Collection implements CollectionInterface
         return $this;
     }
 
-    /**
-     * Add an item to the collection.
-     *
-     * @param mixed $item
-     *
-     * @return self
-     */
     public function add(mixed $item): self
     {
         $this->items[] = $item;
         return $this;
     }
 
-    /**
-     * Returns all the items within the collection.
-     *
-     * @return array
-     */
     public function all(): array
     {
         return $this->items;
     }
 
-    public function contains(string $key)
+    public function contains(string $key): bool
     {
         return in_array($key, $this->items);
     }
 
-    /**
-     * Checks whether a given key exists within the collection.
-     *
-     * @param mixed $key
-     *
-     * @return bool
-     */
     public function has(mixed $key): bool
     {
-        return array_key_exists($key, $this->items) && isset($this->items[$key]);
+        return array_key_exists($key, $this->items);
     }
 
     public function getObjectWithValue(string $id, mixed $value): array
@@ -74,11 +55,6 @@ class Collection implements CollectionInterface
         );
     }
 
-    /**
-     * Returns all the keys of the collection items.
-     *
-     * @return array
-     */
     public function keys(): array
     {
         return array_keys($this->items);
@@ -86,128 +62,72 @@ class Collection implements CollectionInterface
 
     public function shuffle(): static
     {
-        return new static(shuffle($this->items));
+        $items = $this->items;
+        shuffle($items);
+        return new static($items);
     }
 
-    /**
-     * Run a map over each items.
-     *
-     * @param callable $callback
-     *
-     * @return static
-     */
     public function map(callable $callback): static
     {
-        $items = array_map($callback, $this->items, $this->keys());
-
-        return new static(array_combine($this->keys(), $items));
+        $keys = array_keys($this->items);
+        return new static(array_combine($keys, array_map($callback, $this->items, $keys)));
     }
 
-    public function avg()
+    public function avg(): int|float|null
     {
-        if ($size = $this->size()) {
-            $array = array_filter($this->items);
-            return array_sum($array) / $size;
-        }
+        $size = $this->size();
+        return $size > 0 ? array_sum($this->items) / $size : null;
     }
 
-    /**
-     * Calculates the sum of values within the specified array.
-     *
-     *
-     * @return static
-     */
+    // The interface declares sum(): static, so these return a one-item collection.
+    // The value is wrapped explicitly: `new static(scalar)` relies on the (array) cast,
+    // which would NOT wrap a value that is itself an array.
     public function sum(): static
     {
-        return new static(array_sum($this->items));
+        return new static([array_sum($this->items)]);
     }
 
-    public function min()
+    public function min(): static
     {
-        return new static(min($this->items));
+        return new static($this->items === [] ? [] : [min($this->items)]);
     }
 
-    public function max()
+    public function max(): static
     {
-        return new static(max($this->items));
+        return new static($this->items === [] ? [] : [max($this->items)]);
     }
 
-    /**
-     * Create an collection with the specified ranges.
-     *
-     * @param mixed $from
-     * @param mixed $to
-     *
-     * @return static
-     */
     public function range($from, $to): static
     {
         return new static(range($from, $to));
     }
 
-    /**
-     * Merge the collection with the given argument.
-     *
-     * @param mixed $items
-     *
-     * @return static
-     */
     public function merge(mixed $items): static
     {
-        return new static(array_merge($this->items, $items));
+        return new static(array_merge($this->items, (array) $items));
     }
 
-    /**
-     * Recursively merge the collection with the given argument.
-     *
-     * @param mixed $items
-     *
-     * @return static
-     */
     public function mergeRecursive(mixed $items): static
     {
-        return new static(array_merge_recursive($this->items, $items));
+        return new static(array_merge_recursive($this->items, (array) $items));
     }
 
-    /**
-     * Pop an element off the end of the item collection.
-     *
-     * @return mixed
-     */
-    public function pop()
+    public function pop(): mixed
     {
         return array_pop($this->items);
     }
 
-    /**
-     * Push elements on the end of the collection items.
-     *
-     * @param mixed ...$values
-     *
-     * @return self
-     */
-    public function push(...$values): self
+    public function push(mixed ...$values): self
     {
-        array_push($this->items, $values);
-
+        array_push($this->items, ...$values);
         return $this;
     }
 
-    /**
-     * Returns the items collection in reverse order.
-     *
-     * @return static
-     */
     public function reverse(): static
     {
         return new static(array_reverse($this->items, true));
     }
 
-    /**
-     * Shift the first element of the collection items.
-     *
-     * @return mixed
-     */
     public function shift(): mixed
     {
         return array_shift($this->items);
@@ -218,38 +138,18 @@ class Collection implements CollectionInterface
         return new static(array_slice($this->items, $offset, $length, true));
     }
 
-    /**
-     * Returns the values of the collection items.
-     *
-     * @return static
-     */
     public function values(): static
     {
         return new static(array_values($this->items));
     }
 
-    /**
-     * Count the number of items within the collection items.
-     *
-     * @return int
-     */
     public function size(): int
     {
         return count($this->items);
     }
 
-    /**
-     * Remove the item from the collection.
-     *
-     * @param string|int $key
-     *
-     * @return void
-     */
     public function remove(string|int $key): void
     {
-        if (!$this->has($key)) {
-            return;
-        }
         unset($this->items[$key]);
     }
 
@@ -264,190 +164,118 @@ class Collection implements CollectionInterface
         $this->items = [];
     }
 
-    public function updateValue(mixed $oldValue, mixed $NewValue): void
+    public function updateValue(mixed $oldValue, mixed $newValue): void
     {
         $key = array_search($oldValue, $this->items, true);
         if ($key === false) {
-            throw new BaseException('This value doesnot exsit!');
+            throw new BaseException('This value does not exist!');
         }
-        if (gettype($oldValue) !== gettype($NewValue)) {
+        if (gettype($oldValue) !== gettype($newValue)) {
             throw new BaseException('Values are not the same type!');
         }
-        $this->items[$key] = $NewValue;
+        $this->items[$key] = $newValue;
     }
 
+    /** Throws if the value is not present. Check valueExists() first if unsure. */
     public function removeByValue(mixed $value): void
     {
-        $key = $this->getKeyByValue($value);
-        $this->remove($key);
+        $this->remove($this->getKeyByValue($value));
     }
 
     public function getKeyByValue(mixed $value): int|string
     {
         $key = array_search($value, $this->items, true);
         if ($key === false) {
-            throw new BaseException('Cannot remove the value');
+            throw new BaseException('Value not found in collection');
         }
         return $key;
     }
 
-    /**
-     * Removes duplicate entry from the collection items.
-     *
-     * @return static
-     */
     public function unique(): static
     {
         return new static(array_unique($this->items));
     }
 
-    /**
-     * Returns the items in the collection which is not within the specified index array.
-     *
-     * @param mixed $items
-     *
-     * @return static
-     */
     public function diff(mixed $items): static
     {
-        return new static(array_diff($this->items, $items));
+        return new static(array_diff($this->items, (array) $items));
     }
 
-    /**
-     * Returns the items in the collection which is not within the the specified associative array.
-     *
-     * @param mixed $items
-     *
-     * @return static
-     */
     public function diffAssoc(mixed $items): static
     {
-        return new static(array_diff_assoc($this->items, $items));
+        return new static(array_diff_assoc($this->items, (array) $items));
     }
 
-    /**
-     * Returns the items in the collection whose keys and values is not within the
-     * specified associative array, using the callback.
-     *
-     * @param mixed $items
-     * @param callable $callback
-     *
-     * @return static
-     */
     public function diffAssocUsing(mixed $items, callable $callback): static
     {
-        return new static(array_diff_uassoc($this->items, $items, $callback));
+        return new static(array_diff_uassoc($this->items, (array) $items, $callback));
     }
 
-    /**
-     * Returns the items in the collection whose keys in not within the specified
-     * index array.
-     *
-     * @param mixed $items
-     *
-     * @return static
-     */
     public function diffKeys(mixed $items): static
     {
-        return new static(array_diff_key($this->items, $items));
+        return new static(array_diff_key($this->items, (array) $items));
     }
 
-    /**
-     * Returns the items in the collection whose keys in not within the specified
-     * index array, using the callback.
-     *
-     * @param mixed $items
-     * @param callable $callback
-     *
-     * @return static
-     */
     public function diffKeysUsing(mixed $items, callable $callback): static
     {
-        return new static(array_diff_ukey($this->items, $items, $callback));
+        return new static(array_diff_ukey($this->items, (array) $items, $callback));
     }
 
-    /**
-     * Run a filter over each of the collection item.
-     *
-     * @param callable $callback
-     *
-     * @return static
-     */
     public function filter(?callable $callback = null): static
     {
         if ($callback) {
-            return new static($this->where($this->items, $callback));
+            return new static(array_filter($this->items, $callback, ARRAY_FILTER_USE_BOTH));
         }
-
         return new static(array_filter($this->items));
     }
 
-    /**
-     * Get the first item from the collection passing the given truth test.
-     *
-     * @param  callable|null  $callback
-     * @param  mixed  $default
-     *
-     * @return mixed
-     */
     public function first(callable|null $callback = null, $default = null): mixed
     {
-        // return $this-first($this->items, $callback, $default);
-        return !empty($this->items) ? $this->items[0] : [];
+        foreach ($this->items as $key => $item) {
+            if ($callback === null || $callback($item, $key)) {
+                return $item;
+            }
+        }
+        return $default instanceof Closure ? $default() : $default;
     }
 
     public function last(): mixed
     {
-        return end($this->items);
+        $key = array_key_last($this->items);
+        return $key === null ? null : $this->items[$key];
     }
 
     public function removeLast(): mixed
     {
-        // array_pop removes and returns the last element
         return array_pop($this->items);
     }
 
-    /**
-     * Get the collection of items as a plain array.
-     *
-     * @return array
-     */
-    public function toArray()
+    public function toArray(): array
     {
-        return $this->map(function ($value) {
-            return $value;
-        })->all();
+        return $this->items;
     }
 
     public function offsetExists(mixed $key): bool
     {
-        return array_key_exists($key, $this->items) && isset($this->items[$key]);
+        return array_key_exists($key, $this->items);
     }
 
     public function valueExists(mixed $value, string $keyValue = ''): bool
     {
-        if ($keyValue != '') {
-            foreach ($this->items as $key => $val) {
-                if (property_exists($val, $keyValue) && is_object($value)) {
-                    if ($val->$keyValue === $value->$keyValue) {
-                        return true;
-                    }
+        if ($keyValue !== '' && is_object($value)) {
+            foreach ($this->items as $val) {
+                if (is_object($val) && property_exists($val, $keyValue)
+                    && $val->$keyValue === $value->$keyValue) {
+                    return true;
                 }
             }
         }
-        $key = array_search($value, $this->items, true);
-        if ($key === false) {
-            return false;
-        }
-        return true;
+        return array_search($value, $this->items, true) !== false;
     }
 
     public function offsetGet(mixed $key): mixed
     {
-        if ($this->has($key)) {
-            return $this->items[$key];
-        }
-        return null;
+        return $this->items[$key] ?? null;
     }
 
     public function get(mixed $key): mixed
@@ -462,7 +290,7 @@ class Collection implements CollectionInterface
 
     public function offsetSet(mixed $key, mixed $value): void
     {
-        if (is_null($key)) {
+        if ($key === null) {
             $this->items[] = $value;
         } else {
             $this->items[$key] = $value;
@@ -479,21 +307,13 @@ class Collection implements CollectionInterface
         return new ArrayIterator($this->items);
     }
 
-    /**
-     * Aliase of $this->size method.
-     *
-     * @return int
-     */
     final public function count(): int
     {
         return $this->size();
     }
 
-    public function flat(array $array)
+    public function flat(array $array): array
     {
-        if (!is_array($array)) {
-            return false;
-        }
         $result = [];
         foreach ($array as $key => $value) {
             if (is_array($value)) {
@@ -502,7 +322,6 @@ class Collection implements CollectionInterface
                 $result[$key] = $value;
             }
         }
-
         return $result;
     }
 }

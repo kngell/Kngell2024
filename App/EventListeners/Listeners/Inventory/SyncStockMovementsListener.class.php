@@ -3,25 +3,25 @@
 declare(strict_types=1);
 
 /**
- * Event listener that triggers stock movement synchronization for receipt
- * stock events on insert or update.
+ * Persists the stock_movement rows for a stock event.
  *
- * Responsibilities (deliberately minimal):
- *   1. Gate on event type — only receipts trigger movement sync.
- *   2. Gate on operation   — only insert and update, never delete.
- *   3. Resolve the inputs the domain service needs (warehouse id, movement
- *      type, performed-by) from the raw form payload.
- *   4. Build a StockMovementSyncContext and delegate.
+ * Runs inside the outer save transaction (EntityPersistTransactionRunner).
+ * For every stock_event type we manage (all seven today, TRANSFER with a
+ * guard until the transfer UX ships), this listener:
  *
- * All business logic lives in StockMovementSyncService. This class exists
- * only to translate "an event happened" into "the domain service should run
- * with these inputs." It has no state, no DB access, and no conditionals
- * beyond the two gates above.
+ *   1. Resolves the event type from formData['stock_event_type'].
+ *   2. Maps it to a MovementType via StockEventType::toMovementType().
+ *   3. Resolves warehouse_id and performed_by.
+ *   4. Delegates to StockMovementSyncService, which normalizes, classifies,
+ *      computes deltas, and upserts the movement rows.
+ *
+ * Movement type comes from the EVENT type, not the REFERENCE type. A
+ * receipt against an adjustment reference is still a purchase movement.
  */
 final class SyncStockMovementsListener implements EventListenerInterface
 {
     public function __construct(
-        private readonly StockMovementSyncService $syncService,
+        private readonly StockMovementSyncServiceInterface $syncService,
         private readonly IdValueNormalizer $idNormalizer,
     ) {
     }
@@ -39,8 +39,17 @@ final class SyncStockMovementsListener implements EventListenerInterface
 
         $formData = $dto->getFormData();
 
-        if (($formData['stock_event_type'] ?? null) !== StockEventType::RECEIPT->value) {
-            return null;
+        $eventType = StockEventType::tryFrom($formData['stock_event_type'] ?? '');
+        if ($eventType === null) {
+            return null;   // not a stock event we manage
+        }
+
+        if ($eventType === StockEventType::TRANSFER) {
+            throw new RuntimeException(
+                'Stock movement sync for transfers is not yet available. '
+                . "Event #{$eventId} (TRANSFER) cannot be posted until the "
+                . 'transfer expansion pipeline ships.',
+            );
         }
 
         $operation = strtolower($dto->getOperation()->value ?? '');
@@ -48,32 +57,28 @@ final class SyncStockMovementsListener implements EventListenerInterface
             return null;
         }
 
-        $warehouseId = $this->idNormalizer->normalizeToInt($formData['warehouse_id'] ?? null);
+        $warehouseId = $this->idNormalizer->normalizeToInt(
+            $formData['warehouse_id'] ?? null,
+        );
         if ($warehouseId === null) {
             throw new InvalidArgumentException(
                 'warehouse_id could not be resolved to a valid int.',
             );
         }
 
-        $movementType = StockReferenceType::from(
-            $formData['stock_reference_type'] ?? $formData['reference_type'],
-        )->toMovementType();
-
         $context = new StockMovementSyncContext(
-            eventId: $eventId,
-            operation: $operation,
-            formData: $formData,
-            warehouseId: $warehouseId,
-            performedBy: $this->resolvePerformedBy($formData),
-            movementType: $movementType,
+            eventId:      $eventId,
+            operation:    $operation,
+            formData:     $formData,
+            warehouseId:  $warehouseId,
+            performedBy:  $this->resolvePerformedBy($formData),
+            movementType: $eventType->toMovementType(),
         );
 
         return $this->syncService->sync($context);
     }
 
-    /**
-     * @param array<string, mixed> $formData
-     */
+    /** @param array<string, mixed> $formData */
     private function resolvePerformedBy(array $formData): ?int
     {
         $raw = $formData['performed_by'] ?? null;

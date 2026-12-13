@@ -1,5 +1,6 @@
 import BaseFormModal from "../BaseFormModal";
 import RadioOptions from "js/components/Options/RadioOptions";
+import { FormTokenSource, ButtonTokenSource } from "js/core/csrf/TokenSource";
 
 export default class DeletionModal extends BaseFormModal {
   constructor(options = {}) {
@@ -29,6 +30,7 @@ export default class DeletionModal extends BaseFormModal {
     this._deleteTrigger = null;
     this._deleteIdField = null;
     this._deleteBlockType = null;
+    this._openingPhase = null;
 
     this.init();
   }
@@ -60,20 +62,18 @@ export default class DeletionModal extends BaseFormModal {
     const trigger = event.target.closest(this.triggerSelector);
     if (!trigger) return;
     if (this._isOpening || this.isRequesting) {
-      this.logger.debug("Deletion modal already opening, ignoring click");
+      const phase = this._openingPhase ?? "open";
+      this.logger.debug(`Deletion click ignored — previous request in flight (${phase})`);
       event.preventDefault();
       event.stopPropagation();
       return;
     }
-
     if (this.currentModal && this.currentModal.contains(trigger)) {
       this.logger.debug("Trigger is inside modal, ignoring");
       return;
     }
-
     event.preventDefault();
     event.stopPropagation();
-
     this.openModal(trigger);
   }
 
@@ -82,178 +82,142 @@ export default class DeletionModal extends BaseFormModal {
     return this.openModal(trigger);
   }
 
-  // ─── Override: Open Modal with deletion-specific logic ───
-  // withForm:true path is untouched (form ancestor). !withForm (embedded table) uses
-  // dataset-driven FormData — no virtual <form> DOM, no lifecycle leak.
   async openModal(trigger) {
     if (this._isOpening) {
-      this.logger.warn("Deletion modal is already opening");
+      this.logger.warn("Deletion modal is already opening — openModal called twice");
       return;
     }
-
     if (!trigger) {
       this.logger.error("No trigger provided");
       this._showError("Unable to open deletion confirmation. Please refresh and try again.");
       return;
     }
 
-    // Determine transport: form-based (list pages) vs button-dataset (embedded table)
-    // Embedded table buttons live INSIDE outer <form id="stock-movement-form-id">
-    // so trigger.closest('form') would return the outer stock_event-save form → wrong URL.
-    // Prioritize dataset path when button carries data-modal-url (withForm:false).
     const hasDatasetUrl = trigger.hasAttribute("data-modal-url") || !!trigger.dataset.modalUrl;
     const form = trigger.closest("form");
     const isFormBased = !hasDatasetUrl && !!form;
 
     let url = null;
     let entityId = null;
-    let formData = null;
-    // Keep reference for withForm path; for !withForm keep trigger for label resolution
-    let deleteFormRef = isFormBased ? form : null;
+    let tokenSource = null;
+    let buildPayload = null;
+
     this._deleteTrigger = trigger;
 
     if (isFormBased) {
-      // ── withForm:true — keep original behavior untouched ──
+      // ── Form-based path: <form action=…> wraps the delete button. ──
       if (form.getAttribute("id") === this.formId) {
         this.logger.warn("Trigger is inside the confirmation form — skipping");
         return;
       }
-
       url = form.getAttribute("action");
       if (!url) {
         this.logger.error("Delete form has no action URL");
         this._showError("Unable to process deletion. Please refresh and try again.");
         return;
       }
-
       this._deleteForm = form;
       this._deleteUrl = url;
       this._entityId = this._extractEntityIdFromForm(form);
       entityId = this._entityId;
-      formData = new FormData(form);
+      tokenSource = new FormTokenSource(form);
+      buildPayload = () => new FormData(form);
     } else {
-      // ── !withForm: button with data-* attributes (StockMovementTableConfigFactory) ──
+      // ── Dataset path: standalone button with data-modal-url + data-csrf-token. ──
       url = trigger.getAttribute("data-modal-url") || trigger.dataset.modalUrl || null;
-
       if (!url) {
         this.logger.error("No form and no data-modal-url for delete trigger", trigger);
         this._showError("Unable to find the delete action. Please refresh and try again.");
         return;
       }
-
       const idField = trigger.getAttribute("data-id-field") || trigger.dataset.idField || "id";
       entityId =
         trigger.getAttribute("data-entity-id") ||
         trigger.dataset.entityId ||
-        trigger.dataset.entityId ||
         this._extractEntityIdFromTrigger(trigger);
-
       if (!entityId) {
         this.logger.error("No entity id on delete trigger", trigger);
         this._showError("Unable to identify the item to delete. Please refresh and try again.");
         return;
       }
-
       const blockType =
         trigger.getAttribute("data-block-type") || trigger.dataset.blockType || null;
-      // support both data-csrf-token and legacy csrfToken attr
-      const csrfToken =
-        trigger.getAttribute("data-csrf-token") ||
-        trigger.getAttribute("csrfToken") ||
-        trigger.dataset.csrfToken ||
-        null;
-      const frmName =
-        trigger.getAttribute("data-frm-name") ||
-        trigger.getAttribute("frm_name") ||
-        trigger.dataset.frmName ||
-        null;
 
-      // Store for processFormData / _initializeConfirmCheckbox / processors
       this._deleteForm = null;
       this._deleteUrl = url;
       this._entityId = entityId;
       this._deleteIdField = idField;
       this._deleteBlockType = blockType;
 
-      formData = new FormData();
-      formData.append(idField, String(entityId));
-      if (blockType) formData.append("block_type", String(blockType));
-      if (csrfToken) formData.append("csrfToken", String(csrfToken));
-      if (frmName) formData.append("frm_name", String(frmName));
-      // Mirror form ref for orchestrator (null is fine — orchestrator handles missing form)
-      deleteFormRef = null;
+      tokenSource = new ButtonTokenSource(trigger);
+      buildPayload = () => {
+        const fd = new FormData();
+        fd.append(idField, String(entityId));
+        if (blockType) fd.append("block_type", String(blockType));
+        if (tokenSource.token) fd.append("csrfToken", tokenSource.token);
+        if (tokenSource.name) fd.append("frm_name", tokenSource.name);
+        return fd;
+      };
     }
 
     this._isOpening = true;
+    this._openingPhase = "open";
     this.isRequesting = true;
     this.setLoadingState(trigger, true);
-
-    // Helper to rebuild FormData for retry (important for !withForm where FormData is not backed by a form)
-    const buildRetryFormData = () => {
-      if (isFormBased && form) return new FormData(form);
-      // dataset path — rebuild from trigger dataset (idempotent)
-      const fd = new FormData();
-      const idField = trigger.getAttribute("data-id-field") || trigger.dataset.idField || "id";
-      const eid =
-        trigger.getAttribute("data-entity-id") || trigger.dataset.entityId || this._entityId;
-      const bt = trigger.getAttribute("data-block-type") || trigger.dataset.blockType;
-      const ct =
-        trigger.getAttribute("data-csrf-token") ||
-        trigger.getAttribute("csrfToken") ||
-        trigger.dataset.csrfToken;
-      const fn =
-        trigger.getAttribute("data-frm-name") ||
-        trigger.getAttribute("frm_name") ||
-        trigger.dataset.frmName;
-      if (eid) fd.append(idField, String(eid));
-      if (bt) fd.append("block_type", String(bt));
-      if (ct) fd.append("csrfToken", String(ct));
-      if (fn) fd.append("frm_name", String(fn));
-      return fd;
-    };
 
     try {
       this.logger.debug(`Requesting deletion confirmation from: ${url}`, {
         entityId,
-        isFormBased
+        isFormBased,
+        source: tokenSource.constructor.name
       });
 
-      const result = await this.ajax.post(url, formData, {
-        json: true,
-        timeout: 15000
+      const result = await this.actionHandler.post(url, {
+        tokenSource,
+        operation: "delete-confirm",
+        entityId,
+        buildPayload,
+        onCsrfRetry: () => {
+          this._openingPhase = "csrf-retry";
+        }
       });
 
-      if (result.success === false) {
-        this.logger.warn("Confirmation rejected by server:", result.error);
+      if (!result.isSuccess) {
+        this.logger.warn("Confirmation rejected by server:", {
+          status: result.status,
+          error: result.error,
+          reason: result.result?.extraData?.reason
+        });
+
+        // if (result.status === 419) {
+        //   this._showError("Your session expired. Refresh the page and try again.");
+        //   return;
+        // }
+
         await this.feedbackOrchestrator.handleError({
           scenario: "clickOpenFail",
           modal: this,
           error: new Error(result.error || "Confirmation rejected"),
-          result,
-          form: deleteFormRef,
-          retryFn: async () =>
-            await this.ajax.post(url, buildRetryFormData(), { json: true, timeout: 15000 })
+          result: result.result ?? result,
+          form: isFormBased ? form : null
         });
         return;
       }
 
-      if (!result.confirmDeletionModal) {
-        this.logger.error("Server did not return confirmation modal:", result);
+      const html =
+        result.result?.confirmDeletionModal ?? result.result?.data?.confirmDeletionModal ?? null;
+
+      if (!html) {
+        this.logger.error("Server did not return confirmation modal:", result.result);
         this._showError("Unable to load the deletion confirmation. Please refresh and try again.");
         return;
       }
+      if (result.result?.entity) this._entityData = result.result.entity;
 
-      if (result.entity) {
-        this._entityData = result.entity;
-      }
-
-      this.showModal(result.confirmDeletionModal);
+      this.showModal(html);
       this.initializeModalComponents();
       this._initializeDeletionComponents();
-
-      if (this.onModalOpened) {
-        this.onModalOpened(this.currentModal);
-      }
+      if (this.onModalOpened) this.onModalOpened(this.currentModal);
     } catch (error) {
       this.logger.error("Failed to open deletion modal:", error);
 
@@ -263,29 +227,25 @@ export default class DeletionModal extends BaseFormModal {
           modal: this,
           error,
           result: { error: error.message, status: error.status },
-          form: deleteFormRef
+          form: isFormBased ? form : null
         });
-        // Only native fallback when we have a real form (list pages). Embedded button has no form to submit.
-        if (isFormBased && form) {
-          this.logger.warn("Network error — falling back to native form submission");
-          form.submit();
-        }
+        if (isFormBased && form) form.submit();
       } else {
         await this.feedbackOrchestrator.handleError({
           scenario: "clickOpenFail",
           modal: this,
           error,
           result: { error: error.message },
-          form: deleteFormRef
+          form: isFormBased ? form : null
         });
       }
     } finally {
       this._isOpening = false;
+      this._openingPhase = null;
       this.isRequesting = false;
       this.setLoadingState(trigger, false);
     }
   }
-
   /**
    * Initialize deletion-specific components after modal is shown
    */

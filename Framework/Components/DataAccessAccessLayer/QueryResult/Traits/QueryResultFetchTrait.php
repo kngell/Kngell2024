@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 trait QueryResultFetchTrait
 {
-    public function all(): array
+    /**
+     * @return list<mixed>
+     */
+    public function fetchAll(): array
     {
         $this->initialize();
         $this->operation = 'all';
@@ -13,7 +16,13 @@ trait QueryResultFetchTrait
         return $this->paginator->applyPagination($results, 'all');
     }
 
-    public function first(): mixed
+    public function all(): self
+    {
+        $this->operation = 'all';
+        return $this;
+    }
+
+    public function fetchFirst(): mixed
     {
         $this->initialize();
         $this->operation = 'first';
@@ -27,7 +36,13 @@ trait QueryResultFetchTrait
         return $this->fetcher->fetchFirst();
     }
 
-    public function last(): mixed
+    public function first(): self
+    {
+        $this->operation = 'first';
+        return $this;
+    }
+
+    public function fetchLast(): mixed
     {
         $this->initialize();
         $this->operation = 'last';
@@ -38,11 +53,22 @@ trait QueryResultFetchTrait
             return $limited[0] ?? null;
         }
 
-        $results = $this->fetcher->fetchAll();
-        return !empty($results) ? end($results) : null;
+        return $this->fetcher->fetchLast();
     }
 
-    public function single(): mixed
+    public function last(): self
+    {
+        $this->operation = 'last';
+        return $this;
+    }
+
+    public function single(): self
+    {
+        $this->operation = 'single';
+        return $this;
+    }
+
+    public function fetchSingle(): mixed
     {
         $this->initialize();
         $this->operation = 'single';

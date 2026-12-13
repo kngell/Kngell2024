@@ -14,7 +14,8 @@ export default class EntityFormManager extends BaseFormManager {
       processors = {},
       actionBarSelectors = {},
       baseOptions = {},
-      hooks = {}
+      hooks = {},
+      listFields = []
     } = entityConfig;
 
     super({
@@ -48,7 +49,7 @@ export default class EntityFormManager extends BaseFormManager {
         },
         ...processors
       },
-
+      listFields,
       ...baseOptions,
       ...options
     });
@@ -60,6 +61,7 @@ export default class EntityFormManager extends BaseFormManager {
     this._validationRules = validationRules;
     this._actionBarSelectors = actionBarSelectors;
     this._hooks = hooks;
+    this._listFields = listFields;
 
     this._hooks.afterConstruct?.(this);
   }

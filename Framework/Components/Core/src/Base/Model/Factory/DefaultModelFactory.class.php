@@ -22,11 +22,13 @@ class DefaultModelFactory implements ModelFactoryInterface
             'get' => new ModelQueryGet($this->utils),
             'count' => new ModelQueryCount($this->utils),
             'lockForUpdate' => new ModelQueryLockForUpdate($this->utils),
+            'raw' => new ModelRawSql(),
 
             // Operation strategies
             'insert' => new ModelOperationInsert($this->utils, $this->md),
             'update' => new ModelOperationUpdate($this->utils, $this->md),
             'delete' => new ModelOperationDelete($this->utils, $this->md),
+            'restore' => new ModelOperationRestore($this->utils, $this->md),
 
             default => throw new InvalidArgumentException("Strategy type '$type' not supported")
         };
@@ -36,7 +38,7 @@ class DefaultModelFactory implements ModelFactoryInterface
     {
         $supported = [
             'all', 'one', 'find', 'first', 'last', 'page', 'get',
-            'insert', 'update', 'delete', 'count', 'ids', 'lockForUpdate',
+            'insert', 'update', 'delete', 'restore', 'count', 'ids', 'lockForUpdate', 'raw',
         ];
 
         return in_array($type, $supported);

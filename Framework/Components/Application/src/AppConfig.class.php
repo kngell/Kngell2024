@@ -10,26 +10,10 @@ final class AppConfig
     public const APP_MIN_VERSION = '8.2.11';
     public const APP_CORE_VERSION = '1.0.0';
 
-    private array $errorHandling = [];
-    private ?int $errorLevel = null;
     private array $config = [];
-    private array $session = [];
-    private ?string $newSessionDriver = null;
-    private bool $isSessionGlobal = false;
-    private ?string $globalSessionKey = null;
-    private array $cookie = [];
-    private array $cache = [];
-    private bool $isCacheGlobal = false;
-    private ?string $globalCacheKey = null;
-    private ?string $newCacheDriver = null;
-    private array $routes = [];
-    private ?string $routeHandler = null;
-    private ?string $newRouter = null;
-    private array $containerProviders = [];
-    private bool $isCli = false;
     private static ?self $instance = null;
 
-    private function __construct()
+    public function __construct()
     {
         $this->isCli = php_sapi_name() === 'cli';
     }
@@ -69,6 +53,13 @@ final class AppConfig
         }
         $this->errorLevel = $level;
         return $this;
+    }
+
+    public function getEnvFile(): string
+    {
+        $env = $_ENV['APP_ENV'] ?? $_SERVER['APP_ENV'] ?? getenv('APP_ENV') ?: null;
+
+        return $env === 'test' ? '.env.test' : '.env';
     }
 
     public function setSession(

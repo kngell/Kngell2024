@@ -21,8 +21,8 @@ enum StockItemCondition: string
     {
         return self::values();
     }
-    case NEW = 'new';
-    case REFURBISHED = 'refurbished';
-    case USED = 'used';
-    case DAMAGED = 'damaged';
+    case NEW = 'New';
+    case REFURBISHED = 'Refurbished';
+    case USED = 'Used';
+    case DAMAGED = 'Damaged';
 }

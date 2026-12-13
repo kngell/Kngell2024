@@ -68,9 +68,19 @@ enum StockEventType: string implements EntityVariantInterface
         };
     }
 
-    /**
-     * Subtype table name. Every stock event type has one.
-     */
+    public function toMovementType(): MovementType
+    {
+        return match ($this) {
+            self::RECEIPT => MovementType::PURCHASE,
+            self::RETURN => MovementType::RETURN,
+            self::SALE => MovementType::SALE,
+            self::WRITE_OFF => MovementType::WRITE_OFF,
+            self::TRANSFER => MovementType::TRANSFER,
+            self::CYCLE_COUNT,
+            self::ADJUSTMENT => MovementType::ADJUSTMENT,
+        };
+    }
+
     public function subtypeTable(): string
     {
         return match ($this) {

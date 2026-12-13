@@ -69,6 +69,8 @@ final class CartCollection
                 imageUrl: $imageUrl,
                 currencyCode: $currencyCode,
                 includesTax: $includesTax,
+                onSale: (bool) ($productData['onSale'] ?? false),
+                discountPercent: $productData['discountPercent'] ?? null,
             );
         }
     }

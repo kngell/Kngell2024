@@ -15,6 +15,8 @@ final class CartItem
     private ?Money $taxAmount = null;
     private ?Money $discountAmount = null;
     private ?array $attributes = null;
+    private bool $onSale = false;
+    private ?int $discountPercent = null;
 
     public function __construct(
         private int|string $itemId,
@@ -37,6 +39,8 @@ final class CartItem
         ?Money $taxAmount = null,
         ?Money $discountAmount = null,
         ?array $attributes = null,
+        bool $onSale = false,
+        ?int $discountPercent = null,
     ) {
         $this->includesTax = $includesTax ?? $this->taxManager->shouldPriceIncludeTax();
         $this->productId = $productId;
@@ -48,6 +52,8 @@ final class CartItem
         $this->taxAmount = $taxAmount ?? Money::zero($currencyCode ?? $defaultCurrencyCode);
         $this->discountAmount = $discountAmount ?? Money::zero($currencyCode ?? $defaultCurrencyCode);
         $this->attributes = $attributes ?? [];
+        $this->onSale = $onSale;
+        $this->discountPercent = $discountPercent;
 
         if ($price instanceof Money) {
             $this->price = $price;
@@ -195,6 +201,16 @@ final class CartItem
         return $this->weight;
     }
 
+    public function isOnSale(): bool
+    {
+        return $this->onSale;
+    }
+
+    public function getDiscountPercent(): ?int
+    {
+        return $this->discountPercent;
+    }
+
     public function setQuantity(int $quantity): self
     {
         $this->quantity = $quantity;
@@ -231,6 +247,8 @@ final class CartItem
             'imageUrl' => $this->imageUrl,
             'imageAlt' => $this->imageAlt,
             'category' => $this->category,
+            'onSale' => $this->onSale,
+            'discountPercent' => $this->discountPercent,
         ];
     }
 
@@ -256,9 +274,15 @@ final class CartItem
             sku: $data['sku'] ?? null,
             description: $data['description'] ?? null,
             taxRate: isset($data['taxRate']) ? (float) $data['taxRate'] : null,
-            taxAmount: isset($data['taxAmount']) ? $moneyManager->createMoney($data['taxAmount'], $data['currency'] ?? $defaultCurrencyCode) : null,
-            discountAmount: isset($data['discountAmount']) ? $moneyManager->createMoney($data['discountAmount'], $data['currency'] ?? $defaultCurrencyCode) : null,
+            taxAmount: isset($data['taxAmount'])
+                ? $moneyManager->createMoney($data['taxAmount'], $data['currency'] ?? $defaultCurrencyCode)
+                : null,
+            discountAmount: isset($data['discountAmount'])
+                ? $moneyManager->createMoney($data['discountAmount'], $data['currency'] ?? $defaultCurrencyCode)
+                : null,
             attributes: $data['attributes'] ?? $data['variant_data'] ?? null,
+            onSale: (bool) ($data['onSale'] ?? false),
+            discountPercent: isset($data['discountPercent']) ? (int) $data['discountPercent'] : null,
         );
     }
 }

@@ -50,8 +50,9 @@ export default class ServerErrorRenderer {
     // renderer has no dependency on the validation concern.
     let field = this.form.querySelector(`[name="${fieldName}"]`);
     if (!field) {
-      const escaped = fieldName.replace(/$$/g, "\\[").replace(/$$/g, "\\]");
-      field = this.form.querySelector(`[name="${escaped}"]`);
+      // const escaped = fieldName.replace(/$$/g, "\\[").replace(/$$/g, "\\]");
+      const escapedName = fieldName.replace(/\[/g, "\\[").replace(/\]/g, "\\]");
+      field = this.form.querySelector(`[name="${escapedName}"]`);
     }
     if (!field) {
       field = this.form.querySelector(`[data-field="${fieldName}"]`);

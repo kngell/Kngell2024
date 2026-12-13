@@ -20,5 +20,7 @@ interface SqlUpdateQueryBuilderInterface extends SqlQueryBuilderInterface, SqlCo
 
     public function innerJoin(mixed $query): static;
 
+    public function returning(bool $returning = false, array $fields = []): static;
+
     public function bulkData(mixed $data): static;
 }

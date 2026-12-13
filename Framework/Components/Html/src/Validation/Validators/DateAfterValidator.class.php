@@ -23,6 +23,7 @@ class DateAfterValidator extends AbstractValidator
         private readonly string $ruleValue,   // name of the field to compare against
         private readonly array $formData,
         private readonly string $fieldName,
+        private readonly bool $orEqual = false,   // ← new
     ) {
     }
 
@@ -39,7 +40,6 @@ class DateAfterValidator extends AbstractValidator
         );
 
         // If the referenced field is empty/missing, defer to its own Required rule.
-        // This rule is a no-op in that case.
         if ($this->isEmpty($otherDateValue)) {
             return false;
         }
@@ -47,20 +47,21 @@ class DateAfterValidator extends AbstractValidator
         $currentDate = $this->tryParse($this->trimString($this->inputValue));
         $otherDate = $this->tryParse($this->trimString($otherDateValue));
 
-        // If either side isn't a parseable date, let DateValidator report it.
-        // Avoids double errors and avoids the strtotime(false <= false) trap.
+        // If either side isn't parseable, defer to DateFormatValidator.
         if ($currentDate === null || $otherDate === null) {
             return false;
         }
 
-        if ($currentDate <= $otherDate) {
+        $isSatisfied = $this->orEqual
+            ? $currentDate >= $otherDate
+            : $currentDate > $otherDate;
+
+        if (!$isSatisfied) {
+            // ✅ Fix: use singular `message` key, which is what
+            // resolveRuleMessage() actually produces.
+            $template = $this->errorParams['message'] ?? '%s must be after %s';
             return $this->errorMessage(
-                sprintf(
-                    $this->errorParams['messages']['date_after']
-                        ?? 'The %s field must be a date after %s',
-                    $this->display,
-                    $this->ruleValue,
-                ),
+                sprintf($template, $this->display, $this->ruleValue),
                 $this->errorParams['classes'] ?? [],
             );
         }
@@ -76,7 +77,6 @@ class DateAfterValidator extends AbstractValidator
                 return $date;
             }
         }
-
         return null;
     }
 }

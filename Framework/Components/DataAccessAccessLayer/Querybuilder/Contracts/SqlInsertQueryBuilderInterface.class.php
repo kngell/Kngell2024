@@ -6,20 +6,22 @@ declare(strict_types=1);
  */
 interface SqlInsertQueryBuilderInterface extends SqlQueryBuilderInterface
 {
-    public function insertInto(string $table): self;
+    public function insertInto(string $table): static;
 
-    public function insert(mixed ...$data): self;
+    public function insert(mixed ...$data): static;
 
-    public function into(string $table): self;
+    public function into(string $table): static;
 
-    public function values(mixed ...$data): self;
+    public function values(mixed ...$data): static;
 
-    public function columns(string|array ...$columns): self;
+    public function columns(string|array ...$columns): static;
 
-    public function fromSelect(SqlSelectQueryBuilderInterface $selectQuery): self;
+    public function returning(bool $returning = false, array $fields = []): static;
+
+    public function fromSelect(SqlSelectQueryBuilderInterface $selectQuery): static;
 
     // INSERT-specific methods
-    public function onDuplicateKeyUpdate(array $updates): self;
+    public function onDuplicateKeyUpdate(array $updates): static;
 
-    public function ignore(): self;
+    public function ignore(): static;
 }

@@ -123,7 +123,9 @@ enum SqlOperator: string
             self::BETWEEN, self::NOT_BETWEEN => 15,
             self::IN, self::NOT_IN => 10,
             self::AND => 5,
-            self::OR, self::XOR => 1,
+            self::XOR => 3,
+            self::OR => 1,
+
             // Lowest precedence
             default => 0
         };
@@ -138,14 +140,51 @@ enum SqlOperator: string
         return preg_replace('/_[A-Z0-9]+$/', '', $this->value);
     }
 
+    // public static function exists(string $op): bool
+    // {
+    //     foreach (self::cases() as $case) {
+    //         if ($case->value === $op) {
+    //             return true;
+    //         }
+    //     }
+    //     return false;
+    // }
+    public function isPostfixUnary(): bool
+    {
+        return in_array($this, [
+            self::IS_TRUE, self::IS_FALSE, self::IS_UNKNOWN,
+            self::IS_NOT_TRUE, self::IS_NOT_FALSE, self::IS_NOT_UNKNOWN,
+        ], true) || in_array(strtoupper($this->value), ['IS NULL', 'IS NOT NULL'], true);
+    }
+
+    public function isListOperator(): bool
+    {
+        return $this === self::IN || $this === self::NOT_IN;
+    }
+
+    public function isRangeOperator(): bool
+    {
+        return $this === self::BETWEEN || $this === self::NOT_BETWEEN;
+    }
+
+    public function isConditionOperator(): bool
+    {
+        return $this->isPostfixUnary()
+            || $this->isListOperator()
+            || $this->isRangeOperator()
+            || in_array($this, [
+                self::EQUALS, self::NOT_EQUALS, self::NOT_EQUALS_ALT,
+                self::GREATER_THAN, self::LESS_THAN,
+                self::GREATER_THAN_OR_EQUAL, self::LESS_THAN_OR_EQUAL,
+                self::LIKE, self::NOT_LIKE, self::ILIKE,
+                self::REGEXP, self::NOT_REGEXP,
+                self::SIMILAR_TO, self::NOT_SIMILAR_TO,
+            ], true);
+    }
+
     public static function exists(string $op): bool
     {
-        foreach (self::cases() as $case) {
-            if ($case->value === $op) {
-                return true;
-            }
-        }
-        return false;
+        return self::tryFrom(strtoupper(trim($op))) !== null;
     }
 
     // LOGICAL

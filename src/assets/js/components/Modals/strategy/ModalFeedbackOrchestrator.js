@@ -34,7 +34,6 @@ export default class ModalFeedbackOrchestrator {
    * @param {Error|Object}  params.error
    * @param {Object}        params.result
    * @param {HTMLFormElement} [params.form]
-   * @param {Function}      [params.retryFn]   — async () => retryResult
    */
   handleError({ scenario, modal, error, result, form }) {
     const behavior = this.getBehavior(modal?.modalType || "form");
@@ -74,16 +73,16 @@ export default class ModalFeedbackOrchestrator {
     this.service.execute(plan);
   }
 
-  _isTokenMismatch(error, result) {
-    return (
-      result?.status === 419 ||
-      result?.code === "token_mismatch" ||
-      error?.status === 419 ||
-      this.csrfHandler.isTokenMismatchError(result || error)
-    );
-  }
+  // _isTokenMismatch(error, result) {
+  //   return (
+  //     result?.status === 419 ||
+  //     result?.code === "token_mismatch" ||
+  //     error?.status === 419 ||
+  //     this.csrfHandler.isTokenMismatchError(result || error)
+  //   );
+  // }
 
-  _isRetryLimit(result) {
-    return (result?.retryCount || 0) >= CsrfHandler.MAX_RETRIES;
-  }
+  // _isRetryLimit(result) {
+  //   return (result?.retryCount || 0) >= CsrfHandler.MAX_RETRIES;
+  // }
 }

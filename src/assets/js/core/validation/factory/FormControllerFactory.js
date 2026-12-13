@@ -38,7 +38,8 @@ export class FormControllerFactory {
       customSubmitHandler: options.customSubmitHandler,
       ajaxOptions: options.ajaxOptions,
       responseProcessors,
-      notificationPublisher: options.notificationPublisher || null
+      notificationPublisher: options.notificationPublisher || null,
+      listFields: options.listFields ?? []
     });
   }
 

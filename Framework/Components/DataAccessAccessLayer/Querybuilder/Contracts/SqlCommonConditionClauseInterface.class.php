@@ -38,7 +38,27 @@ interface SqlCommonConditionClauseInterface
 
     public function orWhere(mixed ...$conditions): static;
 
+    public function xorWhere(mixed ...$conditions): static;
+
+    public function whereNot(mixed ...$conditions): static;
+
+    public function orWhereNot(mixed ...$conditions): static;
+
+    public function andWhereNot(mixed ...$conditions): static;
+
+    public function xorWhereNot(mixed ...$conditions): static;
+
     public function and(mixed ...$conditions): static;   // alias
 
     public function or(mixed ...$conditions): static;   // alias
+
+    public function xor(mixed ...$conditions): static;
+
+    public function not(mixed ...$conditions): static;
+
+    public function orNot(mixed ...$conditions): static;
+
+    public function andNot(mixed ...$conditions): static;
+
+    public function xorNot(mixed ...$conditions): static;
 }

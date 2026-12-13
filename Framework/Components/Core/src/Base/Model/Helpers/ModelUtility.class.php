@@ -4,59 +4,28 @@ declare(strict_types=1);
 
 class ModelUtility implements ModelUtilityInterface
 {
-    public function normalizeData(mixed $data, Entity $prototype): ModelOperationPayload
+    private readonly ClockInterface $clock;
+
+    public function __construct(
+    ) {
+        $this->clock = new SystemClock();
+    }
+
+    public function normalizeData(mixed $data, Entity $prototype, mixed $returning = null): ModelOperationPayload
     {
-        return ModelOperationPayload::create($data, $prototype);
+        return ModelOperationPayload::create($data, $prototype, $returning);
     }
 
     public function processConditions(Entity $defaultEntity, mixed $params): ProcessedConditions
     {
-        if ($params instanceof Entity) {
-            return new ProcessedConditions($params, []);
-        }
-
-        if (is_array($params)) {
-            if ($params === []) {
-                $conditions = $defaultEntity->entityKeyIsInitialzed()
-                    ? [$defaultEntity->getEntityKeyField() => $defaultEntity->getEntityPrimarykeyValue()]
-                    : [];
-                return new ProcessedConditions($defaultEntity, $conditions);
-            }
-
-            $deleteOption = null;
-            $archivedAt = null;
-            $explicit = null;
-
-            if (array_key_exists('deleteOption', $params)) {
-                $deleteOption = $params['deleteOption'];
-                unset($params['deleteOption']);
-            }
-            if (array_key_exists('archived_at', $params)) {
-                $archivedAt = $params['archived_at'];
-                unset($params['archived_at']);
-                if (is_string($archivedAt) && $archivedAt !== '') {
-                    $archivedAt = new DateTimeImmutable($archivedAt);
-                }
-            }
-            if (array_key_exists('conditions', $params)) {
-                $explicit = $params['conditions'];
-                unset($params['conditions']);
-            }
-
+        if (is_array($params) && $params === [] && $defaultEntity->entityKeyIsInitialzed()) {
             return new ProcessedConditions(
                 $defaultEntity,
-                $explicit ?? $params,
-                $deleteOption,
-                $archivedAt instanceof DateTimeImmutable ? $archivedAt : null,
+                [$defaultEntity->getEntityKeyField() => $defaultEntity->getEntityPrimarykeyValue()],
             );
         }
 
-        if (is_string($params) || is_int($params)) {
-            $field = $defaultEntity->getEntityKeyField() ?? 'id';
-            return new ProcessedConditions($defaultEntity, [$field => $params]);
-        }
-
-        return new ProcessedConditions($defaultEntity, []);
+        return ProcessedConditions::fromParams($defaultEntity, $params);
     }
 
     public function updateTimestamps(Entity|array|CollectionInterface $entity, ?DateTimeImmutable $at = null): void
@@ -74,5 +43,40 @@ class ModelUtility implements ModelUtilityInterface
                 $item->touchTimestamps();
             }
         }
+    }
+
+    /**
+     * The write-path entry point. Extracts returning from $params,
+     * normalizes it, builds the payload, returns the rest as conditions.
+     *
+     * @return array{0: ModelOperationPayload, 1: array}
+     */
+    public function prepareSave(mixed $data, Entity $prototype, array $params): array
+    {
+        $returning = $this->normalizeReturning($params['returning'] ?? null);
+        unset($params['returning']);
+
+        $payload = ModelOperationPayload::create($data, $prototype, $returning, $params);
+
+        return [$payload, $params];
+    }
+
+    public function now(): DateTimeImmutable
+    {
+        return $this->clock->now();
+    }
+
+    private function normalizeReturning(mixed $returning): array
+    {
+        return match (true) {
+            $returning === null => [],
+            $returning === true => ['*'],
+            $returning === false => [],
+            is_string($returning) => [$returning],   // 'id' shorthand
+            is_array($returning) && ArrayUtils::isStringList($returning) => array_values($returning),
+            default => throw new InvalidArgumentException(
+                'returning must be true, a column name, or a non-empty list of columns',
+            ),
+        };
     }
 }

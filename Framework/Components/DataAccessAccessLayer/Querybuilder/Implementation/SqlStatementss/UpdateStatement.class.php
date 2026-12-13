@@ -34,6 +34,12 @@ class UpdateStatement extends AbstractStatement
 
         $parts[] = parent::build();
         $this->query = implode(' ', $parts);
+
+        if (array_key_exists('returning', $this->map)) {
+            $fields = $this->map['returning']['fields'] ?? ['*'];
+            $this->query .= ' RETURNING ' . implode(', ', $fields);
+        }
+
         return $this->query;
     }
 

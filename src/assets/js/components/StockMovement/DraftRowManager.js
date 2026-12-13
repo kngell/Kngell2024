@@ -38,7 +38,12 @@ export default class DraftRowManager {
       return this;
     }
 
-    this.nextIndex = this.draftArea.querySelectorAll(this.config.committedRowSelector).length;
+    // this.nextIndex = this.draftArea.querySelectorAll(this.config.committedRowSelector).length;
+
+    this.nextIndex = this.computeNextIndex();
+    this.logger.debug(
+      `Computed nextIndex: ${this.nextIndex} ` + `(existing table + draft rows considered)`
+    );
 
     this.wireAddSlot();
     this.wireExistingRows();
@@ -46,6 +51,22 @@ export default class DraftRowManager {
     this.logger.success(`DraftRowManager initialized (nextIndex: ${this.nextIndex})`);
 
     return this;
+  }
+
+  computeNextIndex() {
+    const re = /^movements\[(\d+)\]/;
+    const indices = new Set();
+
+    this.form
+      .querySelectorAll(
+        'input[name^="movements["], select[name^="movements["], textarea[name^="movements["]'
+      )
+      .forEach((el) => {
+        const m = el.name.match(re);
+        if (m) indices.add(Number(m[1]));
+      });
+
+    return indices.size === 0 ? 0 : Math.max(...indices) + 1;
   }
   validateAddSlot() {
     if (!this.formHandler) {
@@ -61,14 +82,6 @@ export default class DraftRowManager {
     ];
 
     return this.formHandler.validateAll(targets);
-  }
-
-  destroy() {
-    this.logger.debug("Destroying DraftRowManager");
-    this.boundHandlers.forEach(({ el, event, handler }) => {
-      el?.removeEventListener(event, handler);
-    });
-    this.boundHandlers = [];
   }
 
   wireAddSlot() {
@@ -132,24 +145,23 @@ export default class DraftRowManager {
     const values = this.valueAccessor.read(this.addSlot);
     this.logger.debug("Commit requested", { values: JSON.stringify(values) });
 
-    // Empty add slot → no-op
     const isEmpty = !values.product && !values.quantity && !values.condition;
     if (isEmpty) return null;
 
-    // Validate
     if (!this.validateAddSlot()) {
       this.addSlot.classList.add("is-invalid");
       return null;
     }
 
-    // Proceed with commit
     const template = this.form.querySelector(this.config.committedRowTemplateSelector);
     if (!template) {
       this.logger.error("Committed row template not found");
       return null;
     }
 
-    const index = this.nextIndex++;
+    // ← THE KEY CHANGE
+    const index = this.computeNextIndex();
+    this.nextIndex = index + 1; // keep the cached value meaningful for logging / asserts
     this.logger.debug(`Committing to index ${index}`);
 
     const row = this.rowFactory.create(template, index);
@@ -177,8 +189,16 @@ export default class DraftRowManager {
       return;
     }
 
-    const index = row.dataset.movementIndex ?? "?";
+    const index = row.getAttribute(this.config.indexAttribute) ?? "?";
     row.remove();
-    this.logger.debug(`Row removed at index ${index}`);
+    this.nextIndex = this.computeNextIndex(); // reflect reality in the cached value
+    this.logger.debug(`Row removed at index ${index}; nextIndex now ${this.nextIndex}`);
+  }
+  destroy() {
+    this.logger.debug("Destroying DraftRowManager");
+    this.boundHandlers.forEach(({ el, event, handler }) => {
+      el?.removeEventListener(event, handler);
+    });
+    this.boundHandlers = [];
   }
 }

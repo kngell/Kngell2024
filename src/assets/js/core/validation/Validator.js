@@ -205,11 +205,20 @@ export default class Validator {
   }
   createValidator(ruleName, fieldName, value, rawRuleValue) {
     const display = this.getFieldDisplayName(fieldName);
-    const ruleValue = rawRuleValue.ruleValue;
-    const messageTemplate = rawRuleValue.message;
+    let ruleValue = rawRuleValue;
+    let ruleMessage = null;
+    if (
+      rawRuleValue !== null &&
+      typeof rawRuleValue === "object" &&
+      !Array.isArray(rawRuleValue) &&
+      Object.prototype.hasOwnProperty.call(rawRuleValue, "ruleValue")
+    ) {
+      ruleValue = rawRuleValue.ruleValue;
+      ruleMessage = typeof rawRuleValue.message === "string" ? rawRuleValue.message : null;
+    }
 
     const errorParams = {
-      message: messageTemplate,
+      message: ruleMessage,
       classes: this.getErrorClasses(),
       fieldName,
       fieldPath: fieldName
@@ -268,23 +277,6 @@ export default class Validator {
     return Array.from(uniqueFieldNames);
   }
 
-  /**
-   * Look up a message by rule name from the global settings catalog.
-   *
-   * Under the current pipeline, every rule value in the loaded rules file
-   * carries its own resolved message, so this method is not called from
-   * createValidator. It remains available for callers that need a message
-   * without a resolved wrapper (ad-hoc client-side rules, dev tooling,
-   * tests). Falls back to the hardcoded default table.
-   */
-  // getMessageTemplate(ruleName) {
-  //   return (
-  //     this.globalSettings.messages?.[ruleName]?.message ??
-  //     this.globalSettings.messages?.[ruleName] ??
-  //     this.getDefaultMessage(ruleName)
-  //   );
-  // }
-
   getDefaultMessage(ruleName) {
     return this.globalSettings.defaultMessage?.[ruleName] ?? "%s is invalid.";
   }
@@ -338,32 +330,6 @@ export default class Validator {
         }
       : null;
   }
-
-  // parseNestedFieldName(fieldName) {
-  //   const bracketRegex = /^(\w+)\[(\d+)\]\[(\w+)\]$/;
-  //   let match = fieldName.match(bracketRegex);
-
-  //   if (match) {
-  //     return {
-  //       arrayName: match[1],
-  //       index: match[2],
-  //       field: match[3]
-  //     };
-  //   }
-
-  //   const dotRegex = /^(\w+)\[(\d+)\]\.(\w+)/;
-  //   match = fieldName.match(dotRegex);
-
-  //   if (match) {
-  //     return {
-  //       arrayName: match[1],
-  //       index: match[2],
-  //       field: match[3]
-  //     };
-  //   }
-
-  //   return null;
-  // }
 
   parseNestedFieldName(fieldName) {
     const bracketRegex = /^(\w+)\[([^\]]+)\]\[(\w+)\]$/; // index = any token

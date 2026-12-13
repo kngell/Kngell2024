@@ -169,6 +169,9 @@ CREATE TABLE
         FOREIGN KEY (performed_by) REFERENCES user (user_id) ON DELETE SET NULL
     ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci;
 
+ALTER TABLE stock_movement
+ADD COLUMN supplier_lot_ref VARCHAR(100) NULL AFTER item_condition;
+
 ALTER TABLE stock_movement ADD INDEX idx_product_warehouse_date (product_id, warehouse_id, created_at),
 ADD INDEX idx_reference_lookup (reference_type, reference_id);
 

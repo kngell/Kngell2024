@@ -5,26 +5,28 @@ declare(strict_types=1);
 abstract class SqlQuery extends SqlComponent
 {
     protected null|SqlClause|SqlCteClause $sqlClause;
-    protected null|DataStandardizerInterface $standardizer;
-    protected null|ClauseStandardizerFactory $clauseStandardizer;
+    protected null|DataStandardizerInterface $standardizer = null;
+    protected null|ClauseStandardizerFactory $clauseStandardizer = null;
     protected array $queryFlow = [];
     protected bool $isClosure = false;
-    protected null|string|closure $currentTable = null;
+
+    // NOTE: duplicates SqlComponent::$table. Consider removing one of them.
+    protected null|string|Closure $currentTable = null;
     protected array $clauseStandardiserArray = [];
     protected array $conditionsMap = [];
 
     public function __construct(
         null|SqlClause|SqlCteClause $sqlClause,
-        null|SqlStatement $SqlStatement = null,
+        null|SqlStatement $sqlStatement = null,
         null|EntityManagerInterface $em = null,
     ) {
-        parent::__construct($SqlStatement, $em);
+        parent::__construct($sqlStatement, $em);
         $this->sqlClause = $sqlClause;
     }
 
     public function build(): string
     {
-        $start = microtime(true);
+        $start = hrtime(true);
         $result = [];
         $previousClause = null;
         $whereClauseFound = false;
@@ -46,39 +48,45 @@ abstract class SqlQuery extends SqlComponent
             $this->prepareChild($child);
             $childQuery = $child->build();
 
-            if (!empty($childQuery)) {
-                if (($child instanceof ConditionGroup || $child instanceof ConditionClause) &&
-                    $child->getSqlClause() === SqlClause::WHERE) {
+            if ($childQuery !== '') {
+                $isWhereCondition = ($child instanceof ConditionGroup || $child instanceof ConditionClause)
+                    && $child->getSqlClause() === SqlClause::WHERE;
+
+                if ($isWhereCondition) {
                     if (!$whereClauseFound) {
                         $result[] = str_replace('_', ' ', SqlClause::WHERE->name);
                         $whereClauseFound = true;
                     } else {
                         $result[] = $child->getLogicalLink() ?? '';
                     }
-                    $result[] = $childQuery;
-                } else {
-                    $result[] = $childQuery;
                 }
+                $result[] = $childQuery;
             }
 
             $this->mergeChildState($child);
         }
 
-        $this->query = implode(' ', array_filter($result));
+        $this->query = implode(' ', array_filter($result, static fn ($s) => $s !== '' && $s !== null));
+        $this->buildTimeMs = (hrtime(true) - $start) / 1e6;
 
-        $this->buildTimeMs = (microtime(true) - $start) * 1000;
         return $this->query;
     }
 
     public function add(SqlComponent $component): void
     {
+        if ($this->wouldCreateCircularReference($component)) {
+            throw new LogicException('Adding this component would create a circular reference.');
+        }
         $this->children->add($component);
         $component->setParent($this);
     }
 
     public function remove(SqlComponent $component): void
     {
-        $this->children->removeByValue($component);
+        if ($this->children->valueExists($component)) {
+            $this->children->removeByValue($component);
+            $component->setParent(null);
+        }
     }
 
     public function isComposite(): bool
@@ -86,9 +94,6 @@ abstract class SqlQuery extends SqlComponent
         return true;
     }
 
-    /**
-     * @return null|SqlClause|SqlCteClause
-     */
     public function getSqlClause(): null|SqlClause|SqlCteClause
     {
         return $this->sqlClause;
@@ -101,22 +106,18 @@ abstract class SqlQuery extends SqlComponent
 
     public function getEntityManager(): EntityManagerInterface
     {
-        return $this->em;
-    }
-
-    public function execute(): array
-    {
-        throw new Exception('Not implemented');
+        return $this->em ?? throw new LogicException('EntityManager has not been set.');
     }
 
     protected function validateQueryFlow(): void
     {
+        // Override in subclasses.
     }
 
     protected function initializeComponents(): void
     {
-        if (!empty($initialParameters)) {
-            $this->state = new QueryState(parameters: $initialParameters);
+        if ($this instanceof SqlRawQuery) {
+            return;
         }
 
         $registry = new SqlFactoryRegistry($this, $this->em, $this->state);
@@ -126,36 +127,38 @@ abstract class SqlQuery extends SqlComponent
 
     protected function getClauseStandardizer(string $method): ?DataStandardizerInterface
     {
-        // Map the method to its clause context
-        $clause = SqlBuilderMethodRegistry::getClauseContext($method)?->value; // Fixed: $value not $valeu
+        $clause = SqlBuilderMethodRegistry::getClauseContext($method)?->value;
 
         if (!$clause) {
             return null;
         }
 
-        // Cache by clause (WHERE, FROM, ON, etc.)
+        // Cached per clause (WHERE, FROM, ON, ...). The instance is created for the
+        // first method that hits the clause, then re-pointed with setMethod().
         if (!array_key_exists($clause, $this->clauseStandardiserArray)) {
             $this->clauseStandardiserArray[$clause] = $this->clauseStandardizer?->create($method);
         }
 
         $instance = $this->clauseStandardiserArray[$clause];
-
-        // Set the specific method context for this call
-        if ($instance) {
-            $instance->setMethod($method);
-        }
+        $instance?->setMethod($method);
 
         return $instance;
     }
 
     protected function resolveMainTable(): string
     {
-        $entity = $this->em->getEntity();
+        $entity = $this->getEntityManager()->getEntity();
+
         if ($entity instanceof Entity) {
             return $entity->table();
         }
+
         if ($entity instanceof CollectionInterface) {
-            return $entity->first()->table();
+            $first = $entity->first();
+            if ($first instanceof Entity) {
+                return $first->table();
+            }
+            throw new RuntimeException('Unable to resolve main table: empty collection');
         }
 
         throw new RuntimeException('Unable to resolve main table');
@@ -164,16 +167,19 @@ abstract class SqlQuery extends SqlComponent
     protected function getUniqueTableName(string $method, string $table, array $map): array
     {
         $logicalName = $table;
-        if (in_array($table, $map)) {
+        if (in_array($table, $map, true)) {
             $counter = 1;
             do {
                 $logicalName = $table . '_logical_' . $counter;
                 $counter++;
-            } while (in_array($logicalName, $map) && $counter < 100);
+            } while (in_array($logicalName, $map, true) && $counter < 100);
+
+            if (in_array($logicalName, $map, true)) {
+                throw new RuntimeException("Unable to generate a unique logical name for table '{$table}'.");
+            }
         }
 
-        $key = $method . '|' . $logicalName;
-        return [$logicalName, $key];
+        return [$logicalName, $method . '|' . $logicalName];
     }
 
     protected function isBulkUpdate(): bool
@@ -189,19 +195,13 @@ abstract class SqlQuery extends SqlComponent
         if ($clause instanceof SqlCteClause) {
             $clauseKeyword = $clause->value;
         } elseif ($clause instanceof SqlClause) {
-            $clauseKeyword = str_replace('_', ' ', $clause->name);
-
-            if (method_exists($child, 'getPrefix')) {
-                $clauseKeyword = $child->getPrefix() . $clauseKeyword;
-            }
-            if (method_exists($child, 'getSuffix')) {
-                $clauseKeyword = $clauseKeyword . $child->getSuffix();
-            }
+            $clauseKeyword = $child->getPrefix() . str_replace('_', ' ', $clause->name) . $child->getSuffix();
         } else {
             $clauseKeyword = $clause->name;
         }
 
-        if (!($clause instanceof SqlClause && $clause === SqlClause::WHERE)) {
+        // WHERE is emitted in build() together with the first condition.
+        if ($clause !== SqlClause::WHERE) {
             $result[] = $clauseKeyword;
         }
     }

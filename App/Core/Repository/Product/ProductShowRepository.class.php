@@ -125,7 +125,7 @@ class ProductShowRepository extends Repository
         }
         $this->applyMixedConditions($select, $conditions);
 
-        $conditions = $this->applySqlKeywordsForSelect(
+        $conditions = $this->applySqlKeywords(
             $orderBy,
             $select,
         );

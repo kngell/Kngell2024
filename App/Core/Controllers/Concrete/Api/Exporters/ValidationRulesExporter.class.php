@@ -9,11 +9,13 @@ final class ValidationRulesExporter implements ConfigExporterInterface
         'min_value', 'max_value', 'required_if', 'required_checked', 'lte', 'gte', 'list', 'map',
         'array', 'max_items', 'min_items',
         'mimes', 'file_size', 'upload_limit', 'post_limit', 'max_files',
-        'integer', 'decimal', 'boolean', 'email', 'url', 'date', 'time',
+        'integer', 'decimal', 'boolean', 'email', 'url',
+        'date_format', 'future_date', 'date_after_or_equal', 'date_after',
+        'time_format', 'datetime_format',
     ];
 
     private const array SERVER_ONLY_RULES = [
-        'unique', 'exists', 'file', 'image', 'custom_callback',
+        'unique', 'exists', 'file', 'image', 'custom_callback', 'back_dating',
     ];
 
     public function __construct(

@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 /**
  * @method string resolveRedirectUrlSafe(?string $fallback = null)
+ *
+ * @property EntityRoutes $routes
+ * @property ?EntityVariantInterface $variant
  */
 trait HandlesControllerErrorsTrait
 {
@@ -42,6 +45,29 @@ trait HandlesControllerErrorsTrait
             MessageType::WARNING,
             HttpStatusCode::HTTP_BAD_REQUEST,
         );
+    }
+
+    protected function resolveRedirectUrlSafe(?string $fallback = null): string
+    {
+        try {
+            if ($this->currentEntityKey !== null) {
+                return $this->routes->listUrl(
+                    $this->currentEntityKey,
+                    $this->variant,
+                );
+            }
+        } catch (Throwable) {
+        }
+
+        try {
+            $history = $this->getNavigationHistory()->getRedirectUrl();
+            if (!empty($history)) {
+                return $history;
+            }
+        } catch (Throwable) {
+        }
+
+        return $fallback ?? DeletionFlowConfig::DEFAULT_REDIRECT->value;
     }
 
     private function avoidSelfRedirect(string $redirect, ?string $fallback): string

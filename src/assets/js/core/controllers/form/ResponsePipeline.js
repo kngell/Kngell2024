@@ -18,7 +18,7 @@ export default class ResponsePipeline {
     });
   }
 
-  process(result, controller) {
+  process(result, controller, extraContext = {}) {
     const form = controller.form;
 
     if (typeof result === "string") {
@@ -46,7 +46,8 @@ export default class ResponsePipeline {
       redirectUrl: result.redirect || null,
       redirectDelay: 1500,
       preventDefault: false,
-      metadata: {}
+      metadata: {},
+      ...extraContext
     };
 
     for (const processor of this.responseProcessors) {

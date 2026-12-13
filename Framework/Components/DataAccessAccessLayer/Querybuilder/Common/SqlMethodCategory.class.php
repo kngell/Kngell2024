@@ -18,12 +18,12 @@ enum SqlMethodCategory: string
             ],
 
             self::FROM => array_merge(
-                ['from'],
+                ['from', 'inner'],
                 array_map(fn (SqlJoinType $type) => strtolower($type->name) . 'Join', SqlJoinType::cases()),
                 array_map(fn (SqlJoinType $type) => 'inner' . strtolower($type->name) . 'Join', SqlJoinType::cases()),
                 array_map(fn (SqlJoinType $type) => strtolower($type->name), SqlJoinType::cases()),
                 // ON conditions
-                ['on', 'andOn', 'orOn', 'onClosure', 'onValue', 'orOnValue'],
+                ['on', 'onNot', 'xorOnNot', 'andOn', 'andOnNot', 'orOnNot', 'orOn', 'onClosure', 'xorOn', 'onValue', 'orOnValue'],
                 //delete method
                 ['deleteFrom'],
                 ['bulkData'],
@@ -32,7 +32,7 @@ enum SqlMethodCategory: string
             self::WHERE => [
                 'where', 'andWhere', 'orWhere', 'whereIn', 'whereNotIn',
                 'whereLike', 'whereNotLike', 'whereNull', 'whereNotNull',
-                'whereBetween', 'whereNotBetween', 'whereExists', 'whereNotExists',
+                'whereBetween', 'whereNotBetween', 'whereExists', 'whereNotExists', 'xorWhere', 'whereNot', 'andWhereNot', 'orWhereNot', 'xorWhereNot',
             ],
             self::GROUP_BY => ['groupBy'],
             self::HAVING => ['having', 'andHaving', 'orHaving'],
@@ -125,7 +125,7 @@ enum SqlMethodCategory: string
 
     public static function isFromMethod(string $method): bool
     {
-        $category = self::getCategoryForMethod($method);
+        $category = self::getCategoryForMethod(strtolower($method));
         return $category === self::FROM;
     }
     case UPDATE = 'update';

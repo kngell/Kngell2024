@@ -104,14 +104,15 @@ final class ArrayTypeChecker
 
     public static function isLikeKeyValuePair(array $data): bool
     {
-        $count = count($data);
-
-        // Must have even number of elements (key-value pairs)
-        if ($count % 2 !== 0 || $count === 0) {
+        if (!array_is_list($data)) {
             return false;
         }
 
-        // Validate all keys (even indexes) are strings
+        $count = count($data);
+        if ($count === 0 || $count % 2 !== 0) {
+            return false;
+        }
+
         for ($i = 0; $i < $count; $i += 2) {
             if (!is_string($data[$i])) {
                 return false;

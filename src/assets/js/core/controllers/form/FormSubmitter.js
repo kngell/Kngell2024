@@ -3,6 +3,7 @@ import {
   flattenToBracketNotation,
   treeToFormData
 } from "js/core/validation/Utils/serializeFormTree";
+import { FormTokenSource } from "js/core/csrf/TokenSource";
 
 const logger = new BrowserLogger("FormSubmitter");
 
@@ -10,6 +11,7 @@ export default class FormSubmitter {
   constructor(options, controller) {
     this.controller = controller;
     this.form = controller.form;
+    this.listFields = options.listFields ?? [];
 
     this.ajaxHandler = options.ajaxHandler || null;
     this.submissionMode = options.submissionMode || "ajax";
@@ -24,15 +26,20 @@ export default class FormSubmitter {
       hasCustomSubmitHandler: !!this.customSubmitHandler
     });
   }
-  async handleSubmit(event) {
-    if (this.isSubmitting) {
+  async handleSubmit(event, { retryCount = 0, tokenSource = null } = {}) {
+    const isRetry = retryCount > 0;
+
+    if (this.isSubmitting && !isRetry) {
       logger.warn("Form is already submitting — ignoring duplicate submit");
       return;
     }
 
+    const hadLock = this.isSubmitting;
+    if (!isRetry) this.isSubmitting = true;
+
     try {
-      this.isSubmitting = true;
-      logger.debug("handleSubmit() started");
+      this.controller.validationEngine?.realTimeValidator?.disable();
+      logger.debug(`handleSubmit() started (retry=${retryCount})`);
       this.controller.clearErrors();
 
       const tree = this.controller.getFormData();
@@ -49,31 +56,28 @@ export default class FormSubmitter {
         return await this.customSubmitHandler(this.form, this.controller, tree);
       }
 
-      return await this.handleSubmissionBasedOnMode(tree);
+      return await this.submitWithMode(tree, { retryCount, tokenSource });
     } finally {
-      this.isSubmitting = false;
-      logger.trace("handleSubmit() finished, isSubmitting reset");
+      if (!isRetry) this.isSubmitting = false;
+      this.controller.validationEngine?.realTimeValidator?.enable();
+      logger.trace("handleSubmit() finished");
     }
   }
 
-  async handleSubmissionBasedOnMode(tree) {
+  async submitWithMode(tree, ctx = {}) {
     logger.debug(`Submission mode: ${this.submissionMode}`);
-
     switch (this.submissionMode) {
       case "direct":
-        await this.submitDirect();
-        break;
+        return await this.submitDirect();
       case "ajax":
-        await this.submitViaAjax(tree);
-        break;
+        return await this.submitViaAjax(tree, ctx);
       case "mixed":
         try {
-          await this.submitViaAjax(tree);
+          return await this.submitViaAjax(tree, ctx);
         } catch (error) {
           logger.warn("AJAX submission failed, falling back to direct:", error);
-          await this.submitDirect();
+          return await this.submitDirect();
         }
-        break;
       default:
         throw new Error(`Unknown submission mode: ${this.submissionMode}`);
     }
@@ -97,52 +101,39 @@ export default class FormSubmitter {
       })
       .then(() => ({ success: true, mode: "direct" }));
   }
-  async submitViaAjax(tree) {
+  async submitViaAjax(tree, { retryCount = 0, tokenSource = null } = {}) {
     if (!this.ajaxHandler) {
       throw new Error("AJAX submission requires an AjaxHandler instance");
     }
 
     const hasFileUploads = this.hasFileUploads();
-    logger.debug(`submitViaAjax() — file uploads present: ${hasFileUploads}`);
+    const source = tokenSource ?? new FormTokenSource(this.form);
+
+    logger.debug(`submitViaAjax() — file uploads: ${hasFileUploads}, retry: ${retryCount}`);
+
+    const retryRequest = async (nextRetryCount) => {
+      // Full lifecycle on retry: re-validate, re-serialize, re-submit.
+      return this.handleSubmit(new Event("submit", { cancelable: true }), {
+        retryCount: nextRetryCount,
+        tokenSource: source
+      });
+    };
 
     const result = hasFileUploads
       ? await this.submitFileUploadForm(tree)
       : await this.submitRegularForm(tree);
 
-    return this.controller.processAjaxResult(result);
+    return this.controller.processAjaxResult(result, {
+      tokenSource: source,
+      retryRequest,
+      retryCount
+    });
   }
 
-  // async submitViaAjax() {
-  //   if (!this.ajaxHandler) {
-  //     throw new Error("AJAX submission requires an AjaxHandler instance");
-  //   }
-
-  //   const hasFileUploads = this.hasFileUploads();
-  //   logger.debug(`submitViaAjax() — file uploads present: ${hasFileUploads}`);
-
-  //   const result = hasFileUploads
-  //     ? await this.submitFileUploadForm()
-  //     : await this.submitRegularForm();
-
-  //   return this.controller.processAjaxResult(result);
-  // }
-
-  // async submitRegularForm() {
-  //   logger.trace(`POST (regular) → ${this.form.action}`);
-  //   return await this.ajaxHandler.postForm(this.form.action, this.form, {
-  //     headers: {
-  //       "X-Requested-With": "XMLHttpRequest",
-  //       Accept: "application/json",
-  //       ...this.ajaxOptions.headers
-  //     },
-  //     timeout: this.ajaxOptions.timeout || 30000,
-  //     ...this.ajaxOptions
-  //   });
-  // }
   async submitRegularForm(tree) {
     logger.trace(`POST (regular) → ${this.form.action}`);
 
-    const params = flattenToBracketNotation(tree);
+    const params = flattenToBracketNotation(tree, this.listFields);
 
     return await this.ajaxHandler.post(this.form.action, params.toString(), {
       headers: {
@@ -155,23 +146,9 @@ export default class FormSubmitter {
     });
   }
 
-  // async submitFileUploadForm() {
-  //   logger.trace(`POST (multipart) → ${this.form.action}`);
-  //   const formData = new FormData(this.form);
-  //   return await this.ajaxHandler.post(this.form.action, formData, {
-  //     headers: {
-  //       "X-Requested-With": "XMLHttpRequest",
-  //       Accept: "application/json",
-  //       ...this.ajaxOptions.headers
-  //     },
-  //     timeout: this.ajaxOptions.timeout || 30000,
-  //     ...this.ajaxOptions
-  //   });
-  // }
   async submitFileUploadForm(tree) {
     logger.trace(`POST (multipart) → ${this.form.action}`);
-
-    const formData = treeToFormData(tree);
+    const formData = treeToFormData(tree, this.listFields);
 
     return await this.ajaxHandler.post(this.form.action, formData, {
       headers: {
@@ -189,15 +166,12 @@ export default class FormSubmitter {
     logger.debug(`submit() with mode=${mergedOptions.mode}`);
 
     const tree = this.controller.getFormData();
-    console.log("POST tree:", tree); // ← and thi
-
     if (!this.controller.validate(null, tree)) {
       throw new Error("Form validation failed");
     }
-
     if (mergedOptions.mode === "direct") return await this.submitDirect();
     if (mergedOptions.mode === "ajax") return await this.submitViaAjax(tree);
-    return await this.handleSubmissionBasedOnMode(tree);
+    return await this.submitWithMode(tree);
   }
 
   hasFileUploads() {

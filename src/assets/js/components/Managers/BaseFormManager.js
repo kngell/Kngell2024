@@ -132,14 +132,44 @@ export default class BaseFormManager {
         this._isInitialized = true;
         return this;
       }
-      await this._initializeFormHandler(form);
+
       await this._initPlugins(form);
+      await this._initializeFormHandler(form);
+      await this._notifyPluginsFormHandlerReady();
+
+      if (this._initErrors?.length > 0) {
+        this.logger.warn(
+          `${this.constructor.name} initialized with ${this._initErrors.length} plugin error(s)`,
+          { failed: this._initErrors.map((e) => e.plugin) }
+        );
+      }
+
       this.logger.success(`${this.constructor.name} initialized`);
       this._isInitialized = true;
       return this;
     } catch (error) {
       this.logger.error(`Failed to initialize ${this.constructor.name}`, error);
       throw error;
+    }
+  }
+
+  async _notifyPluginsFormHandlerReady() {
+    if (!this.formHandler) return;
+
+    for (const plugin of this._pluginInstances.values()) {
+      if (typeof plugin.onFormHandlerReady !== "function") continue;
+
+      try {
+        await plugin.onFormHandlerReady(this);
+        this.logger.debug(`Plugin "${plugin.constructor.name}" notified of FormHandler readiness`);
+      } catch (error) {
+        this._initErrors?.push({
+          plugin: plugin.constructor.name,
+          error,
+          phase: "onFormHandlerReady"
+        });
+        this.logger.error(`Plugin "${plugin.constructor.name}" onFormHandlerReady failed:`, error);
+      }
     }
   }
 
@@ -214,6 +244,7 @@ export default class BaseFormManager {
         ajaxHandler: true,
         processors: this.options.processors,
         feedbackService: this.feedbackService, // ← new
+        listFields: this.options.listFields ?? [],
         ajaxOptions: {
           timeout: 300000,
           headers: {
@@ -300,7 +331,9 @@ export default class BaseFormManager {
     }
     await this.formHandler?.submit();
   }
-
+  getFormHandler() {
+    return this.formHandler;
+  }
   destroy() {
     this._pluginInstances.forEach((plugin) => {
       if (plugin.destroy) plugin.destroy();

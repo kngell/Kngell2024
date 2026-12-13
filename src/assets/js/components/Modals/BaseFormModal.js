@@ -5,6 +5,8 @@ import ModalFeedbackOrchestrator from "./strategy/ModalFeedbackOrchestrator";
 
 import { getModalBehavior, BEHAVIORS } from "./strategy/ModalBehaviorRegistry";
 import { ChannelKind } from "js/core/feedback/FeedbackEnums";
+import ModalActionHandler from "./ModalActionHandler";
+import { FormTokenSource } from "js/core/csrf/TokenSource";
 
 export default class BaseFormModal extends ModalBase {
   constructor(modalName, options = {}) {
@@ -20,6 +22,20 @@ export default class BaseFormModal extends ModalBase {
     this.onSuccess = options.onSuccess || null;
     this.onError = options.onError || null;
     this.ajax = new AjaxHandler();
+    // Modal non-form transport (open, cancel, future modal actions).
+    // Every modal gets one for free; overridable via options.actionHandler.
+    this.actionHandler =
+      options.actionHandler ??
+      new ModalActionHandler({
+        name: `${modalName}:action`,
+        ajaxOptions: {
+          timeout: 15000,
+          headers: {
+            "X-Requested-With": "XMLHttpRequest",
+            Accept: "application/json"
+          }
+        }
+      });
 
     this.formHandler = null;
     this.isRequesting = false;
@@ -508,31 +524,24 @@ export default class BaseFormModal extends ModalBase {
 
     const cancelBtn = this.currentModal.querySelector('[data-modal-cancel="true"]');
     const cancelForm = cancelBtn ? cancelBtn.closest("form") : null;
+    const tokenSource = cancelForm ? new FormTokenSource(cancelForm) : null;
 
-    let csrfToken = "";
-    if (cancelForm) {
-      const csrfInput = cancelForm.querySelector('input[name="csrfToken"]');
-      if (csrfInput) csrfToken = csrfInput.value;
-    }
+    // Fire-and-forget: disable CSRF retry — the modal is closing.
+    const result = await this.actionHandler.post(cancelUrl, {
+      tokenSource,
+      enableCsrfRetry: false,
+      buildPayload: () => {
+        const fd = new FormData();
+        if (tokenSource?.token) fd.append("csrfToken", tokenSource.token);
+        if (tokenSource?.name) fd.append("frm_name", tokenSource.name);
+        return fd;
+      }
+    });
 
-    if (!csrfToken) {
-      const fallbackInput = this.currentModal.querySelector('input[name="csrfToken"]');
-      csrfToken = fallbackInput ? fallbackInput.value : "";
-    }
-
-    const formData = new FormData();
-    if (csrfToken) {
-      formData.append("csrfToken", csrfToken);
-    }
-
-    try {
-      await this.ajax.post(cancelUrl, formData, {
-        json: true,
-        timeout: 5000
-      });
+    if (result.isSuccess) {
       this.logger.debug("Server cancellation notified");
-    } catch (error) {
-      this.logger.warn("Failed to notify server of cancellation:", error);
+    } else {
+      this.logger.warn("Failed to notify server of cancellation:", result.error);
     }
   }
   /**

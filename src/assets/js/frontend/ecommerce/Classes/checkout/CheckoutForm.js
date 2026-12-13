@@ -75,30 +75,9 @@ export default class CheckoutForm {
       for (let [key, value] of formData.entries()) {
         data[key] = value;
       }
-
-      console.log("Form Submitted!", data);
       alert("Order Placed Successfully! (Check console for data)");
 
-      // In a real application, send 'data' to your backend using fetch() or similar
-      // Example:
-      // fetch('/api/place-order', {
-      //     method: 'POST',
-      //     headers: { 'Content-Type': 'application/json' },
-      //     body: JSON.stringify(data)
-      // })
-      // .then(response => response.json())
-      // .then(result => {
-      //     console.log('Order API response:', result);
-      //     // Handle success or error
-      // })
-      // .catch(error => {
-      //     console.error('Error submitting order:', error);
-      //     alert('There was an error placing your order. Please try again.');
-      // });
-
-      // Optionally reset the form or redirect after successful submission
-      // this.form.reset();
-      // this.showStep(1);
+      // In a real application, send 'data' to your backend using fetch() or
     } else {
       console.log("Validation failed on final submission.");
     }
@@ -159,7 +138,7 @@ export default class CheckoutForm {
     // Payment Info (masking card number for security)
     const cardNumber = document.getElementById("cardNumber").value;
     document.getElementById("reviewCardNumber").textContent = `**** **** **** ${cardNumber.slice(
-      -4,
+      -4
     )}`;
     document.getElementById("reviewCardName").textContent =
       document.getElementById("cardName").value;

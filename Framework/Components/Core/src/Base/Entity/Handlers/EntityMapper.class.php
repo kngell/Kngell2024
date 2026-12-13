@@ -64,13 +64,38 @@ class EntityMapper implements EntityMapperInterface
 
         $map = [];
         foreach ($this->getReflector($entity)->getProperties(ReflectionProperty::IS_PRIVATE) as $property) {
-            $attributes = $property->getAttributes('EntityFieldId');
-            $dbFieldName = $this->getDatabaseFieldName($property, $attributes);
+            $dbFieldName = null;
+            foreach ($property->getAttributes() as $attribute) {
+                if ($this->isEntityFieldIdAttribute($attribute->getName())) {
+                    $args = $attribute->getArguments();
+                    $dbFieldName = $args['name'] ?? $args['dbField'] ?? null;
+                    break;
+                }
+            }
+            if ($dbFieldName === null) {
+                $dbFieldName = StringUtils::studlyCapsToUnderscore($property->getName());
+            }
             $map[$dbFieldName] = $property->getName();
         }
 
         return $this->cachedFieldMaps[$entityClass] = $map;
     }
+    // public function getFieldToPropertyMap(Entity $entity): array
+    // {
+    //     $entityClass = $entity::class;
+    //     if (isset($this->cachedFieldMaps[$entityClass])) {
+    //         return $this->cachedFieldMaps[$entityClass];
+    //     }
+
+    //     $map = [];
+    //     foreach ($this->getReflector($entity)->getProperties(ReflectionProperty::IS_PRIVATE) as $property) {
+    //         $attributes = $property->getAttributes('EntityFieldId');
+    //         $dbFieldName = $this->getDatabaseFieldName($property, $attributes);
+    //         $map[$dbFieldName] = $property->getName();
+    //     }
+
+    //     return $this->cachedFieldMaps[$entityClass] = $map;
+    // }
 
     public function getPropertyForField(Entity $entity, string $dbFieldName): ?ReflectionProperty
     {
@@ -91,11 +116,19 @@ class EntityMapper implements EntityMapperInterface
 
     public function unsetEntityPrimaryKey(Entity $entity): void
     {
-        $primaryKeyField = $this->getEntityKeyField($entity);
-        if ($primaryKeyField && $entity->entityKeyIsInitialzed()) {
-            $this->getReflector($entity)->getProperty($primaryKeyField)->setValue($entity, null);
+        $primaryKeyProperty = $this->getEntityKeyProperty($entity);   // 'id'
+        if ($primaryKeyProperty && $entity->entityKeyIsInitialzed()) {
+            $this->getReflector($entity)->getProperty($primaryKeyProperty)->setValue($entity, null);
         }
     }
+
+    // public function unsetEntityPrimaryKey(Entity $entity): void
+    // {
+    //     $primaryKeyField = $this->getEntityKeyField($entity);
+    //     if ($primaryKeyField && $entity->entityKeyIsInitialzed()) {
+    //         $this->getReflector($entity)->getProperty($primaryKeyField)->setValue($entity, null);
+    //     }
+    // }
 
     public function isPropertyInitialized(Entity $entity, string $field): bool
     {
@@ -203,11 +236,20 @@ class EntityMapper implements EntityMapperInterface
     {
         $reflector = $this->getReflector($entity);
         $fieldName = StringUtils::snakeCaseToCamelCase($field);
+
         foreach ($reflector->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {
-            if (strtolower($method->getName()) === 'get' . strtolower($fieldName) && $entity->entityKeyIsInitialzed()) {
+            if (strtolower($method->getName()) === 'get' . strtolower($fieldName)) {
                 return $method->invoke($entity);
             }
         }
+
+        if ($reflector->hasProperty($fieldName)) {
+            $property = $reflector->getProperty($fieldName);
+            if ($property->isInitialized($entity)) {
+                return $property->getValue($entity);
+            }
+        }
+
         return null;
     }
 

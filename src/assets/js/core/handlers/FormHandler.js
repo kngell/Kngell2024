@@ -34,6 +34,7 @@ export default class FormHandler extends BaseHandler {
       enableRealTime: true,
       submissionMode: "ajax",
       ajaxHandler: true,
+      listFields: this.options.listFields ?? [],
       ajaxOptions: { timeout: 30000, json: true, headers: {} },
       componentsManager: null,
       customDataProcessors: [],
@@ -84,6 +85,7 @@ export default class FormHandler extends BaseHandler {
         submissionMode: this.options.submissionMode,
         ajaxHandler: this.options.ajaxHandler,
         ajaxOptions: this.options.ajaxOptions,
+        listFields: this.options.listFields ?? [],
         // ✅ Pass only non-redirect processors to FormController
         responseProcessors: validatorProcessors,
         // ✅ Disable internal processor creation
@@ -120,7 +122,6 @@ export default class FormHandler extends BaseHandler {
 
     this.formController.dataProcessor.processFormData = (form) => {
       let data = originalProcessFormData.call(this.formController.dataProcessor, form);
-      // console.log(data);
       if (this.componentsManager) {
         data = this.componentsManager.getFormDataForComponents(data);
       }
@@ -189,19 +190,15 @@ export default class FormHandler extends BaseHandler {
     this._boundValidationStartHandler = () => this.setSubmitButtonLoading(true);
     this._boundValidationEndHandler = () => this.setSubmitButtonLoading(false);
 
-    // ── NEW: route container-level validation errors to the feedback service ──
-    // Fired by FormController.displayErrors when a field name has no DOM
-    // target (e.g. `movements` failing `array: true` when no rows exist).
-    // Field-level errors still render inline; only orphan errors reach here.
     this._boundValidationErrorHandler = (e) => {
-      const { message, fieldName, form } = e.detail || {};
+      const { message, fieldName, fields, errorCount, form, isContainerError } = e.detail || {};
       if (!message) return;
       if (form && form !== this.formController.form) return;
 
       const service = this.options.feedbackService;
       if (!service) {
         this.logger.warn(
-          `form:validation-error received but no feedbackService wired (field: ${fieldName})`
+          `form:validation-error received but no feedbackService wired (field: ${fieldName ?? "summary"})`
         );
         return;
       }
@@ -209,11 +206,17 @@ export default class FormHandler extends BaseHandler {
       const plan = service.reconcile(
         {
           success: false,
-          operation: "update", // no server operation; update is the safe default
-          status: 422, // 422-class: validation failure
+          operation: "update",
+          status: 422,
           error: message,
           feedback: {
-            extra: { fieldName, source: "client-validation" }
+            extra: {
+              fieldName: fieldName ?? null,
+              fields,
+              errorCount,
+              source: "client-validation",
+              isContainerError: !!isContainerError
+            }
           }
         },
         { scenario: "submit", form: this.formController.form }
@@ -222,6 +225,10 @@ export default class FormHandler extends BaseHandler {
       service.execute(plan);
     };
 
+    this.formController.form.addEventListener(
+      "form:validation-failed",
+      this._boundValidationFailedHandler
+    );
     this.formController.form.addEventListener("form:ajax-error", this._boundErrorHandler);
     this.formController.form.addEventListener("form:ajax-success", this._boundSuccessHandler);
     this.formController.form.addEventListener(
@@ -312,17 +319,6 @@ export default class FormHandler extends BaseHandler {
       return false;
     }
   }
-  // async validateAll() {
-  //   if (!this.formController) return false;
-  //   try {
-  //     const formData = this.formController.dataProcessor.processFormData(this.form);
-  //     this.formController.validator.formData = formData;
-  //     return await this.formController.validator.validateAll();
-  //   } catch (error) {
-  //     this.logger.error("Validation failed:", error);
-  //     return false;
-  //   }
-  // }
 
   validateField(fieldName) {
     if (!this.formController) return false;

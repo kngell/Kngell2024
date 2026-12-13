@@ -4,16 +4,17 @@ declare(strict_types=1);
 
 class QueryResult implements Countable, IteratorAggregate
 {
+    use SubQueryResultTrait;
     use QueryResultFetchTrait;
     use QueryResultFormatTrait;
     use QueryResultStatusTrait;
+    use QueryBatchResultTrat;
 
     private null|int|array $lastUpdateId = null;
     private null|int $lastOperationId = null;
     private null|string $entityKeyField = null;
     private QueryResultConfig $config;
     private QueryResultFetcher $fetcher;
-    private QueryResultFormatter $formatter;
     private bool $isInitialized = false;
     private string $operation = 'all';
     private QueryResultPaginator $paginator;
@@ -21,10 +22,11 @@ class QueryResult implements Countable, IteratorAggregate
     private int $rowCount = 0;
     private ?string $lastInsertId = null;
     private bool $isWriteOperation = false;
-    private bool $isSkipped = false;
-    private bool $executionStatus = false;
+    private bool $hasResultSet = false;
     private string $skipReason = '';
     private FetchStrategy $fetchStrategy = FetchStrategy::STANDARD;
+    private ?string $queryString = null;
+    private array $queryParameters = [];
 
     public function __construct(
         private DataMapperInterface $dataMapper,
@@ -35,6 +37,10 @@ class QueryResult implements Countable, IteratorAggregate
         private array $tableMap,
         private ?SqlStatement $statementType,
     ) {
+        $this->queryString = $pdoStatement?->queryString
+            ?? $dataMapper->getQueryString();
+        $this->queryParameters = $dataMapper->getQueryParameters();
+
         $this->initializeComponents();
         $this->executionStatus = $dataMapper->getExecutionStatus();
     }
@@ -52,6 +58,9 @@ class QueryResult implements Countable, IteratorAggregate
     public function getAffectedRows(): int
     {
         $this->initialize();
+        if ($this->hasResultSet) {
+            return $this->rowCount;
+        }
         return isset($this->pdoStatement) ? $this->pdoStatement->rowCount() : 0;
     }
 
@@ -69,10 +78,17 @@ class QueryResult implements Countable, IteratorAggregate
             return 0;
         }
 
-        if ($this->rowCount === 1 && $this->pdoStatement->columnCount() === 1) {
-            $value = $this->pdoStatement->fetchColumn(0);
+        // Scalar SELECT COUNT(*) special case — NOT for RETURNING results.
+        if ($this->rowCount === 1
+            && !$this->hasResultSet
+            && $this->pdoStatement !== null
+            && $this->pdoStatement->columnCount() === 1
+        ) {
+            $values = $this->fetcher->fetchColumn(0);
+            $value = $values[0] ?? null;
             return is_numeric($value) ? (int) $value : $this->rowCount;
         }
+
         return $this->rowCount;
     }
 
@@ -223,12 +239,12 @@ class QueryResult implements Countable, IteratorAggregate
 
     public function getQueryString(): string
     {
-        return $this->dataMapper->getQueryString();
+        return $this->queryString ?? '';
     }
 
     public function getQueryParameters(): array
     {
-        return $this->dataMapper->getQueryParameters();
+        return $this->queryParameters;
     }
 
     /**
@@ -350,6 +366,12 @@ class QueryResult implements Countable, IteratorAggregate
         return $this;
     }
 
+    public function markAsAggregate(): self
+    {
+        $this->isInitialized = true;
+        return $this;
+    }
+
     /**
      * @return string
      */
@@ -395,6 +417,23 @@ class QueryResult implements Countable, IteratorAggregate
         return $this->entityFactory->hasRelationships($this->entityClass);
     }
 
+    /**
+     * @return bool
+     */
+    public function hasResultSet(): bool
+    {
+        $this->initialize();
+        return $this->hasResultSet;
+    }
+
+    /**
+     * @return QueryResultFetcher
+     */
+    public function getFetcher(): QueryResultFetcher
+    {
+        return $this->fetcher;
+    }
+
     private function initialize(): void
     {
         if ($this->isInitialized) {
@@ -410,21 +449,22 @@ class QueryResult implements Countable, IteratorAggregate
                 throw new QueryResultException('PDOStatement not available from DataMapper');
             }
 
-            $this->rowCount = $this->pdoStatement->rowCount();
             $queryString = trim($this->getQueryString());
             $firstWord = strtoupper(explode(' ', $queryString)[0] ?? '');
             $this->isWriteOperation = in_array($firstWord, ['INSERT', 'UPDATE', 'DELETE', 'REPLACE']);
 
-            if ($this->isWriteOperation && $firstWord === 'INSERT') {
-                $this->lastInsertId = $this->dataMapper->lastInsertId() ?: null;
+            $this->hasResultSet = $this->isWriteOperation && str_contains(strtoupper($queryString), ' RETURNING ');
+
+            // 1. Fetcher must exist before any fetch happens.
+            $this->fetcher = new QueryResultFetcher($this->pdoStatement, $this->config);
+
+            // 2. Resolve rowCount.
+            if ($this->hasResultSet) {
+                $this->rowCount = count($this->fetcher->fetchAll());
+            } else {
+                $this->rowCount = $this->pdoStatement->rowCount();
             }
-
-            $this->fetcher = new QueryResultFetcher(
-                $this->pdoStatement,
-                $this->config,
-            );
-
-            // Initialize formatter
+            // 3. Formatter after fetcher, and after rowCount is settled.
             $this->formatter = new QueryResultFormatter(
                 $this,
                 $this->config,
@@ -433,7 +473,11 @@ class QueryResult implements Countable, IteratorAggregate
                 new CartesianDetector(),
                 $this->entityClass,
             );
-            // $this->formatter->setTableAlias($this->tableAlias);
+            if ($this->isWriteOperation && $firstWord === 'INSERT') {
+                $id = $this->dataMapper->lastInsertId();
+                $this->lastInsertId = ($id === false || $id === '0') ? null : (string) $id;
+            }
+
             $this->isInitialized = true;
         } catch (Throwable $exception) {
             throw new QueryResultException(

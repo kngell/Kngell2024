@@ -40,7 +40,9 @@ warehouse_id:
 occurred_at:
   display: "Occurred At"
   required: true
-  string: true
+  date_format: true
+  future_date: not_allowed
+  back_dating: 30 & ignore_edit # or: back_dating: { days: 30, ignore: edit }
 
 notes:
   display: "Notes"
@@ -50,13 +52,19 @@ notes:
 # ─── Receipt subtype (required only when event_type=receipt) ───
 quality_status:
   display: "Quality Status"
-  required_if: "event_type:receipt"
+  required_if: "stock_event_type:receipt"
   in: ["passed", "partial", "failed", "pending"]
 
 inspection_date:
   display: "Inspection Date"
-  required_if: "event_type:receipt"
-  string: true
+  required_if: "stock_event_type:receipt"
+  date_format: true
+  # Removed: date_after_or_equal: occurred_at
+  # Reason: inspection is a downstream gate on already-received stock.
+  # The only universal constraint is that it cannot be in the future.
+  # Lifecycle correctness (e.g. "INSPECTED status requires this date")
+  # belongs in the status machine, not in the date validator.
+  future_date: not_allowed
 
 quality_notes:
   display: "Quality Notes"
@@ -86,3 +94,8 @@ movements:
         display: "Condition"
         required_if: "product_id|quantity"
         in: ["new", "refurbished", "used", "damaged"]
+
+      supplier_lot_ref:
+        display: "Supplier Lot"
+        string: true
+        max_length: 100

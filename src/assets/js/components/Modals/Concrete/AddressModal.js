@@ -1,4 +1,5 @@
 import BaseFormModal from "../BaseFormModal";
+import { resolveTokenSource } from "js/core/csrf/TokenSource";
 
 export default class AddressModal extends BaseFormModal {
   constructor(options = {}) {
@@ -73,41 +74,32 @@ export default class AddressModal extends BaseFormModal {
       return;
     }
 
-    // Build modal URL
     const modalUrl = this.addressId
       ? `/checkout/address/edit/${this.addressId}`
       : `/checkout-address/add?address_type=${this.addressType}`;
+
+    const tokenSource = resolveTokenSource(trigger);
 
     this._isOpening = true;
     this.isRequesting = true;
     this.setLoadingState(trigger, true);
 
     try {
-      this.logger.debug(`Fetching address modal from: ${modalUrl}`);
-
-      // ✅ Use ajaxHandler (provided by BaseFormModal)
-      const result = await this.ajax.get(modalUrl, null, {
-        json: true,
-        timeout: 10000
+      const result = await this.actionHandler.get(modalUrl, {
+        tokenSource,
+        operation: "address-open"
       });
 
-      if (result.success === false) {
+      if (!result.isSuccess) {
         throw new Error(result.error || "Failed to load address form");
       }
 
-      const modalHtml = this._extractModalHtml(result);
-      if (!modalHtml) {
-        throw new Error("No modal HTML returned");
-      }
+      const modalHtml = this._extractModalHtml(result.result);
+      if (!modalHtml) throw new Error("No modal HTML returned");
 
       this.showModal(modalHtml);
       this.initializeModalComponents();
-
-      if (this.onModalOpened) {
-        this.onModalOpened(this.currentModal);
-      }
-
-      this.logger.debug(`Address modal opened successfully (${this.addressType})`);
+      if (this.onModalOpened) this.onModalOpened(this.currentModal);
     } catch (error) {
       this.logger.error("Failed to open address modal:", error);
       this._showError(error.message || "Failed to load address form");

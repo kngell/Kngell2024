@@ -64,6 +64,8 @@ interface EntityManagerInterface
 
     public function getAttribute(int $attribute): mixed;
 
+    public function getDatabaseName(): ?string;
+
     public function getDriverName(): string;
 
     public function getServerVersion(): string;

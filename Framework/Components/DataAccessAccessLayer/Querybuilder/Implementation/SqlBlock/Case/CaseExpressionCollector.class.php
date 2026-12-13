@@ -7,15 +7,17 @@ class CaseExpressionCollector extends SqlQuery implements CaseExpressionBuilderI
     use SqlWhereConditionTrait;
 
     private array $caseMap = [];
-    private int $caseCount = 0;
     private bool $hasCase = false;
     private bool $hasEnd = false;
     private bool $hasElse = false;
+    private ?BulkUpdateType $bulkUpdateType = null;
 
     public function __construct(
         ?EntityManagerInterface $em = null,
         ?SqlStatement $statement = null,
+        ?BulkUpdateType $bulkUpdateType = null,
     ) {
+        $this->bulkUpdateType = $bulkUpdateType;
         parent::__construct(null, $statement, $em);
         $this->initializeComponents();
         $this->initializeWithDependencies(
@@ -24,6 +26,12 @@ class CaseExpressionCollector extends SqlQuery implements CaseExpressionBuilderI
             $this->customAlias,
             $this->queryMap,
         );
+    }
+
+    public function setBulkUpdateType(?BulkUpdateType $bulkUpdateType): self
+    {
+        $this->bulkUpdateType = $bulkUpdateType;
+        return $this;
     }
 
     public function build(): string
@@ -40,7 +48,6 @@ class CaseExpressionCollector extends SqlQuery implements CaseExpressionBuilderI
         $this->caseMap[__FUNCTION__] = $expression;
         $this->queryFlow[] = __FUNCTION__;
         $this->hasCase = true;
-
         return $this;
     }
 
@@ -49,11 +56,9 @@ class CaseExpressionCollector extends SqlQuery implements CaseExpressionBuilderI
         if ($this->hasEnd) {
             throw new QueryBuildException('Cannot add WHEN after END');
         }
-
         if ($this->hasElse) {
             throw new QueryBuildException('Cannot add WHEN after ELSE');
         }
-
         $this->queryFlow[] = __FUNCTION__;
         return $this->where(...$conditions);
     }
@@ -64,10 +69,19 @@ class CaseExpressionCollector extends SqlQuery implements CaseExpressionBuilderI
         if (empty($whenConditions)) {
             throw new QueryBuildException('THEN must follow a WHEN clause');
         }
+        if ($this->bulkUpdateType === BulkUpdateType::CASE_WHEN) {
+            $candidate = $result[0] ?? null;
+            if (!is_string($candidate) || !preg_match('/^:[a-zA-Z_][a-zA-Z0-9_]*$/', $candidate)) {
+                throw new QueryBuildException(
+                    'In CASE_WHEN bulk mode, then() requires a single parameter placeholder string (e.g. ":p_column_0").',
+                );
+            }
+        }
 
         $this->caseMap['when_then'][] = [
             'when' => $whenConditions,
             'then' => $result,
+            'bulk_strategy' => $this->bulkUpdateType,
         ];
         $this->conditionsMap = [];
         $this->queryFlow[] = __FUNCTION__;
@@ -79,12 +93,23 @@ class CaseExpressionCollector extends SqlQuery implements CaseExpressionBuilderI
         if ($this->hasElse) {
             throw new QueryBuildException('ELSE can only be called once');
         }
-
         if (empty($this->caseMap['when_then'])) {
             throw new QueryBuildException('ELSE must be after at least one WHEN-THEN');
         }
 
-        $this->caseMap[__FUNCTION__] = $sqlExpression;
+        if ($this->bulkUpdateType === BulkUpdateType::CASE_WHEN) {
+            $candidate = $sqlExpression[0] ?? null;
+            if (!is_string($candidate) || $candidate === '') {
+                throw new QueryBuildException(
+                    'In CASE_WHEN bulk mode, else() requires a non-empty SQL identifier string (e.g. "`quantity`").',
+                );
+            }
+        }
+
+        $this->caseMap['else'] = [
+            'expression' => $sqlExpression,
+            'bulk_strategy' => $this->bulkUpdateType,
+        ];
         $this->queryFlow[] = __FUNCTION__;
         $this->hasElse = true;
         return $this;
@@ -95,7 +120,6 @@ class CaseExpressionCollector extends SqlQuery implements CaseExpressionBuilderI
         if ($this->hasEnd) {
             throw new QueryBuildException('END can only be called once');
         }
-
         $this->caseMap[__FUNCTION__] = $as;
         $this->queryFlow[] = __FUNCTION__;
         $this->hasEnd = true;

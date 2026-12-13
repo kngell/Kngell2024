@@ -97,6 +97,11 @@ abstract class AbstractDataMapper implements DataMapperInterface
         return $this->_con->getAttribute($attribute);
     }
 
+    public function getDatabaseName(): ?string
+    {
+        return $this->_con->getDatabaseName();
+    }
+
     public function getDriverName(): string
     {
         return $this->_con->getDriverName();

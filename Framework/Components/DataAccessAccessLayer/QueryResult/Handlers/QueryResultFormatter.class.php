@@ -34,43 +34,6 @@ class QueryResultFormatter
         return $this->asClassStandard($entityClass);
     }
 
-    public function asClassWithRelations(?string $entityClass = null): mixed
-    {
-        $entityClass = $entityClass ?? $this->queryResult->getEntity();
-
-        $originalOperation = $this->queryResult->getOperation();
-        if ($originalOperation === 'single') {
-            $this->queryResult->setOperation('all');
-        }
-
-        try {
-            $rows = $this->queryResult->asArray();
-
-            if (empty($rows)) {
-                return $this->handleEmptyResult($originalOperation);
-            }
-
-            if ($originalOperation === 'all') {
-                return $this->cartesianHydrator->hydrateCollection(
-                    $rows,
-                    $entityClass,
-                    $this->config->getTableAlias(),
-                    $this->config->getTableMap(),
-                );
-            }
-            return $this->cartesianHydrator->hydrateSingle(
-                $rows,
-                $entityClass,
-                $this->config->getTableAlias(),
-                $this->config->getTableMap(),
-            );
-        } finally {
-            if ($originalOperation === 'single') {
-                $this->queryResult->setOperation($originalOperation);
-            }
-        }
-    }
-
     public function asColumn(int $columnIndex = 0): array
     {
         $originalMode = $this->config->getFetchMode();
@@ -111,34 +74,63 @@ class QueryResultFormatter
         return $this->getResultsByOperation();
     }
 
-    public function count(): int
+    private function asClassWithRelations(?string $entityClass = null): mixed
     {
-        $columnResults = $this->asColumn(0);
+        $entityClass = $entityClass ?? $this->queryResult->getEntity();
 
-        if (!empty($columnResults) && is_numeric($columnResults[0])) {
-            return (int) $columnResults[0];
+        $originalOperation = $this->queryResult->getOperation();
+        if ($originalOperation === 'single') {
+            $this->queryResult->setOperation('all');
         }
 
-        return $this->queryResult->getRowCount();
-    }
+        try {
+            $rows = $this->queryResult->asArray();
 
-    private function requiresCartesianHandling(string $entityClass): bool
-    {
-        $primaryKeyField = $this->entityFactory->getPrimaryKeyField($entityClass);
-        $operation = $this->queryResult->getOperation();
-        $queryString = $this->queryResult->getQueryString();
+            if (empty($rows)) {
+                return $this->handleEmptyResult($originalOperation);
+            }
 
-        // Check for single entity with joins
-        if ($this->cartesianDetector->isSingleEntityWithJoins($queryString, $operation, $primaryKeyField)) {
-            return true;
+            if ($this->queryResult->hasResultSet()) {
+                $entities = $this->cartesianHydrator->hydrateSeparateEntities(
+                    $rows,
+                    $entityClass,
+                    $this->config->getTableAlias(),
+                    $this->config->getTableMap(),
+                );
+                // RETURNING: operation controls the shape.
+                if (in_array($originalOperation, ['single', 'first', 'last'], true)) {
+                    return $entities[0] ?? null;
+                }
+
+                $rows = $this->queryResult->getFetcher()->getCachedRows();
+                if (count($rows) === 1) {
+                    return $entities[0] ?? null;
+                }
+
+                return $entities;
+            }
+
+            // Joined SELECT: group cartesian rows back into entities.
+            if ($originalOperation === 'all') {
+                return $this->cartesianHydrator->hydrateCollection(
+                    $rows,
+                    $entityClass,
+                    $this->config->getTableAlias(),
+                    $this->config->getTableMap(),
+                );
+            }
+
+            return $this->cartesianHydrator->hydrateSingle(
+                $rows,
+                $entityClass,
+                $this->config->getTableAlias(),
+                $this->config->getTableMap(),
+            );
+        } finally {
+            if ($originalOperation === 'single') {
+                $this->queryResult->setOperation($originalOperation);
+            }
         }
-
-        // Check for collection that needs cartesian handling
-        if ($this->cartesianDetector->collectionRequiresCartesianHandling($queryString, $operation, $primaryKeyField)) {
-            return true;
-        }
-
-        return false;
     }
 
     private function asClassStandard(?string $entityClass = null): mixed
@@ -158,11 +150,60 @@ class QueryResultFormatter
                 'constructor_args' => $this->config->getConstructorArgs(),
             ]);
 
-            return $this->getResultsByOperation();
+            $raw = $this->getResultsByOperation();
+            $operation = $this->queryResult->getOperation();
+
+            if (in_array($operation, ['single', 'first', 'last'], true)) {
+                return $this->hydrateRowAsClass($raw, $entityClass);
+            }
+
+            if (!is_array($raw)) {
+                return $raw === null ? [] : [$this->hydrateRowAsClass($raw, $entityClass)];
+            }
+
+            return array_map(
+                fn (mixed $row): mixed => $this->hydrateRowAsClass($row, $entityClass),
+                $raw,
+            );
         } finally {
             $this->config->setClassName($originalClassName);
             $this->config->setFetchMode($originalMode);
         }
+    }
+
+    private function hydrateRowAsClass(mixed $item, string $entityClass): mixed
+    {
+        if ($item === null || is_object($item) && $item instanceof Entity) {
+            return $item;
+        }
+
+        if (is_array($item)) {
+            return $this->entityFactory->createFromDatabase($entityClass, $item);
+        }
+
+        return $item;
+    }
+
+    private function requiresCartesianHandling(string $entityClass): bool
+    {
+        $primaryKeyField = $this->entityFactory->getPrimaryKeyField($entityClass);
+        $operation = $this->queryResult->getOperation();
+        $queryString = $this->queryResult->getQueryString();
+
+        // Check for single entity with joins
+        if ($this->cartesianDetector->isSingleEntityWithJoins($queryString, $operation, $primaryKeyField)) {
+            return true;
+        }
+
+        // Check for collection that needs cartesian handling
+        if ($this->cartesianDetector->collectionRequiresCartesianHandling($queryString, $operation, $primaryKeyField)) {
+            return true;
+        }
+        if ($this->queryResult->hasResultSet()) {
+            return true;
+        }
+
+        return false;
     }
 
     private function handleEmptyResult(string $operation): mixed
@@ -184,9 +225,10 @@ class QueryResultFormatter
         $operation = $this->queryResult->getOperation();
 
         return match ($operation) {
-            'first', 'single' => $this->queryResult->first(),
-            'last' => $this->queryResult->last(),
-            default => $this->queryResult->all()
+            'first' => $this->queryResult->fetchFirst(),
+            'single' => $this->queryResult->fetchSingle(),
+            'last' => $this->queryResult->fetchLast(),
+            default => $this->queryResult->fetchAll()
         };
     }
 }

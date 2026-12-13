@@ -57,16 +57,16 @@ class CycleClause extends SqlComponent implements RegularClauseComponentInterfac
         return self::CLAUSE;
     }
 
-    /**
-     * @param null|StatementType $context
-     *
-     * @return CycleClause
-     */
-    public function setContext(?StatementType $context): CycleClause
-    {
-        $this->context = $context;
-        return $this;
-    }
+    // /**
+    //  * @param null|StatementType $context
+    //  *
+    //  * @return CycleClause
+    //  */
+    // public function setContext(?StatementType $context): CycleClause
+    // {
+    //     $this->context = $context;
+    //     return $this;
+    // }
 
     private function buildPostgreSQLCycle(): string
     {

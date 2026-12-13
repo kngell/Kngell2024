@@ -80,17 +80,16 @@ class SqlExpression extends SqlComponent implements ClauseComponentInterface
     private function isRawExpression(string $value): bool
     {
         $patterns = [
-            '/^[a-zA-Z_][a-zA-Z0-9_]*\(.*\)$/',  // Function: NOW(), COUNT(*)
-            '/^[a-zA-Z_][a-zA-Z0-9_]*\.[a-zA-Z_][a-zA-Z0-9_]*$/', // Column: table.column
-            '/^[0-9]+$/', // Numbers
+            '/^[a-zA-Z_][a-zA-Z0-9_]*\(.*\)$/',
+            '/^[a-zA-Z_][a-zA-Z0-9_]*\.[a-zA-Z_][a-zA-Z0-9_]*$/',
+            '/^[0-9]+$/',
+            '/^:[a-zA-Z_][a-zA-Z0-9_]*$/',   // ← add: raw parameter placeholders
         ];
-
         foreach ($patterns as $pattern) {
             if (preg_match($pattern, $value)) {
                 return true;
             }
         }
-
         return false;
     }
 }

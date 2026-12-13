@@ -4,6 +4,22 @@ declare(strict_types=1);
 
 trait AppConfigGettersAndSettersTrait
 {
+    private array $errorHandling = [];
+    private ?int $errorLevel = null;
+    private array $session = [];
+    private ?string $newSessionDriver = null;
+    private bool $isSessionGlobal = false;
+    private ?string $globalSessionKey = null;
+    private array $cookie = [];
+    private array $cache = [];
+    private bool $isCacheGlobal = false;
+    private ?string $globalCacheKey = null;
+    private ?string $newCacheDriver = null;
+    private array $routes = [];
+    private ?string $routeHandler = null;
+    private ?string $newRouter = null;
+    private array $containerProviders = [];
+    private bool $isCli = false;
     // ─── App-level scalars ────────────────────────────────────────────
 
     public function getAppName(): string

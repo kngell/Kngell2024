@@ -173,7 +173,7 @@ final class DeleteWorkflowService
                 identifier: $id,
                 deleteOption: $deleteOption,
                 publicId: $publicId,
-                operation: $modelResult->getSqlOperation()->value,
+                operation: $modelResult->getSqlOperation()?->toFeedbackOperation() ?? 'skip',
                 wasSkipped: $modelResult->wasSkipped(),
                 blockType: $blockType,
                 keyId: $keyId,

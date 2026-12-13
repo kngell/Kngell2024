@@ -28,7 +28,7 @@ final class StockMovementRowNormalizerTest extends TestCase
             'product_id' => 10,
             'variant_id' => 20,
             'quantity' => 5,
-            'item_condition' => 'new',
+            'item_condition' => StockItemCondition::NEW->value,   // ← was 'new'
         ], $result[0]);
     }
 
@@ -44,7 +44,7 @@ final class StockMovementRowNormalizerTest extends TestCase
 
         $this->assertNull($result[0]['id']);
         $this->assertSame(10, $result[0]['product_id']);
-        $this->assertSame('used', $result[0]['item_condition']);
+        $this->assertSame(StockItemCondition::USED->value, $result[0]['item_condition']);   // ← was 'used'
     }
 
     public function test_defaults_item_condition_to_new(): void
@@ -56,7 +56,7 @@ final class StockMovementRowNormalizerTest extends TestCase
             'quantity' => '3',
         ]]);
 
-        $this->assertSame('new', $result[0]['item_condition']);
+        $this->assertSame(StockItemCondition::NEW->value, $result[0]['item_condition']);
     }
 
     public function test_drops_rows_without_product(): void

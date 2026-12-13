@@ -10,7 +10,7 @@ enum BulkUpdateType: string
             self::DERIVED_TABLE => BulkRowUnionAll::class,
             self::ROW_CONSTRUCTOR => BulkRowRowConstructor::class,
             self::TEMP_TABLE => BulkRowTempTable::class,
-            self::BATCH => BulkRowBatchUpdates::class,
+            self::CASE_WHEN => BulkCaseWhen::class,
             self::UPSERT, self::AUTO => throw new LogicException(
                 "{$this->name} doesn't map directly to a row builder. Use factory instead.",
             ),
@@ -23,9 +23,9 @@ enum BulkUpdateType: string
             self::DERIVED_TABLE => true,
             self::ROW_CONSTRUCTOR => BulkRowRowConstructor::supports($em),
             self::TEMP_TABLE => BulkRowTempTable::supports($em),
-            self::BATCH => true,
             self::UPSERT => $this->supportsUpsert($em),
             self::AUTO => true,
+            self::CASE_WHEN => true
         };
     }
 
@@ -39,7 +39,6 @@ enum BulkUpdateType: string
     case ROW_CONSTRUCTOR = 'row';        // VALUES ROW() syntax (MySQL 8.0.19+)
     case TEMP_TABLE = 'temp';            // Temporary table (large datasets)
     case PARAM_VALUES = 'param';         // VALUES (:p1, :p2) syntax (universal fallback)
-    case BATCH = 'batch';                // Individual updates in transaction
 
     // Special strategies
     case UPSERT = 'upsert';              // INSERT ... ON DUPLICATE KEY UPDATE
@@ -47,4 +46,5 @@ enum BulkUpdateType: string
 
     // @deprecated - Use ROW_CONSTRUCTOR instead
     case VALUES_CONSTRUCTOR = 'values';
+    case CASE_WHEN = 'case_when';
 }

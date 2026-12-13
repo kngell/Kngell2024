@@ -8,9 +8,9 @@ interface SqlQueryBuilderInterface
 {
     public function build(): string;
 
-    public function execute(): array;
+    public function execute(): null|QueryResult;
 
     public function getStatement(): ?SqlStatement;
 
-    public function setParent(?SqlComponent $parent): SqlComponent;
+    public function setParent(?SqlComponent $parent): static;
 }

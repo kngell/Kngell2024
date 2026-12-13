@@ -24,11 +24,7 @@ class EntityHydrator implements EntityHydratorInterface
     public function assign(Entity $entity, array $data): Entity
     {
         foreach ($data as $key => $value) {
-            // dd($data);
             $officialKey = $entity->getRelationshipKeyFromDataKey($key);
-            // if ($officialKey === 'footer_menu_link') {
-            //     $stop = true;
-            // }
             if ($officialKey && is_array($value)) {
                 $this->entityFactory->getRelationManager()->hydrateRelatedEntity(
                     $entity,
@@ -40,7 +36,12 @@ class EntityHydrator implements EntityHydratorInterface
                     $entity->getRelatedEntities(),
                 );
             } else {
-                if ($key === $entity->getEntityKeyField() && empty($value)) {
+                $keyField = $entity->getEntityKeyField();
+                $keyProperty = $entity->getEntityKeyProperty();
+
+                $isKeySpelling = ($key === $keyField) || ($key === $keyProperty) || $key === 'id';
+
+                if ($isKeySpelling && empty($value)) {
                     continue;
                 }
                 $entity->__set($key, $value);

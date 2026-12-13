@@ -7,6 +7,7 @@ class ConditionClause extends SqlQuery implements RegularClauseComponentInterfac
     private ?SqlOperator $operator = null;
     private ?SqlClause $clauseContext;
     private ?QueryRulesInterface $conditionRule;
+    private ?bool $negated = null;
 
     public function __construct(
         private mixed $conditions,
@@ -36,12 +37,32 @@ class ConditionClause extends SqlQuery implements RegularClauseComponentInterfac
 
         $childrenSql = parent::build();
 
-        // Update state from condition rule
         if ($this->conditionRule instanceof QueryRulesInterface && method_exists($this->conditionRule, 'getState')) {
             $this->state = $this->state->merge($this->conditionRule->getState());
         }
-        return $this->combineWithChildren($conditionSql, $childrenSql);
+
+        $sql = $this->combineWithChildren($conditionSql, $childrenSql);
+
+        return $this->isNegated() ? 'NOT (' . $sql . ')' : $sql;
     }
+
+    // public function build(): string
+    // {
+    //     $this->initializeConditionRule();
+    //     $conditions = $this->getConditions();
+    //     $conditionSql = $this->conditionRule->getRule($conditions);
+    //     if (empty($conditionSql)) {
+    //         return '';
+    //     }
+
+    //     $childrenSql = parent::build();
+
+    //     // Update state from condition rule
+    //     if ($this->conditionRule instanceof QueryRulesInterface && method_exists($this->conditionRule, 'getState')) {
+    //         $this->state = $this->state->merge($this->conditionRule->getState());
+    //     }
+    //     return $this->combineWithChildren($conditionSql, $childrenSql);
+    // }
 
     public function getMethod(): string
     {
@@ -65,14 +86,24 @@ class ConditionClause extends SqlQuery implements RegularClauseComponentInterfac
     public function getLogicalLink(): string
     {
         if ($this->logicalLink === null) {
-            $this->logicalLink = SqlBuilderMethodRegistry::getLogicalLink($this->method)->name;
+            $this->logicalLink = SqlBuilderMethodRegistry::getConnector($this->method)->base()->toSql(); // AND | OR | XOR
         }
         return $this->logicalLink;
     }
 
+    public function toggleNegation(): void
+    {
+        $this->negated = !$this->isNegated();
+    }
+
+    public function isNegated(): bool
+    {
+        return $this->negated ??= SqlBuilderMethodRegistry::getConnector($this->method)->isNegated();
+    }
+
     public function getConditions(): array
     {
-        if (in_array($this->method, ['on', 'onValue', 'orOnValue'])) {
+        if ($this->isOnConditionMethod()) {
             $this->helper->setJoinMapping(
                 $this->conditions['fromTable'] ?? null,
                 $this->conditions['toTable'] ?? null,
@@ -84,7 +115,7 @@ class ConditionClause extends SqlQuery implements RegularClauseComponentInterfac
 
     public function requiresGrouping(): bool
     {
-        if ($this->getLogicalLink() === 'OR') {
+        if (in_array($this->getLogicalLink(), ['OR', 'OR NOT', 'XOR', 'XOR NOT'], true)) {
             return true;
         }
 
@@ -114,10 +145,17 @@ class ConditionClause extends SqlQuery implements RegularClauseComponentInterfac
         $mapping = SqlBuilderMethodRegistry::getMapping($this->method);
         return [
             'method' => $this->method,
-            'logic' => $mapping['link']->name,
-            'sql_op' => $mapping['operator']->value,
-            'precedence' => $mapping['operator']->getPrecedence(),
+            'logic' => ($mapping['link'] ?? SqlConditionLink::AND)->toSql(),
+            'sql_op' => $mapping['operator']?->value,
+            'precedence' => $mapping['operator']?->getPrecedence(),
         ];
+    }
+
+    private function isOnConditionMethod(): bool
+    {
+        // isOnMethod() misses orOnValue (link OR, name does not start with 'on')
+        return SqlBuilderMethodRegistry::isOnMethod($this->method)
+            || in_array($this->method, ['onValue', 'orOnValue'], true);
     }
 
     private function isComplexCondition(): bool

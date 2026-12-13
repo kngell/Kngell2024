@@ -42,6 +42,40 @@ final class StockMovementSyncServiceTest extends TestCase
         $this->assertFalse($result->changed);
     }
 
+    public function test_sync_with_sale_movement_type_negates_positive_payload(): void
+    {
+        // A SALE event with a positive payload quantity must produce a
+        // negative level delta (signedDelta forces -abs for SALE).
+        $this->movementModel->method('save')->willReturn($this->successResult());
+
+        $level = $this->level(quantity: 100);
+        $level->expects($this->once())->method('setQuantity')->with(95);   // 100 - 5
+
+        $this->stockLevelModel->method('lockFor')->willReturn($level);
+        $this->stockLevelModel->method('save')->willReturn($this->successResult());
+
+        $this->service()->sync($this->context(
+            movements: [
+                ['product_id' => 'hash:p', 'variant_id' => '', 'quantity' => '5', 'item_condition' => 'new'],
+            ],
+            movementType: MovementType::SALE,
+        ));
+    }
+
+    public function test_sync_throws_for_transfer_until_ux_is_shipped(): void
+    {
+        // (If the guard lives in the listener, this test moves there instead.)
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessageMatches('/transfer/i');
+
+        $this->service()->sync($this->context(
+            movements: [
+                ['product_id' => 'hash:p', 'variant_id' => '', 'quantity' => '5', 'item_condition' => 'new'],
+            ],
+            movementType: MovementType::TRANSFER,
+        ));
+    }
+
     // ─── Insert ──────────────────────────────────────────────────
 
     public function test_insert_creates_new_movement_and_updates_level(): void
@@ -75,7 +109,7 @@ final class StockMovementSyncServiceTest extends TestCase
 
     public function test_update_changes_movement_and_adjusts_level(): void
     {
-        $existing = $this->movement(id: 30, productId: 10, qty: 5, condition: 'new');
+        $existing = $this->movement(id: 30, productId: 10, qty: 5, condition: StockItemCondition::NEW->value);
 
         $this->movementModel
             ->method('all')
@@ -107,7 +141,7 @@ final class StockMovementSyncServiceTest extends TestCase
 
     public function test_unchanged_update_returns_no_change(): void
     {
-        $existing = $this->movement(id: 30, productId: 10, qty: 5, condition: 'new');
+        $existing = $this->movement(id: 30, productId: 10, qty: 5, condition: StockItemCondition::NEW->value);
 
         $this->movementModel
             ->method('all')
@@ -131,7 +165,7 @@ final class StockMovementSyncServiceTest extends TestCase
 
     public function test_delete_removes_orphans_and_decrements_level(): void
     {
-        $existing = $this->movement(id: 30, productId: 10, qty: 5, condition: 'new');
+        $existing = $this->movement(id: 30, productId: 10, qty: 5, condition: StockItemCondition::NEW->value);
 
         $this->movementModel
             ->method('all')
@@ -166,7 +200,7 @@ final class StockMovementSyncServiceTest extends TestCase
     {
         // Regression guard: a delete with no other rows on the tuple must
         // still adjust the level. This was broken in the original listener.
-        $existing = $this->movement(id: 30, productId: 10, qty: 5, condition: 'new');
+        $existing = $this->movement(id: 30, productId: 10, qty: 5, condition: StockItemCondition::NEW->value);
 
         $this->movementModel
             ->method('all')
@@ -215,8 +249,8 @@ final class StockMovementSyncServiceTest extends TestCase
 
     public function test_mixed_insert_update_delete(): void
     {
-        $m30 = $this->movement(id: 30, productId: 10, qty: 5, condition: 'new');
-        $m31 = $this->movement(id: 31, productId: 11, qty: 3, condition: 'used');
+        $m30 = $this->movement(id: 30, productId: 10, qty: 5, condition: StockItemCondition::NEW->value);
+        $m31 = $this->movement(id: 31, productId: 11, qty: 3, condition: StockItemCondition::USED->value);
 
         $this->movementModel
             ->method('all')
@@ -244,9 +278,9 @@ final class StockMovementSyncServiceTest extends TestCase
             operation: 'update',
             movements: [
                 // insert new
-                ['id' => '', 'product_id' => 'hash:p', 'variant_id' => '', 'quantity' => '4', 'item_condition' => 'new'],
+                ['id' => '', 'product_id' => 'hash:p', 'variant_id' => '', 'quantity' => '4', 'item_condition' => StockItemCondition::NEW->value],
                 // update m30
-                ['id' => 'hash:30', 'product_id' => 'hash:p', 'variant_id' => '', 'quantity' => '8', 'item_condition' => 'new'],
+                ['id' => 'hash:30', 'product_id' => 'hash:p', 'variant_id' => '', 'quantity' => '8', 'item_condition' => StockItemCondition::NEW->value],
                 // m31 not present → delete
             ],
         ));
@@ -273,13 +307,13 @@ final class StockMovementSyncServiceTest extends TestCase
         $this->expectExceptionMessage('Failed to synchronize stock movements');
 
         $this->service()->sync($this->context(movements: [
-            ['product_id' => 'hash:p', 'variant_id' => '', 'quantity' => '5', 'item_condition' => 'new'],
+            ['product_id' => 'hash:p', 'variant_id' => '', 'quantity' => '5', 'item_condition' => StockItemCondition::NEW->value],
         ]));
     }
 
     public function test_throws_when_delete_fails(): void
     {
-        $existing = $this->movement(id: 30, productId: 10, qty: 5, condition: 'new');
+        $existing = $this->movement(id: 30, productId: 10, qty: 5, condition: StockItemCondition::NEW->value);
 
         $this->movementModel
             ->method('all')
@@ -312,7 +346,7 @@ final class StockMovementSyncServiceTest extends TestCase
         $this->stockLevelModel->method('save')->willReturn($this->successResult());
 
         $result = $this->service()->sync($this->context(movements: [
-            ['product_id' => 'hash:p', 'variant_id' => '', 'quantity' => '5', 'item_condition' => 'new'],
+            ['product_id' => 'hash:p', 'variant_id' => '', 'quantity' => '5', 'item_condition' => StockItemCondition::NEW->value],
         ]));
 
         $this->assertTrue($result->changed);
@@ -324,7 +358,7 @@ final class StockMovementSyncServiceTest extends TestCase
     {
         // Regression guard: the service must not perform an extra id-only
         // query. Only loadExisting (for updates) reads movements.
-        $m30 = $this->movement(id: 30, productId: 10, qty: 5, condition: 'new');
+        $m30 = $this->movement(id: 30, productId: 10, qty: 5, condition: StockItemCondition::NEW->value);
 
         $this->movementModel
             ->expects($this->once())   // only loadExisting
@@ -341,7 +375,7 @@ final class StockMovementSyncServiceTest extends TestCase
         $this->service()->sync($this->context(
             operation: 'update',
             movements: [
-                ['id' => 'hash:30', 'product_id' => 'hash:p', 'variant_id' => '', 'quantity' => '8', 'item_condition' => 'new'],
+                ['id' => 'hash:30', 'product_id' => 'hash:p', 'variant_id' => '', 'quantity' => '8', 'item_condition' => StockItemCondition::NEW->value],
             ],
         ));
 
@@ -411,6 +445,7 @@ final class StockMovementSyncServiceTest extends TestCase
         int $qty,
         string $condition,
         ?int $variantId = null,
+        int $warehouseId = 7,
     ): StockMovement {
         $m = $this->createMock(StockMovement::class);
         $m->method('getId')->willReturn($id);
@@ -418,6 +453,7 @@ final class StockMovementSyncServiceTest extends TestCase
         $m->method('getVariantId')->willReturn($variantId);
         $m->method('getQuantity')->willReturn($qty);
         $m->method('getItemCondition')->willReturn(StockItemCondition::from($condition));
+        $m->method('getWarehouseId')->willReturn($warehouseId);   // ← added
         return $m;
     }
 

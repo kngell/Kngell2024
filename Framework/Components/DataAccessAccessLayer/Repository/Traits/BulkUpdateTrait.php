@@ -9,11 +9,33 @@ trait BulkUpdateTrait
         mixed $data = null,
         array $conditions = [],
         ?BulkUpdateType $type = null,
+        array $returning = [],
     ): void {
         if (empty($data) && !$this->em->hasData()) {
             throw new RepositoryException('No data to save!');
         }
-
+        if ($returning !== []) {
+            // Single-table RETURNING requires:
+            //   1. A driver that supports it (checked here).
+            //   2. The CASE_WHEN strategy (the only bulk strategy that emits
+            //      a single-table UPDATE — all others produce a JOIN).
+            if (!$this->isReturningSupported()) {
+                throw new RepositoryException(sprintf(
+                    'Bulk update with RETURNING is not supported on %s %s. '
+                    . 'Remove the "returning" option, or upgrade to MariaDB 13+ / PostgreSQL.',
+                    $this->em->getDriverName(),
+                    $this->em->getServerVersion(),
+                ));
+            }
+            if ($type !== null && $type !== BulkUpdateType::CASE_WHEN) {
+                throw new RepositoryException(sprintf(
+                    'Bulk update with RETURNING only supports the CASE_WHEN strategy; got "%s".',
+                    $type->value,
+                ));
+            }
+            $this->singleTableBulkUpdate($table, $data, $conditions, $returning);
+            return;
+        }
         $type = $type ?? BulkUpdateType::AUTO;
         $qb = $this->em->createQueryBuilder();
 
@@ -25,7 +47,6 @@ trait BulkUpdateTrait
             BulkUpdateType::ROW_CONSTRUCTOR => $this->rowConstructorUpdate($qb, $table, $data, $keyField),
             BulkUpdateType::TEMP_TABLE => $this->tempTableUpdate($qb, $table, $data, $conditions, $keyField),
             BulkUpdateType::PARAM_VALUES => $this->paramValuesUpdate($qb, $table, $data, $keyField),
-            BulkUpdateType::BATCH => $this->batchUpdate($qb, $table, $data, $conditions, $keyField),
 
             // Special strategies
             BulkUpdateType::UPSERT => $this->upsertUpdate($qb, $table, $data, $keyField),
@@ -150,29 +171,6 @@ trait BulkUpdateTrait
     }
 
     /**
-     * BATCH (Individual updates in transaction).
-     *
-     * Slowest strategy - only for small datasets or last resort
-     * Best for: < 10 rows or when complex per-row logic needed
-     */
-    protected function batchUpdate(
-        QueryBuilder $qb,
-        null|string|Closure $table,
-        mixed $data,
-        array $conditions,
-        string $keyField,
-    ): SqlUpdateQueryBuilderInterface {
-        return $qb->transaction(function (QueryBuilder $qb) use ($data, $conditions, $table) {
-            foreach ($data as $row) {
-                $qb->update($table)
-                    ->set($row)
-                    ->where(array_merge($conditions, [$keyField => $row[$keyField] ?? null]))
-                    ->build();
-            }
-        });
-    }
-
-    /**
      * AUTO: Smart selection based on conditions and data size.
      */
     protected function autoUpdate(
@@ -208,17 +206,64 @@ trait BulkUpdateTrait
         return $this->tempTableUpdate($qb, $table, $data, $conditions, $keyField);
     }
 
-    /**
-     * Check if ROW CONSTRUCTOR syntax is supported by current database.
-     *
-     * ROW constructor is supported by:
-     * - MySQL 8.0.19+
-     * - NOT supported by MariaDB (any version)
-     * - NOT supported by PostgreSQL (different syntax)
-     */
+    private function normalizeBatchRows(array $data, string $keyField): array
+    {
+        if (array_is_list($data)) {
+            // List form: [['id'=>10, ...], ['id'=>11, ...]]
+            foreach ($data as $row) {
+                if (!is_array($row) || !isset($row[$keyField])) {
+                    throw new RepositoryException(
+                        "BATCH requires each row to carry its primary key field '{$keyField}'.",
+                    );
+                }
+            }
+            return $data;
+        }
+
+        // Keyed-by-id form: [10 => ['quantity'=>114, ...], 11 => [...]]
+        $rows = [];
+        foreach ($data as $id => $row) {
+            if (!is_array($row)) {
+                throw new RepositoryException('BATCH rows must be arrays.');
+            }
+            $row[$keyField] = $id;   // inject
+            $rows[] = $row;
+        }
+        return $rows;
+    }
+
+    private function singleTableBulkUpdate(
+        null|string|Closure $table,
+        mixed $data,
+        array $conditions,
+        array $returning,
+    ): void {
+        if (!is_string($table) || $table === '') {
+            throw new RepositoryException('Single-table bulk UPDATE requires an explicit table name.');
+        }
+        if (!is_array($data) || $data === []) {
+            throw new RepositoryException('No data to save!');
+        }
+
+        $qb = $this->em->createQueryBuilder();
+        $update = $qb->bulkUpdate($table, BulkUpdateType::CASE_WHEN)
+                     ->set($data);
+
+        if (!empty($conditions)) {
+            $this->applyMixedConditions($update, $conditions);
+        }
+
+        if ($returning !== []) {
+            $update->returning(true, $returning);
+        }
+
+        $update->build();
+        // $this->debugSql($qb);
+    }
+
     private function isRowConstructorSupported(): bool
     {
-        // First check if it's MariaDB (not supported at all)
+        // MariaDB doesn't support ROW constructor (any version).
         if ($this->isMariaDB()) {
             return false;
         }
@@ -240,22 +285,27 @@ trait BulkUpdateTrait
                stripos($versionString, 'maria') !== false;
     }
 
-    /**
-     * Extract clean version number from version string.
-     *
-     * Examples:
-     * - "8.0.36" -> "8.0.36"
-     * - "10.11.4-MariaDB" -> "10.11.4"
-     * - "5.7.39-log" -> "5.7.39"
-     */
     private function getCleanVersion(string $versionString): string
     {
-        // Remove suffix after dash or space
         $cleanVersion = preg_replace('/[-\s].*$/', '', $versionString);
-
-        // Also remove 'mariadb' if present (case insensitive)
         $cleanVersion = preg_replace('/mariadb/i', '', $cleanVersion);
-
         return trim($cleanVersion);
+    }
+
+    private function isReturningSupported(): bool
+    {
+        if ($this->isMariaDB()) {
+            return version_compare($this->getCleanVersion($this->em->getServerVersion()), '13.0.0', '>=');
+        }
+
+        $driver = $this->em->getDriverName();
+        $version = $this->getCleanVersion($this->em->getServerVersion());
+
+        return match ($driver) {
+            'mysql' => false,   // MySQL never supports RETURNING on UPDATE
+            'pgsql' => true,    // PostgreSQL supports it since 8.2
+            'sqlite' => version_compare($version, '3.35.0', '>='),
+            default => false,
+        };
     }
 }

@@ -87,10 +87,17 @@ export default class TableRowManager {
     this.logger.warn(`Row with ID ${itemId} not found`);
     return false;
   }
-
   escapeCssSelector(str) {
-    return String(str).replace(/([!"#$%&'()*+,./:;<=>?@[\\$$^`{|}~])/g, "\\\$1");
+    // Only escape characters that are special INSIDE a quoted attribute
+    // value: backslash and the quote delimiter itself. Characters like
+    // `:`, `.`, `[`, `]` have no special meaning inside `[attr="..."]`,
+    // and over-escaping them breaks matching for IDs like "hash:1".
+    return String(str).replace(/([\\"])/g, "\\$1");
   }
+
+  // escapeCssSelector(str) {
+  //   return String(str).replace(/([!"#$%&'()*+,./:;<=>?@[\\$$^`{|}~])/g, "\\\$1");
+  // }
 
   countRows() {
     const table = this._getTable();
@@ -107,13 +114,16 @@ export default class TableRowManager {
   findRow(itemId) {
     if (!itemId) return null;
     const table = this._getTable();
-    if (!table) return null;
+    if (!table) {
+      return null;
+    }
 
     const escapedId = this.escapeCssSelector(itemId);
     const selector = `${this.options.rowSelector}[${this.options.itemIdAttribute}="${escapedId}"]`;
-    return table.querySelector(selector);
-  }
+    const result = table.querySelector(selector);
 
+    return result;
+  }
   getTableBody() {
     const table = this._getTable();
     return table ? table.querySelector(this.options.tbodySelector) || table : null;

@@ -56,6 +56,7 @@ class WarehouseShowRepository extends Repository
             $qb = $this->em->createQueryBuilder();
             $find = $this->buildQuery(['warehouse.id' => $id], null, $qb);
             $find->build();
+            $this->debugSql($qb);
         } catch (Throwable $th) {
             throw new RepositoryException('Failed to find Product: ' . $th->getMessage(), 0, $th);
         }
@@ -113,7 +114,7 @@ class WarehouseShowRepository extends Repository
         }
 
         if (!empty($orderBy)) {
-            $this->applySqlKeywordsForSelect(
+            $this->applySqlKeywords(
                 $orderBy,
                 $select,
             );

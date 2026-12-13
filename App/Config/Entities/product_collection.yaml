@@ -1,0 +1,12 @@
+# Product entity — custom shape (incompatible with generic).
+# Generic fallback is allowed for list, but save/delete/table remain custom.
+# Rule: values present in this file win; missing => assume custom per-entity class exists.
+plural: productCollections
+displayName: Product Collection
+basePath: /ecommerce
+
+cache:
+  folder: product
+  subFolder: product_collection
+  pageTtl: 3600
+  entityTtl: 3600

@@ -1,4 +1,3 @@
-// js/components/List/RowListItemManager.js
 import BrowserLogger from "js/core/utils/BrowserLogger";
 import FieldEditability from "js/components/Fields/FieldEditability.js";
 

@@ -9,7 +9,7 @@ class BulkRowFactory
         BulkUpdateType::ROW_CONSTRUCTOR->value => BulkRowRowConstructor::class,
         BulkUpdateType::TEMP_TABLE->value => BulkRowTempTable::class,
         BulkUpdateType::PARAM_VALUES->value => BulkRowParamValues::class,
-        BulkUpdateType::BATCH->value => BulkRowBatchUpdates::class,
+        BulkUpdateType::CASE_WHEN->value => BulkCaseWhen::class,
     ];
 
     public function create(
@@ -34,9 +34,9 @@ class BulkRowFactory
         }
 
         // Handle BATCH (needs table name)
-        if ($strategy === BulkUpdateType::BATCH) {
-            return new BulkRowBatchUpdates($em, $method, $state, $data, $tableName);
-        }
+        // if ($strategy === BulkUpdateType::BATCH) {
+        //     return new BulkRowBatchUpdates($em, $method, $state, $data, $tableName);
+        // }
 
         // Standard row builders
         $builderClass = self::STRATEGY_MAP[$strategy->value] ?? null;

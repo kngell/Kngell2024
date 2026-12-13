@@ -172,7 +172,7 @@
               gap: 0.4rem;
               overflow: hidden;
 
-                .dropdown-list__item {
+              .dropdown-list__item {
                 position: relative;
                 opacity: 0;
                 transform: translateY(-5px);
@@ -321,7 +321,9 @@
               background: map-deep-get($color-neutral, white);
               border: 1px solid map-deep-get($color-neutral, gray, gray-50);
               border-radius: map-deep-get($radius, s);
-              box-shadow: 0 0.8rem 2.4rem rgba(15, 23, 42, 0.12), 0 0.4rem 1.2rem rgba(15, 23, 42, 0.08);
+              box-shadow:
+                0 0.8rem 2.4rem rgba(15, 23, 42, 0.12),
+                0 0.4rem 1.2rem rgba(15, 23, 42, 0.08);
               padding: 0.8rem;
               z-index: 20;
               display: block;
@@ -329,7 +331,10 @@
               opacity: 0;
               visibility: hidden;
               transform: translateX(-0.4rem);
-              transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s;
+              transition:
+                opacity 0.2s ease,
+                transform 0.2s ease,
+                visibility 0.2s;
               // reset L1 grid animation
               grid-template-rows: unset;
               grid-template-columns: unset;
@@ -369,7 +374,9 @@
             &:hover:not(.js-closing) > .menu-list__item--dropdown-button {
               background-color: map-deep-get($color-primary, primary-50);
               color: map-deep-get($color-primary, primary-500);
-              .icon { fill: map-deep-get($color-primary, primary-500); }
+              .icon {
+                fill: map-deep-get($color-primary, primary-500);
+              }
             }
 
             // Persistent visual targeting: left accent + bg (industry standard)
@@ -463,12 +470,11 @@
   }
 }
 
-// Allow L2 flyout to escape aside clipping (industry standard) - must be outside .aside
-.dashboard__aside {
-  overflow-x: visible !important;
-  overflow-y: auto !important;
-  overflow: visible !important; // override grid's hidden
-}
+// .dashboard__aside {
+//   overflow-x: visible !important;
+//   overflow-y: auto !important;
+//   overflow: visible !important; // override grid's hidden
+// }
 
 .dashboard__aside .menu-box,
 .dashboard__aside .menu-list {

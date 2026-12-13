@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+
 trait CollectionTrait
 {
     /** @var array - support collection methods */
@@ -34,9 +35,10 @@ trait CollectionTrait
         'count',
     ];
 
-    public function __get($key)
+    public function __get(string $key)
     {
-        if (!in_array($key, self::$proxies)) {
+        // strict comparison: a non-string $key must never loosely match a proxy name
+        if (!in_array($key, self::$proxies, true)) {
             throw new BaseException("Property [{$key}] does not exist on this collection instance.");
         }
 
@@ -45,10 +47,6 @@ trait CollectionTrait
 
     /**
      * add a method to the array of proxies.
-     *
-     * @param string $method
-     *
-     * @return void
      */
     public function proxy(string $method): void
     {
@@ -57,20 +55,14 @@ trait CollectionTrait
 
     /**
      * Cast $items.
-     *
-     * @param mixed $items
-     *
-     * @return array
      */
-    public function arrayableItems($items): array
+    public function arrayableItems(mixed $items): array
     {
         return (array) $items;
     }
 
     /**
      * Return a instance of the collection object.
-     *
-     * @return Collection
      */
     public function collect(): Collection
     {
@@ -78,39 +70,32 @@ trait CollectionTrait
     }
 
     /**
-     * Get the collection of items as a plain array.
-     *
-     * @return array
+     * Get the collection items as a plain array, converting nested objects that expose toArray().
+     * (Previously returned a Collection from an `: array` method and the callback returned nothing.).
      */
     public function toArrays(): array
     {
-        return $this->map(function ($value) {
-            //return $value  ? $value->toArray() : $value;
-        });
+        return array_map(
+            static fn ($value) => is_object($value) && method_exists($value, 'toArray')
+                ? $value->toArray()
+                : $value,
+            $this->all(),
+        );
     }
 
     /**
      * Return the default value of the given value.
-     *
-     * @param  mixed  $value
-     *
-     * @return mixed
      */
-    public function value($value, ...$args)
+    public function value(mixed $value, mixed ...$args)
     {
         return $value instanceof Closure ? $value(...$args) : $value;
     }
 
     /**
-     * Return the first element in an array passing a given truth test.
-     *
-     * @param  iterable  $array
-     * @param  callable|null  $callback
-     * @param  mixed  $default
-     *
-     * @return mixed
+     * NOTE: Collection::first() overrides this one, so it is only used by other classes
+     * that use this trait without defining first() themselves.
      */
-    public function first($array, ?callable $callback = null, $default = null)
+    public function first(array $array, ?callable $callback = null, $default = null)
     {
         if (is_null($callback)) {
             if (empty($array)) {
@@ -133,11 +118,6 @@ trait CollectionTrait
 
     /**
      * Filter the array using the given callback.
-     *
-     * @param array $input
-     * @param callable $callback
-     *
-     * @return mixed
      */
     public function where(array $input, callable $callback): mixed
     {
@@ -154,10 +134,6 @@ trait CollectionTrait
 
     /**
      * Checks whether the input array is of an associative array type.
-     *
-     * @param array $inputArray
-     *
-     * @return bool
      */
     public static function isAssoc(array $inputArray)
     {

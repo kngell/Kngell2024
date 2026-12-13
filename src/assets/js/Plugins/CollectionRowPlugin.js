@@ -7,35 +7,42 @@ export default class CollectionRowPlugin {
     this._dataProcessor = null;
   }
 
+  /**
+   * Phase 1 — plugin wiring that does NOT need FormHandler.
+   * Safe to run before FormHandler exists.
+   */
   async init() {
-    const { default: DraftRowManager } =
-      await import("js/components/StockMovement/DraftRowManager");
-
     const { default: StockMovementDataProcessor } =
       await import("js/core/processors/Domain/Inventory/StockMovementDataProcessor");
 
     this._dataProcessor = new StockMovementDataProcessor();
+    return this;
+  }
+
+  async onFormHandlerReady(manager) {
+    if (this.rowManager) {
+      this.rowManager.destroy();
+      this.rowManager = null;
+    }
+    const { default: DraftRowManager } =
+      await import("js/components/StockMovement/DraftRowManager");
 
     this.rowManager = new DraftRowManager({
       form: this.form,
-      manager: this.manager,
+      manager: manager,
       config: this.config,
-      formHandler: this.manager.formHandler
+      formHandler: manager.getFormHandler()
     }).init();
 
     return this;
   }
 
-  /**
-   * Domain data processor: strips the movements.add draft slot from
-   * the tree before submission. Invoked by FormDataProcessor after
-   * validation.
-   */
   getDataProcessor() {
     return (tree) => this._dataProcessor.process(tree);
   }
 
   destroy() {
     this.rowManager?.destroy();
+    this.rowManager = null;
   }
 }

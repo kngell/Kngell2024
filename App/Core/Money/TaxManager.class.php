@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Brick\Math\Exception\MathException;
+use Brick\Math\RoundingMode;
 use Brick\Money\Context\AutoContext;
 use Brick\Money\Money;
 
@@ -92,9 +93,18 @@ final class TaxManager
 
         try {
             $divisor = (string) (1 + (float) $rate);
-            $amountBigDecimal = $price->getAmount()->dividedBy($divisor);
 
-            return Money::of((string) $amountBigDecimal, $price->getCurrency(), new AutoContext());
+            // Keep the same number of decimals as the input money,
+            // rounding half-up (typical for currency math).
+            $scale = $price->getAmount()->getScale();
+
+            $amountBigDecimal = $price->getAmount()->dividedBy(
+                $divisor,
+                $scale,
+                RoundingMode::HalfUp,
+            );
+
+            return Money::of($amountBigDecimal, $price->getCurrency(), new AutoContext());
         } catch (MathException $e) {
             throw new RuntimeException(
                 sprintf('Error removing tax from price: %s', $this->moneyManager->format($price)),

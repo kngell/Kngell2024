@@ -22,24 +22,27 @@ class QueryState
 
     public function merge(self $other): self
     {
+        // The child usually received this very object via prepareChild(); nothing to merge.
+        if ($other === $this) {
+            return $this;
+        }
+
         return new self(
-            tableAlias: $this->safeArrayMerge($this->tableAlias, $other->tableAlias),
-            aliasCheck: $this->safeArrayMerge($this->aliasCheck, $this->addAliasCheck($other->aliasCheck)),
-            parameters: $this->safeArrayMerge($this->parameters, $other->parameters),
-            logicalToPhysicalMap: $this->safeArrayMerge($this->logicalToPhysicalMap, $other->logicalToPhysicalMap),
-            tables: $this->safeArrayMerge($this->tables, $other->tables),
+            tableAlias: array_replace($this->tableAlias, $other->tableAlias),
+            aliasCheck: [...$this->aliasCheck, ...$this->addAliasCheck($other->aliasCheck)],
+            parameters: array_replace($this->parameters, $other->parameters),
+            logicalToPhysicalMap: array_replace($this->logicalToPhysicalMap, $other->logicalToPhysicalMap),
+            tables: $this->mergeTables($this->tables, $other->tables),
             joinContext: $other->joinContext ?? $this->joinContext,
             withAlias: $other->withAlias || $this->withAlias,
-            isSubquery: $other->isSubquery ?? $this->isSubquery,
+            distinct: $other->distinct || $this->distinct,
+            isSubquery: $other->isSubquery || $this->isSubquery,
             subqueryMainTable: $other->subqueryMainTable ?? $this->subqueryMainTable,
-            isUpdate: $other->isUpdate ?? $this->isUpdate,
+            isUpdate: $other->isUpdate || $this->isUpdate,
             hasSetContent: $other->hasSetContent && $this->hasSetContent,
         );
     }
 
-    /**
-     * Add a parameter with unique name generation.
-     */
     public function addParameter(string $baseName, mixed $value): string
     {
         $parameterName = $this->generateUniqueParameterName($baseName);
@@ -68,99 +71,60 @@ class QueryState
         return $new;
     }
 
-    public function isInitialized(): bool
-    {
-        return $this->tableAlias !== [] ||
-               $this->aliasCheck !== [] ||
-               $this->parameters !== [] ||
-               $this->logicalToPhysicalMap !== [];
-    }
-
-    /**
-     * Creates a new state instance with the updated withAlias flag.
-     *
-     * @param bool $withAlias
-     *
-     * @return QueryState
-     */
-    public function withAlias(bool $withAlias): QueryState
+    public function withAlias(bool $withAlias): self
     {
         $new = clone $this;
         $new->withAlias = $withAlias;
-
         return $new;
     }
 
-    /**
-     * @param bool $distinct
-     *
-     * @return QueryState
-     */
-    public function distinct(bool $distinct): QueryState
-    {
-        $this->distinct = $distinct;
-
-        return $this;
-    }
-
-    public function addAliasCheck(array $aliascheck): array
-    {
-        $aliasArr = [];
-        foreach ($aliascheck as $key => $alias) {
-            if (!in_array($alias, $this->aliasCheck)) {
-                $aliasArr[] = $alias;
-            }
-        }
-        return $aliasArr;
-    }
-
-    public function safeArrayMerge(array $array1, array $array2): array
-    {
-        // Ensure both are arrays
-        $array1 = is_array($array1) ? $array1 : [];
-        $array2 = is_array($array2) ? $array2 : [];
-
-        if (empty($array2)) {
-            return $array1;
-        }
-
-        // Check for potential issues
-        $totalSize = count($array1) + count($array2);
-        if ($totalSize > 10000) {
-            throw new RuntimeException(
-                "Large array merge detected: {$totalSize} elements. " .
-                'Array1: ' . count($array1) . ' elements, ' .
-                'Array2: ' . count($array2) . ' elements',
-            );
-        }
-
-        try {
-            return array_merge($array1, $array2);
-        } catch (Throwable $e) {
-            // Fallback: manual merge
-            error_log('Array merge failed, using fallback: ' . $e->getMessage());
-            foreach ($array2 as $key => $value) {
-                $array1[$key] = $value;
-            }
-            return $array1;
-        }
-    }
-
-    /**
-     * @param array $aliasCheck
-     *
-     * @return QueryState
-     */
-    public function withAliasCheck(array $aliasCheck): QueryState
+    public function withAliasCheck(array $aliasCheck): self
     {
         $new = clone $this;
         $new->aliasCheck = $aliasCheck;
         return $new;
     }
 
+    /** Immutable counterpart of distinct(). */
+    public function withDistinct(bool $distinct): self
+    {
+        $new = clone $this;
+        $new->distinct = $distinct;
+        return $new;
+    }
+
     /**
-     * Generate a unique parameter name.
+     * Kept mutating (returns $this) so existing callers don't break.
+     * Prefer withDistinct() in new code.
      */
+    public function distinct(bool $distinct): self
+    {
+        $this->distinct = $distinct;
+        return $this;
+    }
+
+    public function isInitialized(): bool
+    {
+        return $this->tableAlias !== []
+            || $this->aliasCheck !== []
+            || $this->parameters !== []
+            || $this->logicalToPhysicalMap !== [];
+    }
+
+    /** Aliases from $aliasCheck that this state doesn't have yet. */
+    public function addAliasCheck(array $aliasCheck): array
+    {
+        return array_values(array_diff($aliasCheck, $this->aliasCheck));
+    }
+
+    private function mergeTables(array $a, array $b): array
+    {
+        if (array_is_list($a) && array_is_list($b)) {
+            return array_values(array_unique([...$a, ...$b], SORT_REGULAR));
+        }
+        return array_replace($a, $b);
+    }
+
     private function generateUniqueParameterName(string $baseName): string
     {
         $counter = 1;

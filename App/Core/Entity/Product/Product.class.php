@@ -76,6 +76,9 @@ class Product extends Entity implements TimestampableInterface, SoftDeletableInt
     private ?int $createdBy = null;
     private ?int $updatedBy = null;
     private ?int $isOnSale = null;
+    private StockTrackingMode $trackingMode = StockTrackingMode::LOT;
+    private bool $requiresSupplierLot = false;
+    private bool $isPerishable = false;
 
     #[NotPersisted]
     /** @var ProductRegionalPrice[] */
@@ -896,6 +899,66 @@ class Product extends Entity implements TimestampableInterface, SoftDeletableInt
     public function setAltText(?string $altText): Product
     {
         $this->altText = $altText;
+
+        return $this;
+    }
+
+    /**
+     * @return StockTrackingMode
+     */
+    public function getTrackingMode(): StockTrackingMode
+    {
+        return $this->trackingMode;
+    }
+
+    /**
+     * @param StockTrackingMode $trackingMode
+     *
+     * @return Product
+     */
+    public function setTrackingMode(StockTrackingMode $trackingMode): Product
+    {
+        $this->trackingMode = $trackingMode;
+
+        return $this;
+    }
+
+    /**
+     * @return bool
+     */
+    public function getRequiresSupplierLot(): bool
+    {
+        return $this->requiresSupplierLot;
+    }
+
+    /**
+     * @param bool $requiresSupplierLot
+     *
+     * @return Product
+     */
+    public function setRequiresSupplierLot(bool $requiresSupplierLot): Product
+    {
+        $this->requiresSupplierLot = $requiresSupplierLot;
+
+        return $this;
+    }
+
+    /**
+     * @return bool
+     */
+    public function getIsPerishable(): bool
+    {
+        return $this->isPerishable;
+    }
+
+    /**
+     * @param bool $isPerishable
+     *
+     * @return Product
+     */
+    public function setIsPerishable(bool $isPerishable): Product
+    {
+        $this->isPerishable = $isPerishable;
 
         return $this;
     }

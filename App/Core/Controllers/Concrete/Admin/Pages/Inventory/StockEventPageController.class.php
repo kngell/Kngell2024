@@ -6,8 +6,11 @@ final class StockEventPageController extends Controller
 {
     public function __construct(
         FormCreatorService $frm,
-        private StockEventService $service,
+        // private readonly StockEventService $stockEventService,
+        private readonly WarehouseService $service,
+        // private readonly HtmlSectionPresentationService $presentation,
         private StockEventFormFactoryRegistry $formFactoryRegistry,
+        private readonly WarehouseModel $model,
     ) {
         $this->frm = $frm;
         $this->layout(NavbarType::ADMIN);
@@ -38,7 +41,16 @@ final class StockEventPageController extends Controller
 
     public function edit(string $type, string $id): string|Response
     {
-        $response = $this->service->getForPage("event:edit:{$id}");
+        // $result = $this->model->insert(
+        //     ['id' => 2, 'name' => 'Test Warehouse', 'code' => 'TEST-' . uniqid()],
+        //     ['returning' => 'id'],
+        // );
+        // dd($result->asClass());
+        $idw = 2;
+        $response = $this->service->get("warehouse:{$idw}");
+        $id = $response->getWarehouseId();
+        dd($id);
+        $response = $this->service->get("event:edit:{$id}");
         if (!$response instanceof StockEventResponse || $response->getEntity() === null) {
             throw new StockEventNotFoundException("Stock event {$id} not found");
         }
@@ -46,8 +58,6 @@ final class StockEventPageController extends Controller
         $event = $response->getEntity();
         $eventType = $event->getStockEventType();
 
-        // Canonicalise the URL: if the URL type doesn't match the DB
-        // type, redirect to the correct edit URL.
         if ($eventType->value !== $type) {
             return $this->redirect($eventType->editRoute($id));
         }

@@ -73,7 +73,7 @@ final class SearchBoxComponent implements StandAloneComponentInterface
         // Default: icon-only magnifier submit
         return $this->buttonBuilder
             ->fresh()
-            ->iconOnly(new IconConfig('icon-search', 'Search'))
+            ->iconOnly(new IconConfig(icon:'icon-search', iconClass:['Search'], ariaLabel: 'Search'))
             ->add(
                 type: 'submit',
                 buttonClass: ['search-form__btn'],

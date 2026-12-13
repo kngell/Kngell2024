@@ -40,9 +40,9 @@ final class StockMovementRowEnricherTest extends TestCase
             ],
             movementType: MovementType::PURCHASE,
             levels: [
-                '10:' => $this->level(quantity: 100),
+                '10::7' => $this->level(quantity: 100),          // ← was '10:'
             ],
-            netChanges: ['10:' => 5],
+            netChanges: ['10::7' => 5],                           // ← was '10:'
             eventId: 42,
             warehouseId: 7,
             performedBy: 158,
@@ -58,7 +58,7 @@ final class StockMovementRowEnricherTest extends TestCase
         $this->assertSame(7, $result[0]['warehouse_id']);
         $this->assertSame(158, $result[0]['performed_by']);
         $this->assertArrayNotHasKey('id', $result[0]);
-        $this->assertArrayNotHasKey('variant_id', $result[0]);
+        $this->assertNull($result[0]['variant_id']);              // ← was assertArrayNotHasKey
     }
 
     public function test_preserves_id_on_update(): void
@@ -68,8 +68,8 @@ final class StockMovementRowEnricherTest extends TestCase
                 ['id' => 30, 'product_id' => 10, 'variant_id' => null, 'quantity' => 8, 'item_condition' => 'new'],
             ],
             movementType: MovementType::PURCHASE,
-            levels: ['10:' => $this->level(quantity: 100)],
-            netChanges: ['10:' => 3],
+            levels: ['10::7' => $this->level(quantity: 100)],     // ← was '10:'
+            netChanges: ['10::7' => 3],                           // ← was '10:'
             eventId: 42,
             warehouseId: 7,
             performedBy: null,
@@ -85,8 +85,8 @@ final class StockMovementRowEnricherTest extends TestCase
                 ['product_id' => 10, 'variant_id' => 20, 'quantity' => 5, 'item_condition' => 'new'],
             ],
             movementType: MovementType::PURCHASE,
-            levels: ['10:20' => $this->level(quantity: 50)],
-            netChanges: ['10:20' => 5],
+            levels: ['10:20:7' => $this->level(quantity: 50)],    // ← was '10:20'
+            netChanges: ['10:20:7' => 5],                         // ← was '10:20'
             eventId: 42,
             warehouseId: 7,
             performedBy: null,
@@ -95,21 +95,22 @@ final class StockMovementRowEnricherTest extends TestCase
         $this->assertSame(20, $result[0]['variant_id']);
     }
 
-    public function test_omits_performed_by_when_null(): void
+    public function test_performed_by_is_null_when_absent(): void
     {
         $result = $this->enricher->enrich(
             rows: [
                 ['product_id' => 10, 'variant_id' => null, 'quantity' => 5, 'item_condition' => 'new'],
             ],
             movementType: MovementType::PURCHASE,
-            levels: ['10:' => $this->level(quantity: 100)],
-            netChanges: ['10:' => 5],
+            levels: ['10::7' => $this->level(quantity: 100)],
+            netChanges: ['10::7' => 5],
             eventId: 42,
             warehouseId: 7,
             performedBy: null,
         );
 
-        $this->assertArrayNotHasKey('performed_by', $result[0]);
+        $this->assertArrayHasKey('performed_by', $result[0]);
+        $this->assertNull($result[0]['performed_by']);     // ← was assertArrayNotHasKey
     }
 
     // ─── Quantities computed against net change ──────────────────
@@ -124,8 +125,8 @@ final class StockMovementRowEnricherTest extends TestCase
                 ['product_id' => 10, 'variant_id' => null, 'quantity' => 5, 'item_condition' => 'new'],
             ],
             movementType: MovementType::PURCHASE,
-            levels: ['10:' => $this->level(quantity: 100)],
-            netChanges: ['10:' => 10],
+            levels: ['10::7' => $this->level(quantity: 100)],     // ← was '10:'
+            netChanges: ['10::7' => 10],                          // ← was '10:'
             eventId: 42,
             warehouseId: 7,
             performedBy: null,
@@ -145,8 +146,8 @@ final class StockMovementRowEnricherTest extends TestCase
                 ['product_id' => 10, 'variant_id' => null, 'quantity' => 5, 'item_condition' => 'new'],
             ],
             movementType: MovementType::SALE,
-            levels: ['10:' => $this->level(quantity: 100)],
-            netChanges: ['10:' => -5],
+            levels: ['10::7' => $this->level(quantity: 100)],     // ← was '10:'
+            netChanges: ['10::7' => -5],                          // ← was '10:'
             eventId: 42,
             warehouseId: 7,
             performedBy: null,
@@ -161,7 +162,7 @@ final class StockMovementRowEnricherTest extends TestCase
     public function test_throws_when_tuple_has_no_locked_level(): void
     {
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('No locked stock level for tuple "10:"');
+        $this->expectExceptionMessage('No locked stock level for tuple "10::7"');   // ← was "10:"
 
         $this->enricher->enrich(
             rows: [
@@ -169,7 +170,7 @@ final class StockMovementRowEnricherTest extends TestCase
             ],
             movementType: MovementType::PURCHASE,
             levels: [],
-            netChanges: ['10:' => 5],
+            netChanges: ['10::7' => 5],                           // ← was '10:'
             eventId: 42,
             warehouseId: 7,
             performedBy: null,
@@ -179,15 +180,15 @@ final class StockMovementRowEnricherTest extends TestCase
     public function test_throws_when_new_quantity_would_be_negative(): void
     {
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('Stock level would go negative for tuple "10:"');
+        $this->expectExceptionMessage('Stock level would go negative for tuple "10::7"');   // ← was "10:"
 
         $this->enricher->enrich(
             rows: [
                 ['product_id' => 10, 'variant_id' => null, 'quantity' => 5, 'item_condition' => 'new'],
             ],
             movementType: MovementType::SALE,
-            levels: ['10:' => $this->level(quantity: 3)],
-            netChanges: ['10:' => -5],   // 3 + (-5) = -2
+            levels: ['10::7' => $this->level(quantity: 3)],       // ← was '10:'
+            netChanges: ['10::7' => -5],                          // ← was '10:'
             eventId: 42,
             warehouseId: 7,
             performedBy: null,
@@ -205,12 +206,12 @@ final class StockMovementRowEnricherTest extends TestCase
             ],
             movementType: MovementType::PURCHASE,
             levels: [
-                '10:' => $this->level(quantity: 100),
-                '11:20' => $this->level(quantity: 50),
+                '10::7' => $this->level(quantity: 100),           // ← was '10:'
+                '11:20:7' => $this->level(quantity: 50),          // ← was '11:20'
             ],
             netChanges: [
-                '10:' => 5,
-                '11:20' => 3,
+                '10::7' => 5,                                     // ← was '10:'
+                '11:20:7' => 3,                                   // ← was '11:20'
             ],
             eventId: 42,
             warehouseId: 7,

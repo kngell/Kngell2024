@@ -7,7 +7,7 @@ basePath: /admin/stock-event
 # ─── Cache ──────────────────────────────────────────────────────
 cache:
   folder: stock
-  subFolder: stock_event_section
+  subFolder: stock_event
   pageTtl: 3600
   entityTtl: 3600
 
@@ -31,7 +31,7 @@ crud:
 form:
   title: Stock Movement
   breadcrumbs: [Dashboard, Inventory, Stock Movement]
-  sectionEnum: StockInSections
+  sectionEnum: StockInSectionKeys
   formId: stock-event-form-id
   formName: stock-event-form
   formClass: [stock-form]
@@ -94,11 +94,38 @@ adapter:
 # ─── Listeners (entity-scoped, merged from former Entity Listeners/stock_event.yaml) ─
 listeners:
   stock_event.saved:
+    # ── Persistence layer ────────────────────────────────────────
     - callback: SyncStockReceiptSubtypeListener
       priority: 90
+      # Writes the subtype row (stock_receipt / stock_sale / etc.)
+      # Must run first — movements and lifecycle projection read the subtype.
+
     - callback: SyncStockMovementsListener
       priority: 20
+      # Persists stock_movement rows for this event.
+      # Must run before lifecycle projection (which reads movement ids).
+
+    # ── Lifecycle projection ─────────────────────────────────────
+    - callback: ProjectStockItemsFromEventListener
+      priority: 15
+      # Creates / updates stock_item rows and appends stock_item_event rows
+      # based on the event type and status transition.
+      #   RECEIPT posted        → create items in RECEIVED
+      #   RETURN posted         → create items in RECEIVED
+      #   SALE posted           → pick FIFO items, transition to DEPLETED
+      #   WRITE_OFF posted      → pick FIFO items, transition to DEPLETED
+      #   TRANSFER posted       → deplete at source, create items at destination
+      #   DRAFT → POSTED        → same as above (the projection is keyed on status)
+      #   POSTED → CANCELLED    → void items (depleted_reason='event_cancelled')
+      # Must run AFTER movements exist and BEFORE cache cleanups.
+
+    # ── Cache invalidation ───────────────────────────────────────
     - callback: CleanupStockEventCacheListener
       priority: 10
-    # - callback: CleanupStockInSectionCacheListener
-    #   priority: 100
+      # Invalidates event-level caches (list pages, detail pages).
+      # Must run last so the caches see the fully-projected state.
+
+    - callback: CleanupStockLevelCacheListener
+      priority: 5
+      # Invalidates stock-level / availability caches.
+      # Depends on stock_item rows existing — hence priority < 15.

@@ -74,6 +74,36 @@ trait SqlJoinTrait
         return $this->on(...['innerData' => $onConditions, 'innerMethod' => __FUNCTION__]);
     }
 
+    public function orOn(mixed ...$onConditions): static
+    {
+        return $this->on(...['innerData' => $onConditions, 'innerMethod' => __FUNCTION__]);
+    }
+
+    public function xorOn(mixed ...$onConditions): static
+    {
+        return $this->on(...['innerData' => $onConditions, 'innerMethod' => __FUNCTION__]);
+    }
+
+    public function onNot(mixed ...$onConditions): static
+    {
+        return $this->on(...['innerData' => $onConditions, 'innerMethod' => __FUNCTION__]);
+    }
+
+    public function andOnNot(mixed ...$onConditions): static
+    {
+        return $this->on(...['innerData' => $onConditions, 'innerMethod' => __FUNCTION__]);
+    }
+
+    public function orOnNot(mixed ...$onConditions): static
+    {
+        return $this->on(...['innerData' => $onConditions, 'innerMethod' => __FUNCTION__]);
+    }
+
+    public function xorOnNot(mixed ...$onConditions): static
+    {
+        return $this->on(...['innerData' => $onConditions, 'innerMethod' => __FUNCTION__]);
+    }
+
     #[Override]
     public function onEqualTo(string $leftCol, string $rightCol): static
     {

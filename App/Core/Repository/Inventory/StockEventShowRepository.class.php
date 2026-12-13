@@ -6,7 +6,7 @@ class StockEventShowRepository extends Repository
 {
     protected const array COLUMN_MAPS = [
         'stock_event' => [
-            'id', 'stock_event_type', 'stock_reference_type', 'reference_number', 'occurred_at', 'notes', 'metadata', 'event_status', 'created_at', 'updated_at',
+            'id', 'event_type', 'stock_reference_type', 'reference_number', 'occurred_at', 'notes', 'metadata', 'event_status', 'created_at', 'updated_at',
         ],
         'stock_receipt' => [
             'st_receipt_id', 'quality_status', 'inspection_date', 'quality_notes', 'attachment_path', 'created_at', 'updated_at',

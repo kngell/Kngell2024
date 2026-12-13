@@ -77,4 +77,9 @@ class HtmlSectionPresentationService
 
         return $this->show($entity, $current, $path);
     }
+
+    public function displayValue(mixed $value, ?ReflectionProperty $property = null): string
+    {
+        return $this->presenterFactory->displayValue($value, $property);
+    }
 }

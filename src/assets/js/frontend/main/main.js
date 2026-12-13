@@ -1,4 +1,3 @@
-console.log("[sentinel] main entry executing");
 import "js/frontend/home/index";
 import Dropzone from "js/frontend/main/components/dropzone";
 import ImportFiles from "js/core/_importFiles";
@@ -48,8 +47,6 @@ class Main {
       //   /\.(svg|png|jpe?g|gif)$/
       // );
       // importer.importAll(iconsContext);
-
-      // console.log("Icons imported successfully");
     } catch (error) {
       console.error("Error importing icons:", error);
     }

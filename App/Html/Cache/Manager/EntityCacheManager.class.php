@@ -87,8 +87,9 @@ final class EntityCacheManager
 
     public function cacheEntity(Entity $entity, ?int $ttl = null): bool
     {
+        $showEntity = $this->entityClass . 'Show';
         $isMainEntity = $entity instanceof $this->entityClass;
-        $isShowEntity = $entity instanceof $this->entityClass . 'Show';
+        $isShowEntity = $entity instanceof  $showEntity;
         if (!$isMainEntity && !$isShowEntity) {
             throw new InvalidArgumentException(sprintf(
                 'Entity must be an instance of %s, %s given',

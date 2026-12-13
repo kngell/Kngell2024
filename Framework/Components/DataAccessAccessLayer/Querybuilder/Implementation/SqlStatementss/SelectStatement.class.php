@@ -57,7 +57,7 @@ class SelectStatement extends AbstractStatement
             SqlMethodCategory::FROM => $this->buildFromGroup(),
             SqlMethodCategory::WHERE => $this->buildWhereClauseFromMap(),
             SqlMethodCategory::GROUP_BY => $this->buildGroupBy(),
-            SqlMethodCategory::HAVING => $this->buildWhereClauseFromMap($this->selectMap['having'] ?? []),
+            SqlMethodCategory::HAVING => $this->buildHaving(),
             SqlMethodCategory::ORDER_BY => $this->buildOrderBy(),
             SqlMethodCategory::LIMIT => $this->buildLimit(),
             SqlMethodCategory::OFFSET => $this->buildOffset(),
@@ -88,6 +88,16 @@ class SelectStatement extends AbstractStatement
             table: $this->table,
         );
         $this->add($groupByClause);
+    }
+
+    private function buildHaving(): void
+    {
+        $having = $this->selectMap['having'] ?? [];
+        if ($having === []) {
+            return; // no fallback to map['where'] any more
+        }
+
+        $this->add(new HavingClause(em: $this->em, havingConditions: $having));
     }
 
     private function buildOrderBy(): void

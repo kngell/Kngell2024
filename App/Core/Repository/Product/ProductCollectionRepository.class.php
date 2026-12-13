@@ -41,7 +41,7 @@ class ProductCollectionRepository extends Repository
     ): void {
         $qb = $this->em->createQueryBuilder();
 
-        $regionCode = $conditions['region_code'] ?? null;
+        $regionCode = $conditions['product_regional_price.region_code'] ?? null;
         unset($conditions['region_code']);
 
         // $statusCode = $conditions['status_code'] ?? 'published';

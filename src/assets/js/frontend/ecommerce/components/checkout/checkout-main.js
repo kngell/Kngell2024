@@ -1,8 +1,6 @@
-console.log("🔥🔥🔥 CHECKOUT-MAIN.JS IS EXECUTING 🔥🔥🔥");
 import CheckoutMain from "./CheckoutMain";
 
 const initCheckout = () => {
-  console.log("🚀 initCheckout called");
   if (!window._checkoutMainInitialized) {
     window._checkoutMainInitialized = true;
     const instance = new CheckoutMain({
@@ -13,7 +11,6 @@ const initCheckout = () => {
     instance._init();
 
     window.CheckoutMain = instance;
-    console.log("✅ CheckoutMain initialized");
   }
 };
 

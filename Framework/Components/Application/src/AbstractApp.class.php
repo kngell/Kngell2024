@@ -81,6 +81,11 @@ abstract class AbstractApp extends Container
         return $this->appConfig;
     }
 
+    public function getEnvFile(): string
+    {
+        return $this->appConfig->getEnvFile();
+    }
+
     protected function createAppProperties(): void
     {
         $this->setGlobalParameters([
@@ -109,62 +114,6 @@ abstract class AbstractApp extends Container
         $this->bootMap[__FUNCTION__] = true;
     }
 
-    // protected function createAppProperties(): void
-    // {
-    //     $config = $this->appConfig->getConfig();
-    //     // Set up application-wide parameters
-    //     $this->setGlobalParameters([
-    //         'app.name' => $config['app']['app_name'] ?? 'Application',
-    //         'app.version' => $config['app']['app_version'] ?? '1.0.0',
-    //         'app.debug' => $config['app']['debug'] ?? false,
-    //         'app.environment' => $config['app']['environment'] ?? 'production',
-    //         'validationConfig' => $config['validation'],
-    //         'routes' => $this->appConfig->getRoutes(),
-    //         'previousUrlIgnore' => $config['security']['excluded_paths']['previous_url_ignore'],
-    //         'safeRedirectExclude' => $config['security']['excluded_paths']['safe_redirect_exclude'],
-    //         'regionContextConfig' => new RegionContextConfig(
-    //             defaultRegion:   $config['default_region'] ?? 'US',
-    //             defaultLocale:   $config['default_locale'] ?? 'en_US',
-    //             defaultCurrency: $config['default_currency'] ?? 'USD',
-    //             wireDateFormat:   $config['html']['wire_date_format'] ?? 'Y-m-d',
-    //             wireDatetimeFormat:$config['html']['wire_datetime_format']
-    //                       ?? $config['html']['wire_datetime_local_format']
-    //                       ?? 'Y-m-d\TH:i',
-    //             wireTimeFormat:  $config['html']['wire_time_format'] ?? 'H:i',
-    //         ),
-    //     ]);
-
-    //     // Create aliases for commonly used services
-    //     $this->alias(Request::class, 'request');
-    //     $this->alias(Response::class, 'response');
-    //     $this->alias(RooterInterface::class, 'router');
-    //     $this->alias(SessionInterface::class, 'session');
-    //     $this->alias(CacheInterface::class, 'cache');
-    //     $this->alias(CookieInterface::class, 'cookie');
-
-    //     $this->request = $this->resolve(Request::class);
-    //     $this->response = $this->resolve(Response::class);
-    //     $this->rooter = $this->resolve(RooterInterface::class);
-    //     $this->bootMap[__FUNCTION__] = true;
-    // }
-
-    // protected function createCliProperties(): void
-    // {
-    //     $this->setGlobalParameters([
-    //         'app.name' => $this->appConfig->getConfig()['app']['app_name'] ?? 'Application',
-    //         'app.version' => $this->appConfig->getConfig()['app']['app_version'] ?? '1.0.0',
-    //         'app.debug' => $this->appConfig->getConfig()['app']['debug'] ?? false,
-    //         'app.environment' => $this->appConfig->getConfig()['app']['environment'] ?? 'production',
-    //         'defaultRegion' => $this->appConfig->getConfig()['default_region'],
-    //         'defaultLocale' => $this->appConfig->getConfig()['default_locale'],
-    //         'defaultCurrency' => $this->appConfig->getConfig()['default_currency'],
-    //     ]);
-
-    //     // Mark session/cookie as N/A for CLI
-    //     $this->bootMap['loadSession'] = true;
-    //     $this->bootMap['loadCookies'] = true;
-    //     $this->bootMap['createAppProperties'] = true;
-    // }
     protected function createCliProperties(): void
     {
         $this->setGlobalParameters([
@@ -201,7 +150,10 @@ abstract class AbstractApp extends Container
         ini_set('default_charset', $settings['default_charset']);
         date_default_timezone_set($settings['default_timezone']);
 
-        (new Dotenv())->load(ROOT_DIR . DS . '.env');
+        $dotenv = new Dotenv();
+        $dotenv->usePutenv(true);
+        $envFile = $this->getEnvFile();
+        $dotenv->load(ROOT_DIR . DS . $envFile);
 
         $this->bootMap[__FUNCTION__] = true;
     }
@@ -217,17 +169,19 @@ abstract class AbstractApp extends Container
                 is_string($errorHandling['error']) ? $errorHandling['error'] : gettype($errorHandling['error']),
             ));
         }
-
         if (!is_callable($errorHandling['exception'])) {
             throw new RuntimeException(sprintf(
                 'Exception handler [%s] is not callable. Check your app.yml error_handler configuration.',
                 is_string($errorHandling['exception']) ? $errorHandling['exception'] : gettype($errorHandling['exception']),
             ));
         }
+
+        new ErrorHandling(
+            ErrorHandlingFactory::create($this),   // see below
+        );
+
         set_error_handler($errorHandling['error']);
         set_exception_handler($errorHandling['exception']);
-
-        new ErrorHandling($this);
 
         $this->bootMap[__FUNCTION__] = true;
     }
@@ -362,7 +316,15 @@ abstract class AbstractApp extends Container
     public static function getInstance(): self
     {
         if (!isset(static::$instance)) {
-            static::$instance = new static();
+            $reflector = CustomReflection::getInstance(static::class)->getClass();
+            static::$instance = $reflector
+                ->newInstanceWithoutConstructor();
+            try {
+                static::$instance->__construct();
+            } catch (Throwable $e) {
+                static::$instance = null;
+                throw $e;
+            }
         }
         return static::$instance;
     }

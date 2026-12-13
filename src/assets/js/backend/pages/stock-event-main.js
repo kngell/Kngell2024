@@ -3,6 +3,7 @@ import { initEntityFormManager } from "js/components/Managers/Initialization/ini
 import CustomSelectPlugin from "js/Plugins/CustomSelectPlugin";
 import ActionPlugin from "js/Plugins/ActionPlugin";
 import CollectionRowPlugin from "js/Plugins/CollectionRowPlugin";
+import TablePlugin from "js/Plugins/TablePlugin";
 
 const config = {
   entityKey: "stock-event",
@@ -10,6 +11,7 @@ const config = {
   validationRulesMatch: "stockEvent",
   formIdSelector: "#stock-event-receipt-form-id",
   validationRules: "stockEventRules",
+  listFields: ["movements"],
   flash: { selector: ".stock-event__body" },
 
   processors: {
@@ -18,7 +20,7 @@ const config = {
     redirect: {
       enabled: true,
       config: {
-        redirectOnInsert: false,
+        redirectOnInsert: true,
         redirectOnUpdate: true,
         redirectOnDelete: false,
         operationDelays: { insert: 0, update: 0, delete: 0 }
@@ -69,6 +71,11 @@ const config = {
           condition: { hiddenName: "item_condition" },
           variant: { hiddenName: "variant_id" }
         }
+      });
+      manager.registerPlugin(TablePlugin, {
+        tableSelector: '.table[data-table-type="stock_movement"]',
+        scopeSelector: "[data-movements-region]",
+        managedByKey: "stock-event"
       });
     },
 

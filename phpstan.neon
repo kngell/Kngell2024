@@ -1,0 +1,21 @@
+includes:
+    - phpstan-baseline.neon
+
+parameters:
+    level: 5
+    phpVersion: 80401
+    reportUnmatchedIgnoredErrors: false
+    paths:
+        - App
+        - Framework
+    excludePaths:
+        analyse:
+            - App/Tests/**
+            - Framework/**/Tests/**
+            - Framework/**/tests/**
+            - scripts/**/tests/**
+            - src/**/tests/**
+            - vendor
+        analyseAndScan:
+            - App/Core/Controllers/Examples/**
+        

@@ -6,7 +6,17 @@ class QueryResultFetcher
 {
     private bool $fetchModeConfigured = false;
     private bool $fetchModeAsAssociative = false;
-    private ?array $cachedResults = null;
+
+    /** @var array<int, mixed> */
+    private array $cachedRows = [];
+
+    private bool $isFullyFetched = false;
+
+    /** @var array<int, array<int, mixed>> */
+    private array $cachedColumns = [];
+
+    /** @var array<mixed, mixed>|null */
+    private ?array $cachedKeyPairs = null;
 
     public function __construct(
         private PDOStatement $pdoStatement,
@@ -14,47 +24,31 @@ class QueryResultFetcher
     ) {
     }
 
-    // public function fetchAll(): array
-    // {
-    //     $this->configureFetchMode();
-    //     $rows = $this->pdoStatement->fetchAll();
-
-    //     if ($this->config->getFetchMode() === 'class') {
-    //         return array_map(fn ($row) => $this->hydrate($row), $rows);
-    //     }
-
-    //     return $rows ?: [];
-    // }
-    public function fetchAll(): array
-    {
-        $this->configureFetchMode();
-
-        if ($this->cachedResults !== null) {
-            return $this->cachedResults;
-        }
-
-        try {
-            $results = $this->pdoStatement->fetchAll();
-        } catch (PDOException $e) {
-            if (strpos($e->getMessage(), 'no result set') !== false) {
-                throw new QueryResultException('Result set exhausted or not available');
-            }
-
-            throw $e;
-        }
-
-        return is_array($results) ? $results : [];
-    }
-
     public function fetchFirst(): mixed
     {
-        $this->configureFetchMode();
-        $result = $this->pdoStatement->fetch();
-        if ($result !== false) {
-            $this->pdoStatement->execute();
+        if (array_key_exists(0, $this->cachedRows)) {
+            return $this->cachedRows[0];
         }
 
-        return $result ?: null;
+        if ($this->isFullyFetched) {
+            return null;
+        }
+
+        $this->configureFetchMode();
+
+        try {
+            $row = $this->pdoStatement->fetch();
+        } catch (PDOException $e) {
+            $this->handleFetchException($e);
+        }
+
+        if ($row === false) {
+            $this->isFullyFetched = true;
+            return null;
+        }
+
+        $this->cachedRows[0] = $row;
+        return $row;
     }
 
     public function fetchSingle(): mixed
@@ -62,27 +56,110 @@ class QueryResultFetcher
         return $this->fetchFirst();
     }
 
-    public function fetchKeyPairs(): array
+    /**
+     * @return list<mixed>
+     */
+    public function fetchAll(): array
     {
-        // Direct fetch for key pairs
-        $results = $this->pdoStatement->fetchAll(PDO::FETCH_KEY_PAIR);
-        return is_array($results) ? $results : [];
-    }
+        if ($this->isFullyFetched) {
+            if (count($this->cachedRows) === 1) {
+                return reset($this->cachedRows);
+            }
+            return array_values($this->cachedRows);
+        }
 
-    public function fetchColumn(int $columnIndex = 0): array
-    {
-        // Direct fetch for column
-        $results = $this->pdoStatement->fetchAll(PDO::FETCH_COLUMN, $columnIndex);
-        return is_array($results) ? $results : [];
-    }
-
-    public function fetchPage(int $page, int $perPage): array
-    {
-        $offset = ($page - 1) * $perPage;
         $this->configureFetchMode();
 
-        $allResults = $this->pdoStatement->fetchAll();
-        return array_slice($allResults, $offset, $perPage);
+        try {
+            $remaining = $this->pdoStatement->fetchAll();
+        } catch (PDOException $e) {
+            $this->handleFetchException($e);
+        }
+
+        $remainingRows = is_array($remaining) ? $remaining : [];
+
+        // Preserve any row already fetched lazily (e.g., index 0 from fetchFirst())
+        // without duplicating it when fetchAll() reads the rest of the statement.
+        $prefix = [];
+        for ($i = 0; array_key_exists($i, $this->cachedRows); $i++) {
+            $prefix[] = $this->cachedRows[$i];
+        }
+
+        $this->cachedRows = array_values([...$prefix, ...$remainingRows]);
+        $this->isFullyFetched = true;
+
+        return $this->cachedRows;
+    }
+
+    public function fetchLast(): mixed
+    {
+        $rows = $this->fetchAll();
+        return $rows !== [] ? $rows[array_key_last($rows)] : null;
+    }
+
+    /**
+     * @return list<mixed>
+     */
+    public function fetchPage(int $page, int $perPage): array
+    {
+        $safePage = max(1, $page);
+        $safePerPage = max(1, $perPage);
+        $offset = ($safePage - 1) * $safePerPage;
+
+        $allRows = $this->fetchAll();
+        return array_slice($allRows, $offset, $safePerPage);
+    }
+
+    /**
+     * @return list<mixed>
+     */
+    public function fetchColumn(int $columnIndex = 0): array
+    {
+        if (array_key_exists($columnIndex, $this->cachedColumns)) {
+            return $this->cachedColumns[$columnIndex];
+        }
+
+        $results = $this->pdoStatement->fetchAll(PDO::FETCH_COLUMN, $columnIndex);
+        $this->cachedColumns[$columnIndex] = is_array($results) ? array_values($results) : [];
+
+        return $this->cachedColumns[$columnIndex];
+    }
+
+    /**
+     * @return array<mixed, mixed>
+     */
+    public function fetchKeyPairs(): array
+    {
+        if ($this->cachedKeyPairs !== null) {
+            return $this->cachedKeyPairs;
+        }
+
+        $results = $this->pdoStatement->fetchAll(PDO::FETCH_KEY_PAIR);
+        $this->cachedKeyPairs = is_array($results) ? $results : [];
+
+        return $this->cachedKeyPairs;
+    }
+
+    /**
+     * @return array<int, mixed>
+     */
+    public function getCachedRows(): array
+    {
+        return $this->cachedRows;
+    }
+
+    public function isFullyFetched(): bool
+    {
+        return $this->isFullyFetched;
+    }
+
+    private function handleFetchException(PDOException $e): never
+    {
+        if (str_contains($e->getMessage(), 'no result set')) {
+            throw new QueryResultException('Result set exhausted or not available', 0, $e);
+        }
+
+        throw $e;
     }
 
     private function configureFetchMode(): void
@@ -99,35 +176,29 @@ class QueryResultFetcher
             $isClassFetch = ($pdoFetchMode & PDO::FETCH_CLASS) === PDO::FETCH_CLASS;
 
             if ($isClassFetch && !$this->fetchModeAsAssociative) {
-                // This is a class fetch mode
                 if ($className !== null) {
-                    if (!empty($constructorArgs)) {
+                    if ($constructorArgs !== []) {
                         $this->pdoStatement->setFetchMode($pdoFetchMode, $className, $constructorArgs);
                     } else {
                         $this->pdoStatement->setFetchMode($pdoFetchMode, $className);
                     }
                 } else {
-                    // No class name provided, fallback to associative
                     $this->pdoStatement->setFetchMode(PDO::FETCH_ASSOC);
                 }
             } elseif ($isClassFetch && $this->fetchModeAsAssociative) {
                 $this->pdoStatement->setFetchMode(PDO::FETCH_ASSOC);
             } elseif ($pdoFetchMode === PDO::FETCH_COLUMN) {
-                // Column fetch needs column index
                 $columnIndex = $this->config->getColumnIndex() ?? 0;
                 $this->pdoStatement->setFetchMode(PDO::FETCH_COLUMN, $columnIndex);
             } else {
-                // All other modes (ASSOC, OBJ, KEY_PAIR) don't need extra arguments
                 $this->pdoStatement->setFetchMode($pdoFetchMode);
             }
 
             $this->fetchModeConfigured = true;
         } catch (PDOException $exception) {
-            // Fallback to associative array
             $this->pdoStatement->setFetchMode(PDO::FETCH_ASSOC);
             $this->fetchModeConfigured = true;
 
-            // Re-throw if you want to see the error
             throw new QueryResultException(
                 'Failed to set fetch mode: ' . $exception->getMessage(),
                 (int) $exception->getCode(),

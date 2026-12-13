@@ -54,36 +54,7 @@ class InsertDataBuilder
 
         return $result;
     }
-    // public function getData(): array
-    // {
-    //     list($table, $insertData, $columnsData, $valuesData) = $this->query->getInsertMapFragments($this->insertMap);
-    //     if (!$table && !$insertData && !$columnsData && !$valuesData) {
-    //         if ($this->query->getEntityManager()->hasData()) {
-    //             return [];
-    //         } else {
-    //             throw new QueryFlowException('The Query is incorrectly defined');
-    //         }
-    //     }
 
-    //     if ($insertData && $columnsData === null && $valuesData === null) {
-    //         if (ArrayUtils::isStringList($insertData)) {
-    //             $columnsData = $insertData;
-    //         } else {
-    //             return $insertData;
-    //         }
-    //     }
-    //     if ($valuesData) {
-    //         $valuesData = $this->normalizeValues($valuesData);
-    //         if (isset($insertData) && ArrayUtils::isStringList($insertData) && !isset($columnsData)) {
-    //             $columnsData = $insertData;
-    //         }
-    //         if ($columnsData) {
-    //             $columnsData = $this->normalizeColumns($columnsData);
-    //             return $this->combineColumnsWithValues($columnsData, $valuesData);
-    //         }
-    //     }
-    //     throw new QueryFlowException('The Query is incorrectly defined');
-    // }
     private function processData(): void
     {
         list($table, $insertData, $columnsData, $valuesData) = $this->query->getInsertMapFragments($this->insertMap);

@@ -4,181 +4,107 @@ declare(strict_types=1);
 
 trait QueryBuilderGettersAndSettersTrait
 {
-    /**
-     * @return ?SqlComponent
-     */
     public function getParent(): ?SqlComponent
     {
         return $this->parent;
     }
 
-    /**
-     * @param null|SqlComponent $parent
-     *
-     * @return SqlComponent
-     */
-    public function setParent(?SqlComponent $parent): SqlComponent
+    public function setParent(?SqlComponent $parent): static
     {
         $this->parent = $parent;
         return $this;
     }
 
-    /**
-     * @return string
-     */
     public function getQuery(): string
     {
         return $this->query;
     }
 
-    /**
-     * @param string $query
-     *
-     * @return SqlComponent
-     */
-    public function setQuery(string $query): SqlComponent
+    public function setQuery(string $query): static
     {
         $this->query = $query;
-
         return $this;
     }
 
-    /**
-     * @return string
-     */
-    public function getMethod(): string
+    public function getMethod(): ?string
     {
         return $this->method;
     }
 
-    /**
-     * @param string $method
-     *
-     * @return SqlComponent
-     */
-    public function setMethod(string $method): SqlComponent
+    public function setMethod(string $method): static
     {
         $this->method = $method;
         return $this;
     }
 
-    /**
-     * @return null|string
-     */
     public function getJoinContext(): ?string
     {
         return $this->joinContext;
     }
 
-    /**
-     * @param null|string $joinContext
-     *
-     * @return SqlComponent
-     */
-    public function setJoinContext(?string $joinContext): SqlComponent
+    public function setJoinContext(?string $joinContext): static
     {
+        // NOTE: this mutates the state object, which may be shared with the parent.
         $this->state->joinContext = $joinContext;
         $this->joinContext = $joinContext;
-
         return $this;
     }
 
-    public function setContext(?StatementType $context): ?SqlComponent
+    public function setContext(?StatementType $context): static
     {
         $this->context = $context;
         return $this;
     }
 
-    /**
-     * @return null|StatementType
-     */
     public function getContext(): ?StatementType
     {
         return $this->context;
     }
 
-    /**
-     * @return null|string
-     */
-    public function getTable(): ?string
+    public function getTable(): null|string|Closure
     {
         return $this->table;
     }
 
-    /**
-     * @param string $table
-     *
-     * @return SqlComponent
-     */
-    public function setTable(string $table): SqlComponent
+    public function setTable(string|Closure $table): static
     {
         $this->table = $table;
         return $this;
     }
 
-    /**
-     * @return string
-     */
-    public function getCustomAlias(): string
+    public function getCustomAlias(): ?string
     {
         return $this->customAlias;
     }
 
-    /**
-     * @param string $customAlias
-     *
-     * @return SqlComponent
-     */
-    public function setCustomAlias(?string $customAlias): SqlComponent
+    public function setCustomAlias(?string $customAlias): static
     {
         $this->customAlias = $customAlias;
-
         return $this;
     }
 
-    /**
-     * @return TablesAliasHelper
-     */
-    public function getHelper(): TablesAliasHelper
+    public function getHelper(): ?TablesAliasHelper
     {
         return $this->helper;
     }
 
-    /**
-     * @param TablesAliasHelper $helper
-     *
-     * @return SqlComponent
-     */
-    public function setHelper(TablesAliasHelper $helper): SqlComponent
+    public function setHelper(TablesAliasHelper $helper): static
     {
         $this->helper = $helper;
-
         return $this;
     }
 
-    /**
-     * @return CollectionInterface
-     */
     public function getChildren(): CollectionInterface
     {
         return $this->children;
     }
 
-    /**
-     * @param null|SqlStatement $sqlStatement
-     *
-     * @return SqlComponent
-     */
-    public function setStatement(?SqlStatement $sqlStatement): SqlComponent
+    public function setStatement(?SqlStatement $sqlStatement): static
     {
         $this->sqlStatement = $sqlStatement;
-
         return $this;
     }
 
-    /**
-     * @return null|SqlStatement
-     */
     public function getStatement(): ?SqlStatement
     {
         return $this->sqlStatement;

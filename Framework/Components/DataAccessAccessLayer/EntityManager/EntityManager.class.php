@@ -215,27 +215,6 @@ class EntityManager implements EntityManagerInterface
 
         return null;
     }
-    // public function getEntityKeyValue(): mixed
-    // {
-    //     $keyField = $this->getEntityKeyField();
-    //     if (!$keyField) {
-    //         return null;
-    //     }
-
-    //     if ($this->entity instanceof CollectionInterface) {
-    //         throw new DataAccessLayerException('Cannot get key value from collection');
-    //     }
-
-    //     $propertyName = StringUtils::underscoreToStudlyCaps($keyField);
-    //     $getter = 'get' . $propertyName;
-
-    //     if ($this->reflector->hasMethod($getter) && $this->reflector->getMethod($getter)->isPublic()) {
-    //         if ($this->entity->isInitialized($propertyName)) {
-    //             return $this->entity->$getter();
-    //         }
-    //     }
-    //     return null;
-    // }
 
     public function isEntityKeyInitialized(): bool
     {
@@ -443,6 +422,11 @@ class EntityManager implements EntityManagerInterface
     public function getAttribute(int $attribute): mixed
     {
         return $this->mapper->getAttribute($attribute);
+    }
+
+    public function getDatabaseName(): ?string
+    {
+        return $this->mapper->getDatabaseName();
     }
 
     public function getDriverName(): string

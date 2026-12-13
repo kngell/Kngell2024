@@ -8,85 +8,44 @@ export default class CsrfHandler {
     this.logger = new BrowserLogger("CsrfHandler");
     this.ajaxHandler = new AjaxHandler();
     this.tokenEndpoint = options.tokenEndpoint || "/csrf-token";
-    this.tokenInputName = options.tokenInputName || "csrfToken";
-  }
-
-  // In CsrfHandler.js
-
-  async refreshFormToken(form) {
-    try {
-      // Get form name from the form
-      const formNameInput = form?.querySelector('input[name="frm_name"]');
-      const formName = formNameInput ? formNameInput.value : null;
-
-      // Send form name as GET parameter
-      const data = formName ? { frm_name: formName } : null;
-      const tokenResponse = await this.ajaxHandler.get(this.tokenEndpoint, data);
-
-      if (tokenResponse && tokenResponse.token) {
-        const csrfToken = tokenResponse.token;
-
-        // Update the specific form's CSRF token input
-        const tokenInputs = form.querySelectorAll(`input[name="${this.tokenInputName}"]`);
-        if (tokenInputs.length > 0) {
-          tokenInputs.forEach((input) => {
-            input.value = csrfToken;
-          });
-        } else {
-          const newInput = document.createElement("input");
-          newInput.type = "hidden";
-          newInput.name = this.tokenInputName;
-          newInput.value = csrfToken;
-          form.prepend(newInput);
-        }
-
-        // Update any other token-related inputs
-        form.querySelectorAll('input[type="hidden"]').forEach((input) => {
-          if (
-            input.name &&
-            (input.name.toLowerCase().includes("token") || input.name === this.tokenInputName)
-          ) {
-            input.value = csrfToken;
-          }
-        });
-
-        window.csrfToken = csrfToken;
-        return true;
-      }
-
-      // ✅ If no token in response, return false
-      this.logger.error("No token in refresh response");
-      return false;
-    } catch (error) {
-      this.logger.error("Error refreshing token:", error);
-      return false;
-    }
   }
 
   isTokenMismatchError(response) {
+    if (!response) return false;
     return response.status === 419 || response.code === "token_mismatch";
   }
 
-  async handleTokenMismatch(form, action, retryCount = 0) {
-    if (retryCount >= CsrfHandler.MAX_RETRIES) {
-      this.logger.error("Max retries reached for token refresh");
-      return null;
+  /**
+   * The server told us (retryable: false) whether we should even try.
+   * Callers check response.retryable BEFORE calling this method.
+   */
+  async refreshToken(source) {
+    if (!source?.isConnected?.()) {
+      this.logger.error("refreshToken: token source is missing or detached");
+      return { ok: false, token: null, reason: "detached", message: null };
     }
+    try {
+      const name = source.name ?? null;
+      const query = name ? { frm_name: name } : null;
+      const response = await this.ajaxHandler.get(this.tokenEndpoint, query);
 
-    this.logger.warn("Token mismatch, refreshing and retrying...");
-    const refreshed = await this.refreshFormToken(form);
-
-    if (refreshed) {
-      await new Promise((resolve) => setTimeout(resolve, 100));
-      return this.ajaxHandler.postForm(form.action || action, form, {
-        headers: {
-          "X-Requested-With": "XMLHttpRequest",
-          Accept: "application/json"
-        }
-      });
+      if (!response?.token) {
+        const reason = response?.reason ?? "no_token_in_response";
+        const message = response?.message ?? null;
+        this.logger.error("Refresh failed", { reason, response });
+        return { ok: false, token: null, reason, message };
+      }
+      if (!source.isConnected()) {
+        this.logger.warn("Token source detached during refresh — discarding");
+        return { ok: false, token: null, reason: "detached", message: null };
+      }
+      source.token = response.token;
+      window.csrfToken = response.token;
+      this.logger.debug("CSRF token refreshed", { source: source.constructor.name });
+      return { ok: true, token: response.token, reason: null, message: null };
+    } catch (error) {
+      this.logger.error("Error refreshing token:", error);
+      return { ok: false, token: null, reason: "network_error", message: error.message };
     }
-
-    this.logger.error("Failed to refresh token");
-    return null;
   }
 }

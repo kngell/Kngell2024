@@ -35,14 +35,11 @@ final class StockLevelDeltaCalculatorTest extends TestCase
         $net = $this->calculator->compute(
             existing: [],
             toUpdate: [],
-            toInsert: [
-                $this->row(productId: 10, qty: 5),
-            ],
+            toInsert: [$this->row(productId: 10, qty: 5)],
             toDeleteIds: [],
             movementType: MovementType::PURCHASE,
         );
-
-        $this->assertSame(['10:' => 5], $net);
+        $this->assertSame(['10::7' => 5], $net);
     }
 
     public function test_two_inserts_on_same_tuple_are_summed(): void
@@ -58,7 +55,7 @@ final class StockLevelDeltaCalculatorTest extends TestCase
             movementType: MovementType::PURCHASE,
         );
 
-        $this->assertSame(['10:' => 8], $net);
+        $this->assertSame(['10::7' => 8], $net);
     }
 
     public function test_inserts_on_different_tuples_are_separate(): void
@@ -75,8 +72,8 @@ final class StockLevelDeltaCalculatorTest extends TestCase
         );
 
         $this->assertSame([
-            '10:20' => 5,
-            '10:' => 3,
+            '10:20:7' => 5,
+            '10::7' => 3,
         ], $net);
     }
 
@@ -97,7 +94,7 @@ final class StockLevelDeltaCalculatorTest extends TestCase
         );
 
         // -5 (reverse) + 8 (apply) = +3
-        $this->assertSame(['10:' => 3], $net);
+        $this->assertSame(['10::7' => 3], $net);
     }
 
     public function test_update_to_smaller_quantity_is_negative(): void
@@ -114,7 +111,7 @@ final class StockLevelDeltaCalculatorTest extends TestCase
             movementType: MovementType::PURCHASE,
         );
 
-        $this->assertSame(['10:' => -6], $net);
+        $this->assertSame(['10::7' => -6], $net);
     }
 
     public function test_update_moving_product_reverses_old_tuple_and_applies_new(): void
@@ -132,8 +129,8 @@ final class StockLevelDeltaCalculatorTest extends TestCase
         );
 
         $this->assertSame([
-            '10:' => -5,
-            '11:' => 5,
+            '10::7' => -5,
+            '11::7' => 5,
         ], $net);
     }
 
@@ -152,8 +149,8 @@ final class StockLevelDeltaCalculatorTest extends TestCase
         );
 
         $this->assertSame([
-            '10:20' => -5,
-            '10:21' => 5,
+            '10:20:7' => -5,
+            '10:21:7' => 5,
         ], $net);
     }
 
@@ -189,7 +186,7 @@ final class StockLevelDeltaCalculatorTest extends TestCase
             movementType: MovementType::PURCHASE,
         );
 
-        $this->assertSame(['10:' => -5], $net);
+        $this->assertSame(['10::7' => -5], $net);
     }
 
     public function test_delete_of_unknown_id_is_ignored(): void
@@ -262,7 +259,7 @@ final class StockLevelDeltaCalculatorTest extends TestCase
         );
 
         // -5 (delete) + 8 (insert) = +3
-        $this->assertSame(['10:' => 3], $net);
+        $this->assertSame(['10::7' => 3], $net);
     }
 
     // ─── Movement type semantics ─────────────────────────────────
@@ -279,7 +276,7 @@ final class StockLevelDeltaCalculatorTest extends TestCase
             movementType: MovementType::SALE,
         );
 
-        $this->assertSame(['10:' => -5], $net);
+        $this->assertSame(['10::7' => -5], $net);
     }
 
     public function test_decrease_type_reversed_correctly(): void
@@ -295,7 +292,7 @@ final class StockLevelDeltaCalculatorTest extends TestCase
         );
 
         // Old contribution was -5. Reverse = +5.
-        $this->assertSame(['10:' => 5], $net);
+        $this->assertSame(['10::7' => 5], $net);
     }
 
     // ─── Mixed scenarios ─────────────────────────────────────────
@@ -319,9 +316,9 @@ final class StockLevelDeltaCalculatorTest extends TestCase
         );
 
         $this->assertSame([
-            '10:' => 3,
-            '13:' => 4,
-            '11:' => -3,
+            '10::7' => 3,
+            '11::7' => -3,
+            '13::7' => 4,
         ], $net);
     }
 
@@ -329,12 +326,31 @@ final class StockLevelDeltaCalculatorTest extends TestCase
 
     public function test_tuple_key_with_variant(): void
     {
-        $this->assertSame('10:20', $this->calculator->tupleKey(10, 20));
+        $this->assertSame('10:20:7', $this->calculator->tupleKey(10, 20, 7));
     }
 
     public function test_tuple_key_without_variant(): void
     {
-        $this->assertSame('10:', $this->calculator->tupleKey(10, null));
+        $this->assertSame('10::7', $this->calculator->tupleKey(10, null, 7));
+    }
+
+    public function test_transfer_legs_in_different_warehouses_do_not_cancel(): void
+    {
+        $net = $this->calculator->compute(
+            existing: [],
+            toUpdate: [],
+            toInsert: [
+                $this->row(productId: 42, qty: -10, warehouseId: 1),
+                $this->row(productId: 42, qty:  10, warehouseId: 2),
+            ],
+            toDeleteIds: [],
+            movementType: MovementType::TRANSFER,
+        );
+
+        $this->assertSame([
+            '42::1' => -10,
+            '42::2' => 10,
+        ], $net);
     }
 
     // ─── Helpers ─────────────────────────────────────────────────
@@ -347,12 +363,14 @@ final class StockLevelDeltaCalculatorTest extends TestCase
         int $qty,
         ?int $id = null,
         ?int $variantId = null,
+        int $warehouseId = 7,
     ): array {
         return [
             'id' => $id,
             'product_id' => $productId,
             'variant_id' => $variantId,
             'quantity' => $qty,
+            'warehouse_id' => $warehouseId,
         ];
     }
 
@@ -361,12 +379,14 @@ final class StockLevelDeltaCalculatorTest extends TestCase
         int $productId,
         int $qty,
         ?int $variantId = null,
+        int $warehouseId = 7,
     ): StockMovement {
         $m = $this->createMock(StockMovement::class);
         $m->method('getId')->willReturn($id);
         $m->method('getProductId')->willReturn($productId);
         $m->method('getVariantId')->willReturn($variantId);
         $m->method('getQuantity')->willReturn($qty);
+        $m->method('getWarehouseId')->willReturn($warehouseId);
         return $m;
     }
 }

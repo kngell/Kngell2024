@@ -19,6 +19,7 @@ export default class FormController {
     });
 
     this.form = options.form;
+    this.dataProcessor = options.dataProcessor;
 
     // Concern #1 — validation + realtime
     this.validationEngine = new ValidationEngine(options, this.form);
@@ -62,8 +63,20 @@ export default class FormController {
   }
   // FormController
   getFormData() {
-    return this.validationEngine.dataProcessor.processFormData(this.form);
+    const tree = this.validationEngine.dataProcessor.processFormData(this.form);
+    console.log("[FormController.getFormData]", {
+      keys: Object.keys(tree ?? {}),
+      occurred_at: tree?.occurred_at,
+      inspection_date: tree?.inspection_date,
+      movementsIsArray: Array.isArray(tree?.movements),
+      movementsLength: Array.isArray(tree?.movements) ? tree.movements.length : null,
+      isPlainObject: tree && tree.constructor?.name
+    });
+    return tree;
   }
+  // getFormData() {
+  //   return this.validationEngine.dataProcessor.processFormData(this.form);
+  // }
   clearErrors() {
     this.validationEngine.errorService.clearAllErrors(this.form);
   }
@@ -71,11 +84,11 @@ export default class FormController {
     this.validationEngine.errorService.scrollToFirstError(this.form);
   }
   // ── Validation surface (delegates to ValidationEngine) ──
-  validate(targets = null) {
-    return this.validationEngine.validate(targets);
+  validate(targets = null, tree = null) {
+    return this.validationEngine.validate(targets, tree);
   }
-  validateField(field) {
-    return this.validationEngine.validateField(field);
+  validateField(field, tree = null) {
+    return this.validationEngine.validateField(field, tree);
   }
   getFieldError(fieldName) {
     return this.validationEngine.getFieldError(fieldName);
@@ -96,8 +109,8 @@ export default class FormController {
   }
 
   // ── Response surface (delegates to ResponsePipeline + renderer) ──
-  processAjaxResult(result) {
-    return this.responsePipeline.process(result, this);
+  processAjaxResult(result, extraContext = {}) {
+    return this.responsePipeline.process(result, this, extraContext);
   }
   addResponseProcessor(p) {
     this.responsePipeline.addResponseProcessor(p);

@@ -1,0 +1,12 @@
+# stock_event.yaml
+
+plural: stock_levels
+displayName: Stock Level²
+basePath: /admin/stock-level
+
+# ─── Cache ──────────────────────────────────────────────────────
+cache:
+  folder: stock
+  subFolder: stock_level
+  pageTtl: 3600
+  entityTtl: 3600

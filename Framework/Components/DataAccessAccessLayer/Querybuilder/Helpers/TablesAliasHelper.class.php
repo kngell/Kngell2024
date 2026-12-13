@@ -35,13 +35,15 @@ final class TablesAliasHelper
         $this->toTable = null;
         $this->joinContext = null;
         $this->isJoincontext = false;
+        // customAlias is intentionally NOT cleared here (original behavior; get() consumes it).
     }
 
     public function get(string $tbl, array &$tableAlias, array &$aliasCheck): array
     {
-        if (empty($tbl)) {
+        if ($tbl === '') {
             throw new InvalidArgumentException('Table name cannot be empty in TablesAliasHelper::get()');
         }
+
         if (!empty($this->customAlias)) {
             $physicalTable = $this->getPhysicalTable($tbl);
             $alias = $this->customAlias;
@@ -54,31 +56,27 @@ final class TablesAliasHelper
             return [$physicalTable, $alias];
         }
 
-        if ($this->joinContext && $this->getPhysicalTable($this->joinContext) === $tbl) {
-            if (array_key_exists($this->joinContext, $tableAlias)) {
-                $physicalTable = $this->getPhysicalTable($this->joinContext);
-                return [$physicalTable, $tableAlias[$this->joinContext]];
-            }
+        if ($this->joinContext
+            && $this->getPhysicalTable($this->joinContext) === $tbl
+            && array_key_exists($this->joinContext, $tableAlias)) {
+            return [$this->getPhysicalTable($this->joinContext), $tableAlias[$this->joinContext]];
         }
 
         if (array_key_exists($tbl, $tableAlias)) {
-            $physicalTable = $this->getPhysicalTable($tbl);
-            return [$physicalTable, $tableAlias[$tbl]];
+            return [$this->getPhysicalTable($tbl), $tableAlias[$tbl]];
         }
 
         $physicalTable = $this->getPhysicalTable($tbl);
-        $baseAlias = $this->generateBaseAlias($tbl, $physicalTable, $tableAlias);
-        $alias = $baseAlias;
+        $alias = $this->generateBaseAlias($tbl, $physicalTable, $tableAlias);
 
         if ($this->isJoincontext) {
-            $alias = $this->generateJoinAlias($baseAlias, $aliasCheck, $tbl);
+            $alias = $this->generateJoinAlias($alias, $aliasCheck);
             $this->trackNestedRelationship($tbl, $physicalTable);
         } elseif (isset($tableAlias[$physicalTable])) {
             $alias = $tableAlias[$physicalTable];
         }
 
         $alias = $this->ensureAliasUnique($alias, $aliasCheck);
-
         $tableAlias[$tbl] = $alias;
 
         if ($this->isJoincontext && $this->table) {
@@ -98,20 +96,11 @@ final class TablesAliasHelper
         if (is_string($logicalTable)) {
             $trimmed = trim($logicalTable);
 
-            // -----------------------------------------------------------------
-            // CORE INTEGRATION: Intercept Complex Strings / Functions Earliest
-            // -----------------------------------------------------------------
+            // Functions / complex expressions are returned intact against the default table.
             if (ColumnTypeDetector::isComplexExpression($trimmed)) {
-                // Determine the default query context table
-                $defaultTable = ($position === 0 && $this->fromTable)
-                    ? $this->fromTable
-                    : ($this->toTable ?? $this->getDefaultTable());
-
-                // Return the entire functional string intact as the column payload
-                return [$defaultTable, $trimmed];
+                return [$this->defaultTableFor($position), $trimmed];
             }
 
-            // Standard logic for clean paths (e.g., "category.id" or "id")
             $parts = explode($this->separator($trimmed), $trimmed);
 
             if (count($parts) === 2) {
@@ -119,38 +108,12 @@ final class TablesAliasHelper
             }
 
             if (count($parts) === 1) {
-                $column = $parts[0];
-                $default = ($position === 0 && $this->fromTable)
-                    ? $this->fromTable
-                    : ($this->toTable ?? $this->getDefaultTable());
-
-                return [$default, $column];
+                return [$this->defaultTableFor($position), $parts[0]];
             }
         }
 
         return [$this->getDefaultTable(), (string) $logicalTable];
     }
-
-    // public function mapTableColumn(string|int $logicalTable, int $position = 0): array
-    // {
-    //     if (is_string($logicalTable)) {
-    //         $parts = explode($this->separator($logicalTable), $logicalTable);
-
-    //         if (count($parts) === 2) {
-    //             return [$parts[0], $parts[1]];
-    //         }
-    //         if (count($parts) === 1) {
-    //             $column = $parts[0];
-    //             $default = ($position === 0 && $this->fromTable)
-    //                        ? $this->fromTable
-    //                        : ($this->toTable ?? $this->getDefaultTable());
-
-    //             return [$default, $column];
-    //         }
-    //     }
-
-    //     return [$this->getDefaultTable(), (string) $logicalTable];
-    // }
 
     public function resolveColumn(string $columnStr, QueryState $state): string
     {
@@ -162,20 +125,20 @@ final class TablesAliasHelper
 
         $logicalName = array_search($prefix, $state->logicalToPhysicalMap);
 
-        if ($logicalName) {
+        // array_search returns false when missing, but a key of 0 / '' is a valid hit.
+        if ($logicalName !== false) {
             return $logicalName . '.' . $col;
         }
 
         return $columnStr;
     }
 
-    public function extractColumnName(null|string $condition): string
+    public function extractColumnName(?string $condition): string
     {
-        if (is_null($condition)) {
+        if ($condition === null) {
             return '';
         }
-        $separator = $this->separator($condition);
-        $parts = explode($separator, $condition);
+        $parts = explode($this->separator($condition), $condition);
         return count($parts) === 2 ? $parts[1] : $parts[0];
     }
 
@@ -194,7 +157,7 @@ final class TablesAliasHelper
 
     public function separator(string $str): string
     {
-        return strpos($str, '|') !== false ? '|' : '.';
+        return str_contains($str, '|') ? '|' : '.';
     }
 
     public function getLogicalToPhysicalMap(): array
@@ -248,6 +211,11 @@ final class TablesAliasHelper
         return $this->joinedMap;
     }
 
+    /**
+     * NOTE: get() stores $joinedMap[from][logicalTo] = physicalTo (keyed),
+     * while this appends to a list. hasJoined() checks values, so it works for both
+     * as long as $toTable is the physical table name.
+     */
     public function addJoinedRelation(string $fromTable, string $toTable): self
     {
         $this->joinedMap[$fromTable][] = $toTable;
@@ -256,11 +224,11 @@ final class TablesAliasHelper
 
     public function hasJoined(string $fromTable, string $toTable): bool
     {
-        return isset($this->joinedMap[$fromTable]) &&
-               in_array($toTable, $this->joinedMap[$fromTable], true);
+        return isset($this->joinedMap[$fromTable])
+            && in_array($toTable, $this->joinedMap[$fromTable], true);
     }
 
-    public function isJoincontext(bool $isJoincontext = true): TablesAliasHelper
+    public function isJoincontext(bool $isJoincontext = true): self
     {
         $this->isJoincontext = $isJoincontext;
         return $this;
@@ -288,18 +256,12 @@ final class TablesAliasHelper
 
     public function extractParentTable(string $tableName): string
     {
-        if (str_contains($tableName, '.')) {
-            return explode('.', $tableName, 2)[0];
-        }
-        return $tableName;
+        return str_contains($tableName, '.') ? explode('.', $tableName, 2)[0] : $tableName;
     }
 
     public function extractChildTable(string $tableName): string
     {
-        if (str_contains($tableName, '.')) {
-            return explode('.', $tableName, 2)[1];
-        }
-        return $tableName;
+        return str_contains($tableName, '.') ? explode('.', $tableName, 2)[1] : $tableName;
     }
 
     public function getLogicalTable(string $column): array
@@ -312,33 +274,17 @@ final class TablesAliasHelper
                 return [null, $column];
             }
 
-            $column = $trailingColumn;
             array_pop($parts);
-            $logicalTable = implode('.', $parts);
-            return [$logicalTable, $column];
+            return [implode('.', $parts), $trailingColumn];
         }
         return [null, $column];
     }
-    // public function getLogicalTable(string $column): array
-    // {
-    //     $parts = explode('.', $column);
-    //     if (count($parts) > 1) {
-    //         $column = end($parts);
-    //         array_pop($parts);
-    //         $logicalTable = implode('.', $parts);
-    //         return [$logicalTable, $column];
-    //     }
-    //     return [null, $column];
-    // }
 
     public function getPhysicalTable(string $logicalTable): string
     {
-        if (str_contains($logicalTable, '.')) {
-            $parts = explode('.', $logicalTable);
-            $targetTable = end($parts);
-        } else {
-            $targetTable = $logicalTable;
-        }
+        $targetTable = str_contains($logicalTable, '.')
+            ? (string) array_slice(explode('.', $logicalTable), -1)[0]
+            : $logicalTable;
 
         $table = str_replace('_join_', '', $targetTable);
 
@@ -349,17 +295,9 @@ final class TablesAliasHelper
         return $table;
     }
 
-    //     return $defaultTable;
-    // }
-    /**
-     * @param string $quoteChar
-     *
-     * @return TablesAliasHelper
-     */
-    public function setQuoteChar(string $quoteChar): TablesAliasHelper
+    public function setQuoteChar(string $quoteChar): self
     {
         $this->quoteChar = $quoteChar;
-
         return $this;
     }
 
@@ -369,25 +307,26 @@ final class TablesAliasHelper
             return '*';
         }
 
-        // Handle already quoted strings or dots
         if (str_contains($identifier, '.')) {
-            $parts = explode('.', $identifier);
-            return implode('.', array_map([$this, 'quote'], $parts));
+            return implode('.', array_map([$this, 'quote'], explode('.', $identifier)));
         }
 
-        return $this->quoteChar . str_replace($this->quoteChar, $this->quoteChar . $this->quoteChar, $identifier) . $this->quoteChar;
+        return $this->quoteChar
+            . str_replace($this->quoteChar, $this->quoteChar . $this->quoteChar, $identifier)
+            . $this->quoteChar;
     }
 
-    /**
-     * @param null|string $customAlias
-     *
-     * @return TablesAliasHelper
-     */
-    public function setCustomAlias(?string $customAlias): TablesAliasHelper
+    public function setCustomAlias(?string $customAlias): self
     {
         $this->customAlias = $customAlias;
-
         return $this;
+    }
+
+    private function defaultTableFor(int $position): string
+    {
+        return ($position === 0 && $this->fromTable)
+            ? $this->fromTable
+            : ($this->toTable ?? $this->getDefaultTable());
     }
 
     private function normalizeParameterName(string $name): string
@@ -398,10 +337,7 @@ final class TablesAliasHelper
     private function generateBaseAlias(string $tbl, string $physicalTable, array $tableAlias): string
     {
         if ($this->isNestedRelationship($tbl)) {
-            $parentTable = $this->extractParentTable($tbl);
             $childTable = $this->extractChildTable($tbl);
-
-            $parentAlias = $tableAlias[$parentTable] ?? $this->getFirstchar($parentTable);
             return $tableAlias[$childTable] ?? $this->getFirstchar($childTable);
         }
 
@@ -410,34 +346,26 @@ final class TablesAliasHelper
 
     private function getFirstchar(string $str): string
     {
-        $length = strlen($str);
-
-        for ($i = 0; $i < $length; $i++) {
-            $char = $str[$i];
-
-            if (preg_match('/[a-zA-Z0-9_]/', $char)) {
-                return strtolower($char);
-            }
+        if (preg_match('/[a-zA-Z0-9_]/', $str, $m)) {
+            return strtolower($m[0]);
         }
 
-        throw new InvalidArgumentException(
-            "No valid alias character found in string: {$str}",
-        );
+        throw new InvalidArgumentException("No valid alias character found in string: {$str}");
     }
 
-    private function generateJoinAlias(string $baseAlias, array $aliasCheck, string $tbl): string
+    /**
+     * ORIGINAL numbering semantics kept on purpose: any existing alias that starts with
+     * the base letter and ends in digits (e.g. "u", "users1", "uc3") bumps the counter.
+     * A stricter /^u(\d+)$/ match would be cleaner but can change alias numbers in generated SQL.
+     */
+    private function generateJoinAlias(string $baseAlias, array $aliasCheck): string
     {
-        $parentTable = null;
-        if ($this->isNestedRelationship($tbl)) {
-            $parentTable = $this->extractParentTable($tbl);
-        }
-
         $maxCounter = 1;
 
         foreach ($aliasCheck as $existingAlias) {
             if (
-                str_starts_with($existingAlias, $baseAlias)
-                && preg_match('/\d+$/', $existingAlias, $matches)
+                str_starts_with((string) $existingAlias, $baseAlias)
+                && preg_match('/\d+$/', (string) $existingAlias, $matches)
             ) {
                 $maxCounter = max($maxCounter, (int) $matches[0]);
             }
@@ -455,8 +383,7 @@ final class TablesAliasHelper
             $alias = $originalAlias . $counter;
             $counter++;
             if ($counter > 100) {
-                $alias = $originalAlias . '_' . uniqid();
-                break;
+                return $originalAlias . '_' . uniqid();
             }
         }
 
@@ -468,11 +395,6 @@ final class TablesAliasHelper
         if ($this->isNestedRelationship($tableName)) {
             $parentTable = $this->extractParentTable($tableName);
             $childTable = $this->extractChildTable($tableName);
-
-            if (!isset($this->nestedRelationships[$parentTable])) {
-                $this->nestedRelationships[$parentTable] = [];
-            }
-
             $this->nestedRelationships[$parentTable][$childTable] = $physicalTable;
         }
     }
@@ -486,7 +408,7 @@ final class TablesAliasHelper
         if (!empty($this->tables)) {
             $defaultTable = array_key_first($this->tables);
             if (!empty($defaultTable)) {
-                return $defaultTable;
+                return (string) $defaultTable;
             }
         }
 

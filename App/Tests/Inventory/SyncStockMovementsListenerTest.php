@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class SyncStockMovementsListenerTest extends TestCase
@@ -21,31 +22,24 @@ final class SyncStockMovementsListenerTest extends TestCase
         $listener->handle($this->event(entityId: 0));
     }
 
-    public function test_returns_null_when_event_type_is_not_receipt(): void
-    {
-        $syncService = $this->createMock(StockMovementSyncServiceInterface::class);
-        $syncService->expects($this->never())->method('sync');
-
-        $listener = new SyncStockMovementsListener($syncService, $this->idNormalizerStub());
-
-        $result = $listener->handle($this->event(
-            entityId: 42,
-            formData: ['stock_event_type' => 'adjustment'],
-        ));
-
-        $this->assertNull($result);
-    }
-
     public function test_returns_null_when_operation_is_delete(): void
     {
         $syncService = $this->createMock(StockMovementSyncServiceInterface::class);
-        $syncService->expects($this->never())->method('sync');
+        $syncService
+            ->method('sync')
+            ->willReturn(new StockMovementsSyncedResult(
+                stockEventId: 42,
+                insertedCount: 0,
+                updatedCount: 0,
+                deletedCount: 0,
+                changed: false,
+            ));
 
         $listener = new SyncStockMovementsListener($syncService, $this->idNormalizerStub());
 
         $result = $listener->handle($this->event(
             entityId: 42,
-            operation: 'delete',
+            operation: FeedbackOperation::DELETE,
             formData: $this->validFormData(),
         ));
 
@@ -61,7 +55,7 @@ final class SyncStockMovementsListenerTest extends TestCase
 
         $result = $listener->handle($this->event(
             entityId: 42,
-            operation: 'archive',
+            operation: FeedbackOperation::ARCHIVE,
             formData: $this->validFormData(),
         ));
 
@@ -80,7 +74,7 @@ final class SyncStockMovementsListenerTest extends TestCase
 
         $listener->handle($this->event(
             entityId: 42,
-            operation: 'update',
+            operation: FeedbackOperation::UPDATE,
             formData: [
                 'stock_event_type' => StockEventType::RECEIPT->value,
                 'warehouse_id' => 'hash:unknown',
@@ -126,7 +120,7 @@ final class SyncStockMovementsListenerTest extends TestCase
 
         $result = $listener->handle($this->event(
             entityId: 42,
-            operation: 'update',
+            operation: FeedbackOperation::UPDATE,
             formData: [
                 'stock_event_type' => StockEventType::RECEIPT->value,
                 'warehouse_id' => 'hash:warehouse',
@@ -149,7 +143,13 @@ final class SyncStockMovementsListenerTest extends TestCase
             ->method('sync')
             ->with($this->callback(function (StockMovementSyncContext $ctx): bool {
                 return $ctx->operation === 'update';
-            }));
+            }))->willReturn(new StockMovementsSyncedResult(
+                stockEventId: 42,
+                insertedCount: 0,
+                updatedCount: 0,
+                deletedCount: 0,
+                changed: false,
+            ));
 
         $listener = new SyncStockMovementsListener(
             $syncService,
@@ -158,7 +158,7 @@ final class SyncStockMovementsListenerTest extends TestCase
 
         $listener->handle($this->event(
             entityId: 42,
-            operation: 'UPDATE',
+            operation: FeedbackOperation::UPDATE,
             formData: [
                 'stock_event_type' => StockEventType::RECEIPT->value,
                 'warehouse_id' => 'hash:warehouse',
@@ -175,7 +175,13 @@ final class SyncStockMovementsListenerTest extends TestCase
             ->method('sync')
             ->with($this->callback(function (StockMovementSyncContext $ctx): bool {
                 return $ctx->performedBy === null;
-            }));
+            }))->willReturn(new StockMovementsSyncedResult(
+                stockEventId: 42,
+                insertedCount: 0,
+                updatedCount: 0,
+                deletedCount: 0,
+                changed: false,
+            ));
 
         $listener = new SyncStockMovementsListener(
             $syncService,
@@ -184,7 +190,7 @@ final class SyncStockMovementsListenerTest extends TestCase
 
         $listener->handle($this->event(
             entityId: 42,
-            operation: 'update',
+            operation: FeedbackOperation::UPDATE,
             formData: [
                 'stock_event_type' => StockEventType::RECEIPT->value,
                 'warehouse_id' => 'hash:warehouse',
@@ -201,7 +207,13 @@ final class SyncStockMovementsListenerTest extends TestCase
             ->method('sync')
             ->with($this->callback(function (StockMovementSyncContext $ctx): bool {
                 return $ctx->performedBy === null;
-            }));
+            }))->willReturn(new StockMovementsSyncedResult(
+                stockEventId: 42,
+                insertedCount: 0,
+                updatedCount: 0,
+                deletedCount: 0,
+                changed: false,
+            ));
 
         $listener = new SyncStockMovementsListener(
             $syncService,
@@ -210,7 +222,7 @@ final class SyncStockMovementsListenerTest extends TestCase
 
         $listener->handle($this->event(
             entityId: 42,
-            operation: 'update',
+            operation: FeedbackOperation::UPDATE,
             formData: [
                 'stock_event_type' => StockEventType::RECEIPT->value,
                 'warehouse_id' => 'hash:warehouse',
@@ -228,7 +240,13 @@ final class SyncStockMovementsListenerTest extends TestCase
             ->method('sync')
             ->with($this->callback(function (StockMovementSyncContext $ctx): bool {
                 return $ctx->movementType === MovementType::PURCHASE;
-            }));
+            }))->willReturn(new StockMovementsSyncedResult(
+                stockEventId: 42,
+                insertedCount: 0,
+                updatedCount: 0,
+                deletedCount: 0,
+                changed: false,
+            ));
 
         $listener = new SyncStockMovementsListener(
             $syncService,
@@ -237,7 +255,7 @@ final class SyncStockMovementsListenerTest extends TestCase
 
         $listener->handle($this->event(
             entityId: 42,
-            operation: 'insert',
+            operation: FeedbackOperation::INSERT,
             formData: [
                 'stock_event_type' => StockEventType::RECEIPT->value,
                 'warehouse_id' => 'hash:warehouse',
@@ -246,6 +264,64 @@ final class SyncStockMovementsListenerTest extends TestCase
         ));
     }
 
+    #[DataProvider('nonReceiptEventTypes')]
+    public function test_delegates_for_non_receipt_event_types(
+        string $eventType,
+        MovementType $expectedMovementType,
+    ): void {
+        $syncService = $this->createMock(StockMovementSyncServiceInterface::class);
+        $syncService
+            ->expects($this->once())
+            ->method('sync')
+            ->with($this->callback(function (StockMovementSyncContext $ctx) use ($expectedMovementType): bool {
+                return $ctx->movementType === $expectedMovementType;
+            }))
+            ->willReturn(new StockMovementsSyncedResult(
+                stockEventId: 42,
+                insertedCount: 0,
+                updatedCount: 0,
+                deletedCount: 0,
+                changed: false,
+            ));
+
+        $listener = new SyncStockMovementsListener(
+            $syncService,
+            $this->idNormalizerStub(['hash:warehouse' => 7]),
+        );
+
+        $listener->handle($this->event(
+            entityId: 42,
+            operation: FeedbackOperation::INSERT,
+            formData: [
+                'stock_event_type' => $eventType,
+                'warehouse_id' => 'hash:warehouse',
+                'movements' => [],
+            ],
+        ));
+    }
+
+    public function test_transfer_throws_until_ux_is_shipped(): void
+    {
+        $syncService = $this->createMock(StockMovementSyncServiceInterface::class);
+        $syncService->expects($this->never())->method('sync');   // ← never called: listener throws first
+
+        $listener = new SyncStockMovementsListener($syncService, $this->idNormalizerStub([
+            'hash:warehouse' => 7,
+        ]));
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessageMatches('/transfer/i');
+
+        $listener->handle($this->event(
+            entityId: 42,
+            operation: FeedbackOperation::INSERT,
+            formData: [
+                'stock_event_type' => 'transfer',
+                'warehouse_id' => 'hash:warehouse',   // ← needed: listener resolves warehouse before transfer guard
+                'movements' => [],
+            ],
+        ));
+    }
     // ─── Helpers ─────────────────────────────────────────────────
 
     /**
@@ -253,7 +329,7 @@ final class SyncStockMovementsListenerTest extends TestCase
      */
     private function event(
         int $entityId,
-        string $operation = 'update',
+        FeedbackOperation $operation = FeedbackOperation::UPDATE,
         array $formData = [],
     ): StockEventEvent {
         $dto = EventDataDTO::from(
@@ -299,5 +375,16 @@ final class SyncStockMovementsListenerTest extends TestCase
         };
 
         return new IdValueNormalizer($obfuscator);
+    }
+
+    public static function nonReceiptEventTypes(): array
+    {
+        return [
+            'return' => ['return',      MovementType::RETURN],
+            'sale' => ['sale',        MovementType::SALE],
+            'write_off' => ['write_off',   MovementType::WRITE_OFF],
+            'adjustment' => ['adjustment',  MovementType::ADJUSTMENT],
+            'cycle_count' => ['cycle_count', MovementType::ADJUSTMENT],
+        ];
     }
 }

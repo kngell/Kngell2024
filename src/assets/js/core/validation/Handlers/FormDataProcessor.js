@@ -1,12 +1,9 @@
 import BrowserLogger from "js/core/utils/logger";
-// import VariationProcessor from "./VariationProcessor";
 
 const logger = new BrowserLogger("FormDataProcessor");
 
 export default class FormDataProcessor {
-  constructor() {
-    // this.variationProcessor = new VariationProcessor();
-  }
+  constructor() {}
 
   /**
    * Process a form into a nested data tree suitable for validation and submission.
@@ -30,8 +27,6 @@ export default class FormDataProcessor {
     let tree = this._buildNestedStructures(flat);
     // tree = this.variationProcessor.process(tree);
 
-    console.log("movements subtree:", JSON.stringify(tree.movements, null, 2));
-
     logger.debug("Form data processed", {
       flatKeyCount: Object.keys(flat).length,
       treeKeys: Object.keys(tree)
@@ -51,14 +46,16 @@ export default class FormDataProcessor {
     const collected = new Set();
 
     for (const [key, value] of formData.entries()) {
-      if (keyCounts[key] > 1 && !collected.has(key)) {
-        collected.add(key);
-        const allValues = formData.getAll(key);
-        const field = this._findField(form, key);
-        result[key] = this._processMultiValue(field, key, allValues, form);
-        continue;
+      if (!key.endsWith("[]")) {
+        if (keyCounts[key] > 1 && !collected.has(key)) {
+          collected.add(key);
+          const allValues = formData.getAll(key);
+          const field = this._findField(form, key);
+          result[key] = this._processMultiValue(field, key, allValues, form);
+          continue;
+        }
+        if (collected.has(key)) continue;
       }
-      if (collected.has(key)) continue;
 
       const field = this._findField(form, key);
       result[key] = this._processValue(field, key, value);

@@ -84,12 +84,12 @@ abstract class AbstractRules implements QueryRulesInterface
 
     protected function getConditionLink(int $currentIndex): string
     {
-        $link = SqlConditionLink::getFrom($this->method);
+        $link = SqlConditionLink::getFrom((string) $this->method);
 
         if ($currentIndex === 0) {
             return '';
         }
-        return ' ' . $link->name . ' ';
+        return ' ' . $link->toSql() . ' ';
     }
 
     protected function prepareSubQueryState(SqlComponent $component): void
@@ -99,7 +99,7 @@ abstract class AbstractRules implements QueryRulesInterface
             aliasCheck: $this->state->aliasCheck,
             parameters: $this->state->parameters,
             logicalToPhysicalMap: $this->state->logicalToPhysicalMap,
-            tables: $component->getTables(),
+            tables: $this->state->tables,//$component->getTables(),
             isSubquery: true,
             subqueryMainTable: array_key_first($component->getTables()),
         );
@@ -131,7 +131,7 @@ abstract class AbstractRules implements QueryRulesInterface
             ];
         }
         if (!empty($arrayKeys)) {
-            if ($this->isInCondition($arrayKeys) && !str_contains(strtolower($this->method), 'in')) {
+            if ($this->isInCondition($arrayKeys) && !str_contains(strtolower((string) $this->method), 'in')) {
                 $this->method = 'whereIn';
             }
             $operator = $this->getOperation($arrayKeys);
